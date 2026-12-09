@@ -33,6 +33,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.wertis.kolektor.AppGraph
 import pl.wertis.kolektor.core.net.ApiError
@@ -48,7 +51,8 @@ import pl.wertis.kolektor.core.wymiary.poczatekSymbolu
 import pl.wertis.kolektor.core.wymiary.pokazPilne
 import pl.wertis.kolektor.core.wymiary.liczbyWiersza
 import pl.wertis.kolektor.core.wymiary.pokazLiczby
-import pl.wertis.kolektor.core.wymiary.pustaLista
+import pl.wertis.kolektor.core.wymiary.naglowekListy
+import pl.wertis.kolektor.core.wymiary.trescPustejListy
 import pl.wertis.kolektor.core.wymiary.zapytanie
 import pl.wertis.kolektor.core.wymiary.zmianaFiltra
 import pl.wertis.kolektor.core.wymiary.dolaczStrone
@@ -57,11 +61,11 @@ import pl.wertis.kolektor.core.wymiary.doPomiaru
 import pl.wertis.kolektor.core.wymiary.indeksRegalu
 import pl.wertis.kolektor.core.wymiary.jestWiecej
 import pl.wertis.kolektor.core.wymiary.nastepnyWolny
+import pl.wertis.kolektor.core.wymiary.poczatekStrony
 import pl.wertis.kolektor.core.wymiary.wolny
 import pl.wertis.kolektor.core.wymiary.wygladaNaKod
 import pl.wertis.kolektor.net.apiCall
 import pl.wertis.kolektor.scan.ScanHandlerEffect
-import pl.wertis.kolektor.ui.components.LoadingRow
 import pl.wertis.kolektor.ui.components.MinTap
 import pl.wertis.kolektor.ui.components.OutlineButton
 import pl.wertis.kolektor.ui.components.WertisTextField
@@ -119,7 +123,14 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
     var wlaczone by remember { mutableStateOf<Boolean?>(null) }
     var powod by remember { mutableStateOf<String?>(null) }
     var bladListy by remember { mutableStateOf<String?>(null) }
-    var ladowanie by remember { mutableStateOf(false) }
+    var ladowanie by remember { mutableStateOf(true) } // pierwsza klatka to jeszcze nie pusta lista
+    /** Numer ostatniego żądania listy. Tylko ono może zmienić ekran. */
+    var ostatnieZadanie by remember { mutableStateOf(0) }
+    /** Wczytanie w drodze — następne je anuluje. */
+    var wDrodze by remember { mutableStateOf<Job?>(null) }
+    /** Ostatni pomiar, który da się jeszcze cofnąć — źródło paska „COFNIJ". */
+    var doCofniecia by remember { mutableStateOf<DoCofniecia?>(null) }
+    var cofanie by remember { mutableStateOf(false) }
     /** Zapisane z tego kolektora — lista serwera dowie się o nich przy przeładowaniu. */
     var zapisane by remember { mutableStateOf(setOf<Long>()) }
     /** Wiersz wskazany: następny do zmierzenia albo trafiony skanem regału. */
@@ -127,9 +138,13 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
     var formularz by remember { mutableStateOf<TowarDoPomiaru?>(null) }
     var filtr by remember { mutableStateOf(graph.nav.filtrWymiarow) }
 
-    suspend fun wczytaj(od: Int) {
+    /** `true`, gdy na ekran weszła strona z TEGO żądania. */
+    suspend fun wczytaj(od: Int): Boolean {
         val f = filtr
-        val z = f.zapytanie(od)
+        // dalsza strona zaczyna się wcześniej, bo zmierzone zniknęły z listy serwera
+        val start = if (od == 0) 0 else poczatekStrony(od, pozycje, zapisane)
+        val z = f.zapytanie(start)
+        val numer = ++ostatnieZadanie
         ladowanie = true
         try {
             val strona = apiCall {
@@ -144,30 +159,47 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
             }
             /* Odpowiedź pod wybór, który człowiek już zmienił, wkleiłaby
                stary porządek pod nowy chip. Nowe żądanie jest już w drodze. */
-            if (f != filtr) return
+            if (numer != ostatnieZadanie) return false
             wlaczone = strona.wlaczone
             powod = strona.powod
             razem = strona.razem
             pilneRazem = strona.pilneRazem
             pozycje = if (od == 0) strona.pozycje else dolaczStrone(pozycje, strona.pozycje)
-            offset = od + strona.pozycje.size
+            offset = start + strona.pozycje.size
             bladListy = null
+            return true
+        } catch (e: CancellationException) {
+            throw e // anulowane to nie „brak połączenia"
         } catch (e: ApiError) {
-            bladListy = e.message ?: "Serwer nie oddał listy"
+            /* Błąd porzuconego wyboru nie opisuje listy, która jest na ekranie. */
+            if (numer == ostatnieZadanie) bladListy = e.message ?: "Serwer nie oddał listy"
         } catch (e: Exception) {
-            bladListy = "Brak połączenia z serwerem"
+            if (numer == ostatnieZadanie) bladListy = "Brak połączenia z serwerem"
         } finally {
-            ladowanie = false
+            // starsze żądanie nie gasi „Wczytuję…” nowszemu, które jeszcze biegnie
+            if (numer == ostatnieZadanie) ladowanie = false
         }
+        return false
     }
 
-    suspend fun przeladuj() {
+    /* Porzucone żądanie wraca nawet po minucie, gdy człowiek mierzy już z innej
+       listy. Nie może mu wtedy przestawić wskazanego wiersza ani przewinąć. */
+    suspend fun przeladuj(): Boolean {
         zapisane = emptySet()
-        wczytaj(0)
-        wskazany = nastepnyWolny(pozycje, null, zapisane)?.twId
+        val weszla = wczytaj(0)
+        if (weszla) wskazany = nastepnyWolny(pozycje, null, zapisane)?.twId
+        return weszla
     }
 
-    LaunchedEffect(Unit) { przeladuj() }
+    /* Porzucone wczytanie trzeba ANULOWAĆ, nie tylko pominąć. OkHttp puszcza
+       naraz pięć żądań do jednego serwera. Kilka dotknięć chipów przy wolnej
+       liście zajęłoby wszystkie, a skan i zapis pomiaru czekałyby w kolejce. */
+    fun wczytajZamiast(blok: suspend () -> Unit) {
+        wDrodze?.cancel()
+        wDrodze = scope.launch { blok() }
+    }
+
+    LaunchedEffect(Unit) { wczytajZamiast { przeladuj() } }
 
     /** Nowy porządek albo filtr: lista od zera, stara znika od razu. */
     fun zmienFiltr(nowy: FiltrWymiarow) {
@@ -178,9 +210,9 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
         razem = 0
         offset = 0
         wskazany = null
-        scope.launch {
-            przeladuj()
-            listState.scrollToItem(0)
+        bladListy = null
+        wczytajZamiast {
+            if (przeladuj()) listState.scrollToItem(0)
         }
     }
 
@@ -289,20 +321,6 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
         true
     }
 
-    if (wlaczone == null) {
-        if (bladListy != null) {
-            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(bladListy.orEmpty(), color = Ink, fontSize = 15.sp)
-                OutlineButton("SPRÓBUJ JESZCZE RAZ", modifier = Modifier.fillMaxWidth(), enabled = !ladowanie) {
-                    scope.launch { przeladuj() }
-                }
-            }
-        } else {
-            LoadingRow("Wczytywanie listy…")
-        }
-        return
-    }
-
     if (wlaczone == false) {
         /* Funkcja wyłączona to stan, nie awaria: serwer mówi zdaniem, czego
            brakuje (np. pól własnych w Subiekcie). Pusta lista udawałaby, że
@@ -314,9 +332,54 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
         return
     }
 
+    /* Pasek znika razem z oknem cofnięcia: przycisk, który może już tylko
+       odmówić, obiecywałby coś, czego nie ma. */
+    LaunchedEffect(doCofniecia) {
+        val d = doCofniecia ?: return@LaunchedEffect
+        delay(d.sekund * 1000L)
+        doCofniecia = null
+    }
+
+    fun cofnij(d: DoCofniecia) {
+        if (cofanie) return
+        cofanie = true
+        scope.launch {
+            try {
+                apiCall { graph.api.cofnijPomiar(d.twId, d.queueId) }
+                zapisane = zapisane - d.twId
+                // lista przeładowana po zapisie zna ten towar jako „w kolejce"
+                pozycje = pozycje.map { if (it.twId == d.twId) it.copy(oczekuje = false) else it }
+                wskazany = d.twId
+                // nowszy pomiar mógł w tym czasie zająć pasek — jego nie ruszamy
+                if (doCofniecia?.queueId == d.queueId) doCofniecia = null
+                graph.queueRepo.refreshNow()
+                graph.feedback.beep(true)
+                graph.effects.toast("Cofnięte — do Subiekta nic nie poszło")
+            } catch (e: ApiError) {
+                graph.feedback.beep(false)
+                graph.effects.toast(e.message ?: "Serwer nie cofnął pomiaru")
+                if (e.status == 409 && doCofniecia?.queueId == d.queueId) doCofniecia = null
+            } catch (e: Exception) {
+                graph.feedback.beep(false)
+                // odpowiedź mogła zginąć po cofnięciu, więc nie wiemy, jak jest
+                graph.effects.toast("Brak połączenia — dotknij COFNIJ jeszcze raz")
+            } finally {
+                cofanie = false
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+    /* Nad listą, poza przewijaniem: po zapisie lista jedzie do następnego
+       towaru, a droga powrotna ma zostać w tym samym miejscu. */
+    doCofniecia?.let { d ->
+        PasekCofnijPomiar(d.opis, zajety = cofanie, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
+            cofnij(d)
+        }
+    }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -325,7 +388,7 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
                 val grupa = poczatekSymbolu(filtr.symbolOd)
                 // filtr symbolu w liczniku: „37" bez grupy brzmiałoby jak cała kartoteka
                 Text(
-                    if (grupa.isEmpty()) "Do zmierzenia: $razem" else "Do zmierzenia: $razem · symbole na $grupa",
+                    naglowekListy(razem, grupa, znane = pozycje.isNotEmpty() || (!ladowanie && bladListy == null)),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = Ink,
@@ -337,12 +400,18 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
         item(key = "filtry") { FiltryListy(filtr, pilneRazem, ::zmienFiltr, ::skanujKod) }
         if (pozycje.isEmpty()) {
             item(key = "pusto") {
-                Text(
-                    // pusta lista mówi, dlaczego jest pusta przy tym filtrze
-                    if (ladowanie) "Wczytuję…" else pustaLista(filtr),
-                    color = InkMute,
-                    modifier = Modifier.fillMaxWidth().cardSurface().padding(16.dp),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        trescPustejListy(filtr, ladowanie, nieUdane = bladListy != null),
+                        color = InkMute,
+                        modifier = Modifier.fillMaxWidth().cardSurface().padding(16.dp),
+                    )
+                    if (bladListy != null && !ladowanie) {
+                        OutlineButton("SPRÓBUJ JESZCZE RAZ", modifier = Modifier.fillMaxWidth()) {
+                            wczytajZamiast { przeladuj() }
+                        }
+                    }
+                }
             }
         }
         val liczby = filtr.pokazLiczby()
@@ -360,9 +429,10 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
                     if (ladowanie) "WCZYTUJĘ…" else "WIĘCEJ",
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !ladowanie,
-                ) { scope.launch { wczytaj(offset) } }
+                ) { wczytajZamiast { wczytaj(offset) } }
             }
         }
+    }
     }
 
     formularz?.let { towar ->
@@ -370,6 +440,14 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
             graph = graph,
             towar = towar,
             onClose = { formularz = null },
+            onPrzyjety = { r ->
+                // starszy serwer nie wstrzymuje zapisu i nie ma czego obiecywać
+                doCofniecia = if (r.cofnijDoSekund > 0) {
+                    DoCofniecia(towar.twId, r.queueId, r.opis, r.cofnijDoSekund)
+                } else {
+                    null
+                }
+            },
             onZapisano = {
                 zapisane = zapisane + towar.twId
                 formularz = null
@@ -378,17 +456,50 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
                     wskazany = dalej?.twId
                 } else {
                     // koniec wczytanej listy — następny towar leży na dalszej stronie
-                    scope.launch {
-                        wczytaj(offset)
-                        wskazany = nastepnyWolny(pozycje, towar.twId, zapisane)?.twId
+                    wczytajZamiast {
+                        if (wczytaj(offset)) wskazany = nastepnyWolny(pozycje, towar.twId, zapisane)?.twId
                     }
                 }
             },
             onWylaczone = {
                 formularz = null
-                scope.launch { przeladuj() }
+                wczytajZamiast { przeladuj() }
             },
         )
+    }
+}
+
+/** Co pokazuje pasek i czym go cofnąć. */
+private data class DoCofniecia(val twId: Long, val queueId: Long, val opis: String, val sekund: Int)
+
+/**
+ * Pasek po zapisie: CO zapisano i COFNIJ. Napis niesie symbol i wartości, bo
+ * pomyłkę rozpoznaje się po nich: zły towar albo zła liczba. Cel 48 dp daje
+ * `OutlineButton`.
+ */
+@Composable
+private fun PasekCofnijPomiar(opis: String, zajety: Boolean, modifier: Modifier = Modifier, onCofnij: () -> Unit) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .cardSurface()
+            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("ZAPISANO", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkSoft)
+            Text(
+                opis,
+                fontFamily = BarlowCond,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                color = Ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        OutlineButton("COFNIJ", enabled = !zajety, onClick = onCofnij)
     }
 }
 

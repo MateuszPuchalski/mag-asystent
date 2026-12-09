@@ -33,6 +33,7 @@ export const NAZWA_ZDARZENIA: Record<string, string> = {
   zdjecie_dodane: "Zdjęcie dodane",
   wymiary_pilne: "Lista pilnych do zmierzenia zmieniona",
   wymiary_set: "Waga i wymiary zmierzone",
+  wymiary_cofniete: "Pomiar cofnięty przed zapisem",
   zdjecia_allegro_dopasowane: "Oferty Allegro dobrane do zdjęć",
   zdjecia_allegro_indeks_lista: "Lista naszych ofert Allegro odświeżona",
   zdjecia_allegro_indeks_parametry: "Kody producenta ofert Allegro odczytane",
@@ -264,6 +265,7 @@ export const NAZWA_ZDARZENIA: Record<string, string> = {
   /* Copilot */
   copilot_pytanie: "Pytanie do Copilota",
   copilot_wejscie_retencja: "Stare wejścia Copilota skasowane",
+  copilot_zestaw: "Zestaw testowy Copilota puszczony",
   copilot_szkic: "Szkic Copilota",
   copilot_szkic_ocena: "Szkic Copilota oceniony",
   copilot_szkic_po_rozpoznaniu: "Szkic Copilota po rozpoznaniu",

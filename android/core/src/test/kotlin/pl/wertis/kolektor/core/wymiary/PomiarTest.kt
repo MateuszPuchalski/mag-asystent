@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.wertis.kolektor.core.net.DeliveryView
 import pl.wertis.kolektor.core.net.ListaBezWymiarow
 import pl.wertis.kolektor.core.net.PomiarBody
 import pl.wertis.kolektor.core.net.PozycjaBezWymiarow
@@ -267,6 +268,33 @@ class PomiarTest {
         assertFalse(jestWiecej(120, 120))
     }
 
+    @Test fun `nastepna strona cofa sie o zmierzone i zapas`() {
+        val lista = (1L..50L).map { poz(it) }
+        assertEquals(37, poczatekStrony(50, lista, zapisane = setOf(3L, 7L, 9L)))
+    }
+
+    @Test fun `zmierzone spoza wczytanej listy nie przesuwaja strony`() {
+        // towar zeskanowany z dalszej strony leży ZA przesunięciem
+        val lista = (1L..50L).map { poz(it) }
+        assertEquals(40, poczatekStrony(50, lista, zapisane = setOf(900L)))
+    }
+
+    @Test fun `zakladka ma sufit i nie schodzi ponizej zera`() {
+        val lista = (1L..100L).map { poz(it) }
+        assertEquals(75, poczatekStrony(100, lista, zapisane = (1L..40L).toSet()))
+        assertEquals(0, poczatekStrony(5, lista.take(5), zapisane = emptySet()))
+    }
+
+    @Test fun `zakladka z odsiewem nie gubi ani nie dubluje towaru`() {
+        // serwer: 1..80; po pierwszej stronie zmierzono 2, 5 i 6, więc znikają
+        val serwer = (1L..80L).toMutableList()
+        val pierwsza = serwer.take(50).map { poz(it) }
+        serwer.removeAll(listOf(2L, 5L, 6L))
+        val od = poczatekStrony(50, pierwsza, zapisane = setOf(2L, 5L, 6L))
+        val druga = serwer.drop(od).take(50).map { poz(it) }
+        assertEquals((1L..80L).toList(), dolaczStrone(pierwsza, druga).map { it.twId })
+    }
+
     @Test fun `wiersz listy przechodzi do formularza bez strat`() {
         val p = PozycjaBezWymiarow(
             twId = 5, symbol = "X", nazwa = "N", ean = "123", lokalizacja = "A01",
@@ -347,6 +375,19 @@ class PomiarTest {
     @Test fun `wylaczona funkcja nie blokuje`() {
         assertNull(pomiarPrzedOdlozeniem(odp(null, wlaczone = false), 1, emptySet()))
         assertNull(pomiarPrzedOdlozeniem(odp(pusty, wlaczone = false), 1, emptySet()))
+    }
+
+    @Test fun `przelacznik wlasciciela decyduje o wymuszonym pomiarze`() {
+        val naglowek = """"id":1,"dokId":2,"nrPelny":"FZ 1","dostawca":"X","dataWyst":"","status":"open","lines":[]"""
+        val wylaczony = WertisJson.decodeFromString<DeliveryView>("{$naglowek,\"pomiarWymagany\":false}")
+        val wlaczony = WertisJson.decodeFromString<DeliveryView>("{$naglowek,\"pomiarWymagany\":true}")
+        // starszy serwer pola nie wysyła — kolektor pracuje wtedy jak dotąd
+        val starszy = WertisJson.decodeFromString<DeliveryView>("{$naglowek}")
+        assertFalse(pomiarWymuszony(wylaczony))
+        assertTrue(pomiarWymuszony(wlaczony))
+        assertTrue(pomiarWymuszony(starszy))
+        // widok jeszcze się nie wczytał
+        assertTrue(pomiarWymuszony(null))
     }
 
     @Test fun `odpowiedz o innym towarze nie blokuje`() {

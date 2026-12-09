@@ -17,7 +17,7 @@ import { zapewnijSnapshotOferty } from "./allegro-oferty-sync.js";
 import { buildProductCard } from "./stock.js";
 import { podzielStopke } from "./stopka.js";
 import { LIMIT_ZNAKOW } from "./wysylka.js";
-import { bezPodpisu, zwin } from "../tekst.js";
+import { bezPodpisu, ciagiNumerow, zwin } from "../tekst.js";
 import { TAKSONOMIA_WERSJA } from "./klasyfikacja-slownik.js";
 import { wzorzecOdpowiedzi } from "./wzorce-odpowiedzi.js";
 import { numerZamowieniaRozmowy } from "./zamowienia-kandydaci.js";
@@ -92,6 +92,31 @@ export type RodzajFaktu =
   | "pozycja";
 
 export interface Fakt { id: string; rodzaj: RodzajFaktu; zdanie: string }
+
+/**
+ * Tyle faktu, ile czytają sita: numer i rodzaj. Rodzaj jest tu zwykłym
+ * napisem, bo fakt odczytany z zapisanego tekstu zna go tylko wtedy, gdy
+ * jest rozpoznaniem (`faktyZTekstu`).
+ */
+export interface FaktSita { id: string; rodzaj: string }
+
+/**
+ * Początek zdania faktu „rozpoznanie". Stoi raz, bo po nim zestaw testowy
+ * poznaje ten fakt w tekście, który poszedł do dostawcy.
+ */
+export const WSTEP_ROZPOZNANIA = "Rozpoznanie bieżącej prośby klienta (automat, może się mylić): ";
+
+/**
+ * Fakty odczytane z tekstu wysłanego do dostawcy, czyli z wierszy `F3: …`.
+ * Zestaw testowy ma tylko ten tekst, a sita potrzebują numerów i wiedzy,
+ * który fakt jest rozpoznaniem. Spis zdjęć pod faktami nie zaczyna wiersza
+ * od `F`, więc tu nie wchodzi.
+ */
+export function faktyZTekstu(tekst: string): FaktSita[] {
+  return [...tekst.matchAll(/^(F\d+): (.*)$/gm)].map((m) => ({
+    id: m[1]!, rodzaj: m[2]!.startsWith(WSTEP_ROZPOZNANIA) ? "rozpoznanie" : "nieznany",
+  }));
+}
 
 /**
  * Kategorie, przy których szkic pyta o dane maszyny i części (intake).
@@ -207,7 +232,7 @@ export function ustalPewnosc(t: TwierdzenieSurowe): Twierdzenie {
  * dostałby sufit „pewne" za zgadywanie automatu. Instrukcja zabrania takiego
  * powołania, ale sufit pewności stoi w kodzie, nie w dyscyplinie modelu.
  */
-export function zRozpoznaniaNiepewne(tw: Twierdzenie[], fakty: Fakt[]): Twierdzenie[] {
+export function zRozpoznaniaNiepewne(tw: Twierdzenie[], fakty: readonly FaktSita[]): Twierdzenie[] {
   const zRozpoznania = new Set(fakty.filter((f) => f.rodzaj === "rozpoznanie").map((f) => f.id));
   return tw.map((t) => t.odwolanie && zRozpoznania.has(t.odwolanie)
     ? { ...t, zrodlo: "model" as const, pewnosc: "niepewne" as const, obnizona: t.pewnosc !== "niepewne" }
@@ -373,18 +398,14 @@ export function bezZnacznikow(tresc: string): string {
     .replace(/ +([.,;:!?])/g, "$1");
 }
 
-/* Kształt numeru części: litery i cyfry z myślnikiem albo ukośnikiem, co
-   najmniej cztery znaki, co najmniej jedna cyfra. Łapie `W09-0211`, `GX160`,
-   `17211-ZL8-023`, `5901234567890`; nie łapie „148 mm" ani słów bez cyfr. */
-const NUMER = /\b[A-Z0-9][A-Z0-9\-\/]{3,}\b/gi;
-
-/** Numery ze szkicu, których NIE MA ani w faktach, ani w rozmowie. */
+/** Numery ze szkicu, których NIE MA ani w faktach, ani w rozmowie.
+ *  Kształt numeru rozstrzyga `ciagiNumerow` z `tekst.ts`, wspólnie z pomiarem
+ *  parsera identyfikatorów. */
 export function numerySpozaFaktow(tresc: string, dozwolone: string): string[] {
   const korpus = dozwolone.toUpperCase();
   const obce = new Set<string>();
-  for (const m of tresc.match(NUMER) ?? []) {
-    if (!/\d/.test(m)) continue;
-    if (!korpus.includes(m.toUpperCase())) obce.add(m);
+  for (const { numer } of ciagiNumerow(tresc)) {
+    if (!korpus.includes(numer.toUpperCase())) obce.add(numer);
   }
   return [...obce];
 }
@@ -667,7 +688,7 @@ export function kontekstSzkicu(
       id: number; kategoria: string; akcja: string; wymaga_czlowieka: number;
       brak_danych_zamowienia: number; brak_danych_produktu: number } | undefined : undefined;
   if (rozpoznanie) {
-    dodaj("rozpoznanie", `Rozpoznanie bieżącej prośby klienta (automat, może się mylić): `
+    dodaj("rozpoznanie", WSTEP_ROZPOZNANIA
       + `${rozpoznanie.kategoria}; następny krok: ${rozpoznanie.akcja}`
       + (Number(rozpoznanie.brak_danych_zamowienia) ? "; w rozmowie brakuje danych zamówienia" : "")
       + (Number(rozpoznanie.brak_danych_produktu) ? "; w rozmowie brakuje danych towaru lub maszyny" : "")
@@ -854,7 +875,7 @@ export type WynikSit =
  * klientowi nie.
  */
 export function sitaSzkicu(s: SzkicSurowy, m: {
-  fakty: Fakt[]; material: string; wyslaneZdjecia: ReadonlySet<string>; wynikiN: WynikWywolania[];
+  fakty: readonly FaktSita[]; material: string; wyslaneZdjecia: ReadonlySet<string>; wynikiN: WynikWywolania[];
 }): WynikSit {
   const twierdzenia = zRozpoznaniaNiepewne(ocenTwierdzenia(s.twierdzenia), m.fakty);
   /* ── ODCZYT ZE ZDJĘĆ: NAJPIERW TOŻSAMOŚĆ, POTEM ZAUFANIE ──────────────────
