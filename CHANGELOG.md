@@ -10,6 +10,13 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.629.1 — 9 grudnia 2026
+
+**„Więcej” na liście „Do zmierzenia” nie gubi już towarów.** Zmierzony towar
+znika z listy, więc następna strona zaczynała się o tyle miejsc za daleko,
+ile towarów zmierzono. Kolektor prosi teraz o stronę z zakładką, a powtórki
+odsiewa sam.
+
 ## 0.629.0 — 27 listopada 2026
 
 **Pomyłkę w pomiarze da się cofnąć.** Po zapisie w „Do zmierzenia” nad listą
