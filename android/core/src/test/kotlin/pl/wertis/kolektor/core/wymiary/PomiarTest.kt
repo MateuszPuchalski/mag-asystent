@@ -42,6 +42,24 @@ class PomiarTest {
         assertEquals("wysokość", braki(t))
     }
 
+    /* ── Przycisk „ZWAŻ I ZMIERZ" na karcie ────────────────────────────────── */
+
+    private val komplet = pusty.copy(
+        brutto = 1.2, netto = 1.0, dlugosc = "10", szerokosc = "20", wysokosc = "30",
+    )
+
+    @Test fun `przycisk pomiaru znika przy kompletnych wartosciach`() {
+        assertFalse(przyciskPomiaruWidoczny(WymiaryTowaru(wlaczone = true, towar = komplet)))
+    }
+
+    @Test fun `przycisk pomiaru zostaje gdy czegos brakuje`() {
+        assertTrue(przyciskPomiaruWidoczny(WymiaryTowaru(wlaczone = true, towar = komplet.copy(netto = null))))
+    }
+
+    @Test fun `pomiar w kolejce zostaje widoczny mimo kompletu`() {
+        assertTrue(przyciskPomiaruWidoczny(WymiaryTowaru(wlaczone = true, towar = komplet, oczekuje = true)))
+    }
+
     @Test fun `pusty tekst wymiaru liczy sie jak brak`() {
         // Subiekt trzyma wymiary w polach tekstowych — puste pole to nie wymiar
         val t = pusty.copy(netto = 1.0, dlugosc = "  ", szerokosc = "20", wysokosc = "")
