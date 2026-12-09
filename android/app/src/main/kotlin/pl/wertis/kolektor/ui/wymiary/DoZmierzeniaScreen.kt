@@ -61,6 +61,7 @@ import pl.wertis.kolektor.core.wymiary.doPomiaru
 import pl.wertis.kolektor.core.wymiary.indeksRegalu
 import pl.wertis.kolektor.core.wymiary.jestWiecej
 import pl.wertis.kolektor.core.wymiary.nastepnyWolny
+import pl.wertis.kolektor.core.wymiary.poczatekStrony
 import pl.wertis.kolektor.core.wymiary.wolny
 import pl.wertis.kolektor.core.wymiary.wygladaNaKod
 import pl.wertis.kolektor.net.apiCall
@@ -140,7 +141,9 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
     /** `true`, gdy na ekran weszła strona z TEGO żądania. */
     suspend fun wczytaj(od: Int): Boolean {
         val f = filtr
-        val z = f.zapytanie(od)
+        // dalsza strona zaczyna się wcześniej, bo zmierzone zniknęły z listy serwera
+        val start = if (od == 0) 0 else poczatekStrony(od, pozycje, zapisane)
+        val z = f.zapytanie(start)
         val numer = ++ostatnieZadanie
         ladowanie = true
         try {
@@ -162,7 +165,7 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
             razem = strona.razem
             pilneRazem = strona.pilneRazem
             pozycje = if (od == 0) strona.pozycje else dolaczStrone(pozycje, strona.pozycje)
-            offset = od + strona.pozycje.size
+            offset = start + strona.pozycje.size
             bladListy = null
             return true
         } catch (e: CancellationException) {

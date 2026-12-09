@@ -330,3 +330,29 @@ fun indeksRegalu(pozycje: List<PozycjaBezWymiarow>, kod: String, zapisane: Set<L
  * następnej strony, czyli suma wierszy oddanych przez serwer, nie po odsiewie.
  */
 fun jestWiecej(wczytane: Int, razem: Int): Boolean = wczytane < razem
+
+/** Zakładka na pomiary z innych urządzeń, których ten kolektor nie zna. */
+const val ZAKLADKA_ZAPAS = 10
+
+/** Najwięcej powtórzeń w jednej stronie: reszta strony ma być nowa. */
+const val ZAKLADKA_MAX = 25
+
+/**
+ * Skąd prosić o następną stronę.
+ *
+ * Zmierzony towar znika z listy serwera, więc każdy taki wiersz przed
+ * `wczytane` przesuwa całą resztę o jedno miejsce w górę. Strona od samego
+ * `wczytane` pominęłaby tyle towarów, ile zmierzono, i lista przeskakiwałaby
+ * o kilka lokalizacji. Cofamy się więc o zmierzone na wczytanej liście
+ * i zapas na cudze pomiary. Powtórzone wiersze odsiewa `dolaczStrone`,
+ * a pominiętego nic by nie przywróciło.
+ */
+fun poczatekStrony(
+    wczytane: Int,
+    pozycje: List<PozycjaBezWymiarow>,
+    zapisane: Set<Long>,
+): Int {
+    val zmierzone = pozycje.count { it.twId in zapisane }
+    val zakladka = minOf(ZAKLADKA_MAX, zmierzone + ZAKLADKA_ZAPAS)
+    return maxOf(0, wczytane - zakladka)
+}
