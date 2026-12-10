@@ -10,6 +10,10 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.630.0 — 10 grudnia 2026
+
+**Karta towaru w kolektorze nie pokazuje „ZWAŻ I ZMIERZ", gdy towar ma komplet wartości.** Brutto, netto, długość, szerokość i wysokość stoją już w kartotece, więc nie ma czego mierzyć. Przycisk wraca, gdy czegokolwiek brakuje, i zostaje przy pomiarze czekającym w kolejce do Subiekta.
+
 ## 0.629.1 — 9 grudnia 2026
 
 **„Więcej” na liście „Do zmierzenia” nie gubi już towarów.** Zmierzony towar
