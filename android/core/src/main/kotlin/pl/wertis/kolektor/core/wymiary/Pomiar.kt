@@ -240,6 +240,17 @@ fun wymaganePola(t: TowarDoPomiaru): Set<PolePomiaru> =
     PolePomiaru.entries.filterTo(LinkedHashSet()) { obecne(t, it) == null }
 
 /**
+ * Czy karta ma pokazać „ZWAŻ I ZMIERZ". Towar z kompletem pięciu wartości
+ * nie ma czego mierzyć, a przycisk zabierałby miejsce i uwagę. Pomiar w kolejce
+ * zostaje widoczny: kartoteka może jeszcze nie mieć jego liczb, a człowiek
+ * powinien wiedzieć, że drugi pomiar byłby dublem.
+ */
+fun przyciskPomiaruWidoczny(w: WymiaryTowaru): Boolean {
+    val towar = w.towar ?: return false
+    return w.oczekuje || wymaganePola(towar).isNotEmpty()
+}
+
+/**
  * Zdanie o pustych wymaganych polach albo `null`, gdy wszystkie są wpisane.
  * Przycisk zapisu zostaje aktywny, a odmowa mówi, czego brakuje: wyszarzony
  * przycisk nie powie człowiekowi przy wadze, które pole pominął.

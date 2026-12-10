@@ -50,6 +50,7 @@ import pl.wertis.kolektor.core.product.adresHero
 import pl.wertis.kolektor.core.recent.RecentEntry
 import pl.wertis.kolektor.core.recent.etykietaAdresu
 import pl.wertis.kolektor.core.scan.ScanKind
+import pl.wertis.kolektor.core.wymiary.przyciskPomiaruWidoczny
 import pl.wertis.kolektor.data.Poll
 import pl.wertis.kolektor.data.pollFlow
 import pl.wertis.kolektor.net.apiCall
@@ -436,7 +437,7 @@ fun ProductScreen(graph: AppGraph) {
            Przeprowadzka idzie teraz jedną drogą: skan półki na karcie. */
 
         // pomiar z karty: towar jest już w ręku, bo kartę otworzył jego skan
-        pomiar?.let { w ->
+        pomiar?.takeIf(::przyciskPomiaruWidoczny)?.let { w ->
             OutlineButton(
                 if (w.oczekuje) "POMIAR W KOLEJCE DO SUBIEKTA" else "ZWAŻ I ZMIERZ",
                 enabled = !w.oczekuje,
