@@ -308,6 +308,11 @@ fun DeliveryLinesScreen(graph: AppGraph) {
     var zmierzone by remember(id) { mutableStateOf<Set<Long>>(emptySet()) }
     /** Kartoteki, które w tej wizycie nie blokują — drugi skan nie pyta serwera. */
     var bezBlokady by remember(id) { mutableStateOf<Set<Long>>(emptySet()) }
+    /* Towary, przy których arkusz pomiaru już raz zamknięto bez zapisu. Otwarcie
+       ich pozycji nie wyskakuje z arkuszem drugi raz, bo inaczej nie dałoby się
+       zgłosić braku w przesyłce: towaru, którego dostawca nie wysłał, nikt nie
+       zważy. Skan półki dalej pyta o pomiar, więc odłożyć bez niego się nie da. */
+    var odroczone by remember(id) { mutableStateOf<Set<Long>>(emptySet()) }
 
     /* Sprawdzenie na każde otwarcie pozycji, z każdej drogi: skan, wybór
        z listy, wejście z karty towaru. Zmiana pozycji anuluje stare żądanie.
@@ -340,6 +345,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
             return@LaunchedEffect
         }
         doPomiaru = doPomiaru + (twId to towar)
+        if (twId in odroczone) return@LaunchedEffect
         // ton uwagi: człowiek patrzy na karton, nie na ekran (dekalog p. 7)
         graph.feedback.beep(false)
         pomiarDla = towar
@@ -1366,9 +1372,18 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                 // twarda blokada: bez pomiaru pozycja wraca na listę nieodłożona,
                 // razem z arkuszem przesunięcia, który też by ją odłożył
                 pomiarDla = null
+                odroczone = odroczone + towar.twId
                 active?.takeIf { it.twId == towar.twId }?.let { zwolnij(it) }
                 if (przesunFor?.twId == towar.twId) przesunFor = null
                 graph.effects.toast("${towar.symbol} czeka na pomiar — bez niego nie odłożysz")
+            },
+            onBrakTowaru = {
+                /* Towaru nie ma w kartonie, więc nie ma czego zważyć. Pozycja
+                   zostaje otwarta, a zgłoszenie problemu stoi od razu pod ręką. */
+                pomiarDla = null
+                odroczone = odroczone + towar.twId
+                problemFor = active?.takeIf { it.twId == towar.twId }
+                problemOpen = problemFor != null
             },
             onZapisano = {
                 pomiarDla = null
