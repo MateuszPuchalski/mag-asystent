@@ -31,6 +31,7 @@ import { dostawcyRoutes } from "./routes/dostawcy.js";
 import { kartonRoutes } from "./routes/karton.js";
 import { allegroRoutes } from "./routes/allegro.js";
 import { zadaniaTerenoweRoutes } from "./routes/zadania-terenowe.js";
+import { liczenieRoutes } from "./routes/liczenie.js";
 import { pomylkiRoutes } from "./routes/pomylki.js";
 import { zgloszeniaRoutes } from "./routes/zgloszenia.js";
 import { panelObslugiRoutes, problemPaneluObslugi, wersjaPaneluObslugi }
@@ -557,6 +558,7 @@ export async function buildApp(opcje: {
   await app.register(kartonRoutes);
   await app.register(allegroRoutes);
   await app.register(zadaniaTerenoweRoutes);
+  await app.register(liczenieRoutes);
   await app.register(panelObslugiRoutes);
   await app.register(skrzynkaRoutes);
   await app.register(copilotRoutes);

@@ -4,6 +4,7 @@ import { useRekoncyliacja, type Rekoncyliacja, type RodzajRozjazdu } from "../ap
 import { Blad, Przycisk, czas, dataLokalna } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
 import { KartaZwinieta } from "./KartaZwinieta";
+import { LiczenieCykliczne } from "./Liczenie";
 
 /* ── Rekoncyliacja ──────────────────────────────────────────────────────
    Czy Subiekt ma to, co zapisaliśmy. Liczona NA ŻĄDANIE — powód przy
@@ -15,7 +16,11 @@ import { KartaZwinieta } from "./KartaZwinieta";
    rodzaj z unii serwera, a test sprawdza, że unia jest ta sama.
 
    ZWINIĘTA: sprawdzenie na żądanie, którego wynik zwykle brzmi
-   „bez rozjazdów", a nocny przebieg liczy to samo codziennie. */
+   „bez rozjazdów", a nocny przebieg liczy to samo codziennie.
+
+   LICZENIE CYKLICZNE pod rozjazdami, bo pyta o to samo z drugiej strony:
+   tam Subiekt kontra nasz zapis, tu Subiekt kontra półka. Jego odczyt jest
+   tani, więc biegnie przy rozwinięciu karty, nie na żądanie. */
 
 export const NAZWA_ROZJAZDU: Record<RodzajRozjazdu, string> = {
   lokalizacja: "adres w Subiekcie",
@@ -75,5 +80,6 @@ export function KartaRekoncyliacji({ otworz = false }: { otworz?: boolean }) {
           </tr>)}
         </Tabela>
       </>}
+    <LiczenieCykliczne />
   </KartaZwinieta>;
 }

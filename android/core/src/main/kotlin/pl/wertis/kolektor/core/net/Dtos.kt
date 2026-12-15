@@ -1340,6 +1340,8 @@ data class ZadanieTerenowe(
     val zalaczniki: List<ZalacznikZadania> = emptyList(),
     val wynik: String? = null,
     val wykonanoPrzez: String? = null,
+    /** Skąd zadanie: `liczenie` prowadzi do ekranu liczenia, nie do pola wyniku. */
+    val zrodlo: String? = null,
 )
 @Serializable data class ZadaniaTerenoweResponse(val zadania: List<ZadanieTerenowe> = emptyList())
 @Serializable data class ZadanieTerenoweResponse(val zadanie: ZadanieTerenowe)

@@ -181,6 +181,13 @@ fun HomeScreen(graph: AppGraph) {
         } else {
             Text("Dane na żywo z serwera (odczyt SQL z Subiekta)", fontSize = 11.sp, color = InkMute)
 
+            /* Liczenie cykliczne stoi tutaj, a nie w pasku zakładek: pasek
+               nie zniesie szóstej. To praca w przerwach zwykłej roboty,
+               więc wchodzi się do niej z ekranu, na który się wraca. */
+            OutlineButton("LICZENIE — INWENTARYZACJA", leadingIcon = WIcons.Check, modifier = Modifier.fillMaxWidth()) {
+                graph.nav.openLiczenie()
+            }
+
             // Skan etykiety regału otwiera go wprost, więc to jest dziś ścieżka
             // AWARYJNA — dla zdartej etykiety, którą trzeba wpisać z ręki.
             OutlineButton("REGAŁ — WPISZ KOD RĘCZNIE", leadingIcon = WIcons.Pin, modifier = Modifier.fillMaxWidth()) {

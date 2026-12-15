@@ -72,7 +72,13 @@ fun FieldTasksScreen(graph: AppGraph) {
            a odesłanie — „NIE MOGĘ". Dekalog ergonomii, punkt 2. */
         Text("Zadania z biura", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
         if (tasks.isEmpty()) Text("Brak zadań z biura", modifier = Modifier.fillMaxWidth().cardSurface().padding(16.dp), color = InkMute)
-        tasks.forEach { task -> FieldTaskCard(task, busy,
+        /* Przeliczenie zlecone przez biuro ma JEDNĄ drogę: ekran liczenia.
+           Pole wyniku tutaj ominęłoby liczenie na ślepo i zapis porównania
+           ze stanem, a biuro dostałoby tekst zamiast liczby. */
+        tasks.filter { it.zrodlo == ZRODLO_LICZENIA }.forEach { task ->
+            PrzeliczenieZBiura(task) { graph.nav.openLiczenie() }
+        }
+        tasks.filter { it.zrodlo != ZRODLO_LICZENIA }.forEach { task -> FieldTaskCard(task, busy,
             onTake = { scope.launch { busy=true;try { apiCall { graph.api.zadanieTerenoweWez(task.id) };refresh() } catch(e:Exception){graph.effects.toast(e.message?:"Błąd")}finally{busy=false} } },
             onFinish = { result -> scope.launch { busy=true;try { apiCall { graph.api.zadanieTerenoweWykonaj(task.id, WynikZadaniaBody(result)) };graph.feedback.beep(true);graph.effects.toast("Wynik wysłany do biura");refresh() }catch(e:Exception){graph.effects.toast(e.message?:"Błąd")}finally{busy=false} } },
             onReturn = { kod, powod -> scope.launch { busy=true;try { apiCall { graph.api.zadanieTerenoweOdeslij(task.id, OdeslijZadanieBody(kod, powod)) };graph.feedback.beep(true);graph.effects.toast("Odesłane do biura");refresh() }catch(e:Exception){graph.effects.toast(e.message?:"Błąd")}finally{busy=false} } },
@@ -87,6 +93,23 @@ fun FieldTasksScreen(graph: AppGraph) {
             } catch(e:Exception){graph.effects.toast(e.message?:"Błąd")} finally { PhotoCapture.discard(file);busy=false } } },
             context = context) }
         OutlineButton("ODŚWIEŻ", modifier = Modifier.fillMaxWidth()) { scope.launch { refresh() } }
+    }
+}
+
+/** Źródło zadań zakładanych przez liczenie cykliczne na serwerze. */
+private const val ZRODLO_LICZENIA = "liczenie"
+
+/** Karta przeliczenia: towar, półka i jeden przycisk do ekranu liczenia. */
+@Composable
+private fun PrzeliczenieZBiura(task: ZadanieTerenowe, onLiczenie: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().cardSurface(background = AmberBg).padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(task.symbol ?: "Przelicz towar", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink)
+        task.nazwaTowaru?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = InkSoft) }
+        task.lokalizacja?.takeIf { it.isNotBlank() }?.let { Text("Półka: $it", color = AmberInk, fontWeight = FontWeight.Bold) }
+        PrimaryButton("POLICZ W EKRANIE LICZENIE", modifier = Modifier.fillMaxWidth(), onClick = onLiczenie)
     }
 }
 

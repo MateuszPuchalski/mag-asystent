@@ -505,6 +505,16 @@ interface ApiService {
     @GET("api/kolektor/wezwanie")
     suspend fun mojeWezwanie(): pl.wertis.kolektor.core.net.WezwanieResponse
 
+    /* ── Liczenie cykliczne ───────────────────────────────────────────────
+       Zapis BEZ BUFORA OFFLINE. Odpowiedź decyduje, co dalej: zgadza się,
+       policz jeszcze raz albo różnica dla biura. Liczba wysłana później
+       nie dostałaby prośby o przeliczenie, gdy człowiek stoi przy półce. */
+    @GET("api/liczenie/lista")
+    suspend fun listaDoLiczenia(@Query("limit") limit: Int = 20): pl.wertis.kolektor.core.net.ListaDoLiczenia
+
+    @POST("api/liczenie")
+    suspend fun zapiszLiczenie(@Body body: pl.wertis.kolektor.core.net.LiczenieBody): pl.wertis.kolektor.core.net.WynikLiczenia
+
     /* ── Wagi i wymiary kartotek ──────────────────────────────────────────
        Lista prosi o porządek obchodu regałów: magazynier idzie alejką,
        a nie po rankingu sprzedaży, który ma biuro.
