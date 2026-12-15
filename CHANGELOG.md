@@ -10,6 +10,25 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.635.0 — 15 grudnia 2026
+
+**Liczenie regałami na kolektorze.** Magazynier skanuje etykietę regału
+i liczy wszystko, co na nim stoi. Towar z kilku adresów porównuje się ze
+stanem dopiero, gdy policzono go na każdym z nich.
+
+**Zdjęcie towaru przy liczeniu.** Ekran liczenia pokazuje zdjęcie z kartoteki,
+a gdy go brak, pozwala je od razu zrobić.
+
+**Liczenie przy okazji.** Po odłożeniu towaru z dostawy albo kosza kolektor
+proponuje policzyć go od razu na tym adresie, gdy towar dawno nie był liczony
+albo biuro zleciło przeliczenie.
+
+**Szybsze wpisywanie ilości.** Przycisk „Pusto (0)” zapisuje pusty adres
+jednym dotknięciem, a każdy kolejny skan tego samego towaru dodaje sztukę.
+
+**Liczenie bez Wi-Fi.** Wynik bez zasięgu czeka w kolektorze i wysyła się po
+powrocie sieci, jeśli w ciągu pół godziny.
+
 ## 0.634.0 — 15 grudnia 2026
 
 **Towar, którego dostawca nie wysłał, można zgłosić jako brak.** Przy rozkładaniu dostawy arkusz „Zważ i zmierz" wyskakiwał za każdym otwarciem pozycji i zasłaniał zgłoszenie problemu, a towaru, którego nie ma w kartonie, nikt nie zważy. Arkusz ma teraz przycisk „Nie ma go w przesyłce — zgłoś brak", a po zamknięciu bez zapisu nie otwiera się drugi raz przy tej pozycji. Odłożenie na półkę nadal wymaga pomiaru.
