@@ -48,6 +48,7 @@ import pl.wertis.kolektor.core.wymiary.wpisLiczby
 import pl.wertis.kolektor.net.apiCall
 import pl.wertis.kolektor.ui.components.LokPastylka
 import pl.wertis.kolektor.ui.components.MinTap
+import pl.wertis.kolektor.ui.components.OutlineButton
 import pl.wertis.kolektor.ui.components.PrimaryButton
 import pl.wertis.kolektor.ui.components.WertisTextField
 import pl.wertis.kolektor.ui.theme.CardWhite
@@ -101,6 +102,8 @@ fun PomiarSheet(
     wymagane: Set<PolePomiaru> = emptySet(),
     /** Podane przez ekran z paskiem „COFNIJ" — tylko wtedy zapis czeka w kolejce. */
     onPrzyjety: ((ZapisPomiaruResponse) -> Unit)? = null,
+    /** Przy pomiarze wymuszonym: towaru nie ma w przesyłce, więc nie ma czego zważyć. */
+    onBrakTowaru: (() -> Unit)? = null,
 ) {
     val wymuszony = wymagane.isNotEmpty()
     var wpisy by remember(towar.twId) { mutableStateOf(PolePomiaru.entries.associateWith { "" }) }
@@ -250,6 +253,15 @@ fun PomiarSheet(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
+            /* Wyjście dla towaru, którego dostawca nie wysłał: nie da się go zważyć,
+               więc bez tego przycisku brak w przesyłce byłby nie do zgłoszenia. */
+            if (wymuszony && onBrakTowaru != null) {
+                OutlineButton(
+                    "NIE MA GO W PRZESYŁCE — ZGŁOŚ BRAK",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onBrakTowaru,
+                )
+            }
             Text(
                 // skutek przy przycisku: przy wymuszonym pomiarze „Anuluj" zdejmuje pozycję z ręki
                 if (wymuszony) "Anuluj — pozycja zostaje nieodłożona" else "Anuluj",
