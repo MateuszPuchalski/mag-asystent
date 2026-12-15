@@ -149,4 +149,12 @@ class LiczenieTest {
         val w = json.decodeFromString(WynikLiczenia.serializer(), """{"id":1,"twId":7,"zgodne":false,"przelicz":true}""")
         assertTrue(w.przelicz)
     }
+
+    @Test
+    fun `brak towaru zapisuje zero bez skanu, liczba wymaga skanu`() {
+        assertTrue(zapisDozwolony(KrokLiczenia.SKANUJ, pusto = true))
+        assertFalse(zapisDozwolony(KrokLiczenia.SKANUJ, pusto = false))
+        assertTrue(zapisDozwolony(KrokLiczenia.POLICZ, pusto = false))
+        assertTrue(zapisDozwolony(KrokLiczenia.PRZELICZ, pusto = true))
+    }
 }

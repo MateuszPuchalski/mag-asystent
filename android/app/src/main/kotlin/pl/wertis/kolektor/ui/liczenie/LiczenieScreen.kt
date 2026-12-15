@@ -63,6 +63,7 @@ import pl.wertis.kolektor.core.liczenie.spozaRegalu
 import pl.wertis.kolektor.core.liczenie.wpisane
 import pl.wertis.kolektor.core.liczenie.wybierz
 import pl.wertis.kolektor.core.liczenie.zablokowany
+import pl.wertis.kolektor.core.liczenie.zapisDozwolony
 import pl.wertis.kolektor.core.liczenie.zawiera
 import pl.wertis.kolektor.core.liczenie.zListy
 import pl.wertis.kolektor.core.liczenie.znajdz
@@ -420,7 +421,7 @@ fun LiczenieScreen(graph: AppGraph) {
     fun zapisz(pusto: Boolean = false) {
         val r = regal
         val krok = r?.krok ?: stan.krok
-        if (zapisywanie || krok == KrokLiczenia.SKANUJ) return
+        if (zapisywanie || !zapisDozwolony(krok, pusto)) return
         val tekst = if (pusto) "0" else pole.tekst
         bladIlosci(tekst)?.let { zlySkan(it); return }
         val ilosc = iloscLiczenia(tekst) ?: return
@@ -686,7 +687,7 @@ private fun Czynnosc(
     onKod: (String) -> Unit,
 ) {
     when (krok) {
-        KrokLiczenia.SKANUJ -> KrokSkanu(twId, props.blad, props.sprawdzanie, czynnosci.wpisKodu, onKod)
+        KrokLiczenia.SKANUJ -> KrokSkanu(twId, props, czynnosci, onKod)
         KrokLiczenia.POLICZ, KrokLiczenia.PRZELICZ -> KrokIlosci(
             twId = twId,
             unit = unit,
@@ -914,12 +915,13 @@ private fun TowarZeZdjeciem(twId: Long, symbol: String, nazwa: String, zdjecie: 
 }
 
 /**
- * Krok skanu: wyróżniona karta z jednym poleceniem. Pole wpisu to droga
+ * Krok skanu: wyróżniona karta z poleceniem skanu i odpowiedzią „nie ma”. Pole wpisu to droga
  * awaryjna dla zdartej etykiety. Pokazuje się dopiero na WPISZ KOD, bo
  * pole z fokusem ucisza skaner, a stale widoczne kusi, by pisać zamiast skanować.
  */
 @Composable
-private fun KrokSkanu(twId: Long, blad: String?, sprawdzanie: Boolean, wpisKodu: Boolean, onKod: (String) -> Unit) {
+private fun KrokSkanu(twId: Long, props: KrokProps, czynnosci: Czynnosci, onKod: (String) -> Unit) {
+    val wpisKodu = czynnosci.wpisKodu
     var wpis by remember(twId) { mutableStateOf("") }
     val fokus = remember { FocusRequester() }
     LaunchedEffect(wpisKodu) { if (wpisKodu) runCatching { fokus.requestFocus() } }
@@ -930,14 +932,23 @@ private fun KrokSkanu(twId: Long, blad: String?, sprawdzanie: Boolean, wpisKodu:
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(WIcons.Scan, contentDescription = null, tint = Ink, modifier = Modifier.size(32.dp))
             Text(
-                if (sprawdzanie) "SPRAWDZAM KOD…" else "ZESKANUJ TOWAR",
+                if (props.sprawdzanie) "SPRAWDZAM KOD…" else "ZESKANUJ TOWAR",
                 fontFamily = BarlowCond,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 26.sp,
                 color = Ink,
             )
         }
-        blad?.let { KomunikatBledu(it) }
+        props.blad?.let { KomunikatBledu(it) }
+        /* Pusta półka to odpowiedź na ten krok, nie wyjątek. Towaru, którego
+           nie ma, nie da się zeskanować, więc zero wchodzi bez skanu. */
+        OutlineButton(
+            if (props.zapisywanie) "ZAPISUJĘ…" else "TOWARU TU NIE MA (0)",
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !props.zapisywanie,
+            tall = true,
+            onClick = czynnosci.onPusto,
+        )
         if (wpisKodu) {
             WertisTextField(
                 value = wpis,
