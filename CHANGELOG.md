@@ -10,6 +10,13 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.636.0 — 15 grudnia 2026
+
+**Różnice liczenia do Excela.** Karta „Liczenie cykliczne” na ekranie Stan
+ma przycisk CSV. Plik ma towar, adres, policzone, oczekiwane i różnicę,
+a obok rozpis oczekiwanego, kto liczył, kiedy i stan przeliczenia.
+Excel PL otwiera go od razu, z polskimi znakami i liczbami.
+
 ## 0.635.1 — 15 grudnia 2026
 
 **Spokojniejszy ekran liczenia.** Na górze jeden pasek z tym, co liczysz
