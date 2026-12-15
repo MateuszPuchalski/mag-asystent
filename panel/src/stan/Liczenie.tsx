@@ -1,0 +1,127 @@
+import React, { useState } from "react";
+import { useRozliczRoznice, useRozniceLiczenia, useZlecPrzeliczenie, type RoznicaLiczenia } from "../api/stan";
+import { Blad, Pole, Przycisk, czas, ile } from "../ui";
+import { Tabela, Td } from "../ui/wglad";
+
+/* ── Liczenie cykliczne ─────────────────────────────────────────────────
+   Hala liczy w ruchu, bez zatrzymania magazynu, po kilka towarów dziennie.
+   Sekcja stoi w karcie rekoncyliacji, bo odpowiada na to samo pytanie:
+   czy Subiekt ma to, co stoi na półce.
+
+   PANEL NIE KORYGUJE STANU. Korektę robi się w Subiekcie, a tu odnotowuje
+   się ją uwagą. Obietnica korekty z panelu byłaby zapisem do Subiekta
+   bez zgody właściciela.
+
+   Różnica liczona w ruchu bywa pozorna, więc wiersz podsuwa dwa wyjaśnienia,
+   zanim ktoś pójdzie do Subiekta: rezerwację i ruch stanu od liczenia. */
+
+/* Ułamki tylko tam, gdzie są: towar na metry albo kilogramy. */
+const LICZBA = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 });
+const liczba = (n: number) => LICZBA.format(n);
+/* Znak zawsze, bo „3" przy różnicy nie mówi, czy brakuje, czy jest za dużo. */
+const zeZnakiem = (n: number) => (n > 0 ? `+${liczba(n)}` : n < 0 ? `−${liczba(-n)}` : "0");
+
+/* Statusy zadania terenowego z `services/zadania-terenowe.ts`. Otwarte
+   blokują drugie zlecenie, tak samo jak serwer. */
+const OTWARTE = new Set(["nowe", "w_toku", "odeslane"]);
+const NAZWA_STATUSU: Record<string, string> = {
+  nowe: "przeliczenie czeka w hali",
+  w_toku: "hala przelicza",
+  odeslane: "hala odesłała zlecenie",
+  wykonane: "przeliczono",
+  anulowane: "zlecenie anulowane",
+};
+
+/** Czym jest „oczekiwano": stan w Subiekcie i MM, które jeszcze nie weszły. */
+export function rozpisOczekiwanego(r: RoznicaLiczenia): string {
+  const mm = r.wKolejce !== 0 ? ` ${zeZnakiem(r.wKolejce)} MM w kolejce` : "";
+  return `Subiekt ${liczba(r.stanSgt)}${mm}`;
+}
+
+/** Podpowiedzi przy wierszu. Puste, gdy różnica nie ma prostego wyjaśnienia. */
+export function wskazowki(r: RoznicaLiczenia): string[] {
+  const w: string[] = [];
+  /* Brak nie większy niż rezerwacja: zebrano do zamówienia, a WZ jeszcze nie ma. */
+  if (r.roznica < 0 && -r.roznica <= r.rezSgt) w.push("Może to towar zebrany do zamówienia, jeszcze bez dokumentu");
+  /* Stan ruszył od liczenia: korekta wg starej liczby zepsułaby dobry stan. */
+  if (r.stanTeraz !== r.stanSgt) w.push(`Stan od liczenia zmienił się na ${liczba(r.stanTeraz)} ${r.unit}`);
+  return w;
+}
+
+function Akcje({ r }: { r: RoznicaLiczenia }) {
+  const rozlicz = useRozliczRoznice();
+  const zlec = useZlecPrzeliczenie();
+  const [forma, setForma] = useState(false);
+  const [uwaga, setUwaga] = useState("");
+  const [blad, setBlad] = useState("");
+  const otwarte = r.zadanieStatus != null && OTWARTE.has(r.zadanieStatus);
+  const status = r.zadanieStatus && (NAZWA_STATUSU[r.zadanieStatus] ?? r.zadanieStatus);
+
+  const zapisz = () => {
+    const tekst = uwaga.trim();
+    /* Uwaga jest obowiązkowa także na serwerze; tu tylko oszczędza wycieczkę. */
+    if (!tekst) { setBlad("Napisz, jak rozliczono różnicę."); return; }
+    setBlad("");
+    rozlicz.mutate({ id: r.id, uwaga: tekst }, { onError: (e) => setBlad(e.message) });
+  };
+
+  return <div className="space-y-1.5">
+    {status && <div className="text-xs text-slate-600">{status}</div>}
+    {forma
+      ? <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); zapisz(); }}>
+          <Pole className="w-full" autoFocus maxLength={500} value={uwaga} onChange={(e) => setUwaga(e.target.value)}
+            placeholder="np. korekta w Subiekcie, PW 12/2026" aria-label={`Jak rozliczono różnicę ${r.symbol}`} />
+          <div className="flex gap-2">
+            <Przycisk wariant="glowny" type="submit" className="!px-2.5 !py-1 !text-xs" disabled={rozlicz.isPending}>
+              Zapisz rozliczenie</Przycisk>
+            <Przycisk type="button" className="!px-2.5 !py-1 !text-xs" onClick={() => { setForma(false); setBlad(""); }}>Anuluj</Przycisk>
+          </div>
+        </form>
+      : <div className="flex flex-wrap gap-2">
+          {!otwarte && <Przycisk className="!px-2.5 !py-1 !text-xs" disabled={zlec.isPending}
+            onClick={() => { setBlad(""); zlec.mutate(r.id, { onError: (e) => setBlad(e.message) }); }}>
+            Zleć przeliczenie</Przycisk>}
+          <Przycisk className="!px-2.5 !py-1 !text-xs" onClick={() => { setForma(true); setUwaga(""); setBlad(""); }}>
+            Rozlicz</Przycisk>
+        </div>}
+    <Blad>{blad}</Blad>
+  </div>;
+}
+
+export function LiczenieCykliczne() {
+  const q = useRozniceLiczenia();
+  const d = q.data;
+  return <section aria-labelledby="liczenie-cykliczne" className="mt-6">
+    <h3 id="liczenie-cykliczne" className="font-bold">Liczenie cykliczne</h3>
+    <p className="mb-2 text-sm text-slate-600">
+      Hala liczy kilka towarów dziennie, bez zatrzymania magazynu. Korektę stanu robi się w Subiekcie, a tu się ją odnotowuje.
+    </p>
+    <Blad>{q.error?.message}</Blad>
+    {/* Bez danych nie ma zdania ani tabeli: „0 policzonych" przy awarii
+        czytałoby się jak cykl, który stoi. */}
+    {d && <>
+      <p className="mb-2 text-sm">
+        W 30 dniach policzono {d.podsumowanie.policzone30d} z {ile(d.podsumowanie.wCyklu, "towaru", "towarów", "towarów")} w cyklu,
+        zgodnych: {d.podsumowanie.zgodne30d}.
+      </p>
+      <Tabela naglowki={["Towar", "Lokalizacja", "Policzono / oczekiwano", "Różnica", "Liczył", { ukryty: "Działania" }]}
+        pusto="Brak różnic do rozliczenia.">
+        {d.roznice.map((r) => <tr key={r.id}>
+          <Td><div className="font-semibold">{r.symbol}</div><div className="text-xs text-slate-600">{r.nazwa}</div></Td>
+          <Td className="whitespace-nowrap">{r.lokalizacja}</Td>
+          <Td className="tabular-nums">
+            <div>{liczba(r.policzono)} / {liczba(r.oczekiwano)} {r.unit}</div>
+            <div className="text-xs text-slate-600">{rozpisOczekiwanego(r)}</div>
+          </Td>
+          <Td>
+            <div className={`whitespace-nowrap font-bold tabular-nums ${r.roznica < 0 ? "text-ranga-zle" : ""}`}>
+              {zeZnakiem(r.roznica)} {r.unit}</div>
+            {wskazowki(r).map((w) => <div key={w} className="text-xs text-slate-700">{w}</div>)}
+          </Td>
+          <Td className="text-slate-600"><div>{r.przez}</div><div className="whitespace-nowrap text-xs">{czas(r.at)}</div></Td>
+          <Td><Akcje r={r} /></Td>
+        </tr>)}
+      </Tabela>
+    </>}
+  </section>;
+}

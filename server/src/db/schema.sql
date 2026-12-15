@@ -3118,3 +3118,43 @@ CREATE TABLE IF NOT EXISTS zgloszenie_zdjecie (
 );
 CREATE INDEX IF NOT EXISTS ix_zgloszenie_zdjecie_zgloszenie
   ON zgloszenie_zdjecie(zgloszenie_id, id);
+
+-- ── Liczenie cykliczne (inwentaryzacja ciągła) ───────────────────────────
+-- Jeden wiersz to jedno przeliczenie jednego towaru na MAG przez halę.
+-- Bez zapisu do Subiekta: tabela mówi „ile widzieliśmy" i „ile powinno być",
+-- a decyzję o korekcie podejmuje biuro w Subiekcie.
+--
+-- OCZEKIWANE ZAMROŻONE W CHWILI LICZENIA, nie liczone przy odczycie. Stan
+-- rusza się po liczeniu (wydania, dostawy), więc różnica policzona jutro
+-- wobec dzisiejszej półki byłaby różnicą dwóch różnych chwil.
+-- Obok leżą składniki: `stan_sgt` i `w_kolejce` (MM czekające na workerze),
+-- bo biuro pyta „skąd ta liczba", a nie tylko „ile".
+--
+-- KAŻDE LICZENIE TO NOWY WIERSZ. Różnicę niesie najnowszy wiersz towaru;
+-- starsze zostają jako historia przeliczeń, także te sprzed ponownego
+-- liczenia na prośbę kolektora.
+CREATE TABLE IF NOT EXISTS liczenie_cykliczne (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  tw_id          INTEGER NOT NULL,
+  mag_id         INTEGER NOT NULL,
+  policzono      REAL NOT NULL,
+  oczekiwano     REAL NOT NULL,
+  stan_sgt       REAL NOT NULL,
+  -- Rezerwacja z Subiektu w chwili liczenia. Magazyn liczy w ruchu, bez
+  -- zatrzymania: towar zebrany do zamówienia, a jeszcze nie wydany
+  -- dokumentem, schodzi z półki przed stanem. Biuro porównuje brak z tą liczbą.
+  rez_sgt        REAL NOT NULL DEFAULT 0,
+  w_kolejce      REAL NOT NULL,
+  lokalizacja    TEXT NOT NULL DEFAULT '',
+  zadanie_id     INTEGER REFERENCES zadanie_terenowe(id) ON DELETE SET NULL,
+  at             TEXT NOT NULL,
+  przez          TEXT NOT NULL,
+  przez_user_id  INTEGER REFERENCES app_user(user_id),
+  -- Biuro zamyka różnicę uwagą („korekta w Subiekcie", „towar w buforze").
+  -- Bez zamknięcia różnica wisiałaby do następnego liczenia, czyli tygodniami.
+  rozliczono_at  TEXT,
+  rozliczono_przez TEXT,
+  rozliczenie    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_liczenie_towar ON liczenie_cykliczne(tw_id, mag_id, at);
+CREATE INDEX IF NOT EXISTS ix_liczenie_at ON liczenie_cykliczne(at);

@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { LiczenieCykliczne, rozpisOczekiwanego, wskazowki } from "./Liczenie";
+import type { RoznicaLiczenia } from "../api/stan";
+import { atrapaZapisow } from "../test/zapisy";
+
+/* ── Liczenie cykliczne w karcie rekoncyliacji ─────────────────────────
+   Gwarancje:
+   1. Otwarcie sekcji to sam odczyt różnic, zero zapisu.
+   2. Przeliczenie idzie bez ciała, rozliczenie wyłącznie z uwagą.
+   3. Otwarte zadanie zastępuje przycisk swoim statusem.
+   4. Wskazówki: rezerwacja przy braku i ruch stanu od liczenia. */
+
+const WIERSZ: RoznicaLiczenia = {
+  id: 5, twId: 77, symbol: "RP-4120", nazwa: "Róża pnąca", unit: "szt.", lokalizacja: "A01-02-03",
+  policzono: 7, oczekiwano: 10, stanSgt: 12, rezSgt: 3, wKolejce: -2, roznica: -3, stanTeraz: 9,
+  at: "2026-12-14T09:00:00.000Z", przez: "Marek", zadanieId: null, zadanieStatus: null,
+};
+const ZLECONY: RoznicaLiczenia = { ...WIERSZ, id: 6, symbol: "RP-9", policzono: 4, oczekiwano: 2, stanSgt: 2,
+  rezSgt: 0, wKolejce: 0, roznica: 2, stanTeraz: 2, zadanieId: 31, zadanieStatus: "w_toku" };
+
+let roznice: RoznicaLiczenia[] = [WIERSZ, ZLECONY];
+function pokaz() {
+  const stan = atrapaZapisow((url) => url === "/api/liczenie/roznice"
+    ? { roznice, podsumowanie: { wCyklu: 40, policzone30d: 12, zgodne30d: 10 } } : undefined);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><LiczenieCykliczne /></QueryClientProvider>);
+  return stan;
+}
+afterEach(() => { vi.unstubAllGlobals(); roznice = [WIERSZ, ZLECONY]; });
+
+const wiersz = (symbol: string) => screen.getByText(symbol).closest("tr") as HTMLElement;
+
+describe("Liczenie cykliczne", () => {
+  it("otwarcie czyta różnice i niczego nie zapisuje", async () => {
+    const stan = pokaz();
+    expect(await screen.findByText("RP-4120")).toBeInTheDocument();
+    expect(screen.getByText(/policzono 12 z 40 towarów w cyklu/)).toHaveTextContent("zgodnych: 10");
+    expect(stan.wyslane).toEqual([]);
+    expect(stan.nieznane).toEqual([]);
+  });
+
+  it("wiersz rozpisuje oczekiwane, różnicę ze znakiem i wskazówki", async () => {
+    pokaz();
+    const w = within(await screen.findByText("RP-4120").then(() => wiersz("RP-4120")));
+    expect(w.getByText("7 / 10 szt.")).toBeInTheDocument();
+    expect(w.getByText("Subiekt 12 −2 MM w kolejce")).toBeInTheDocument();
+    expect(w.getByText("−3 szt.")).toBeInTheDocument();
+    expect(w.getByText(/towar zebrany do zamówienia/)).toBeInTheDocument();
+    expect(w.getByText("Stan od liczenia zmienił się na 9 szt.")).toBeInTheDocument();
+    expect(w.getByText("Marek")).toBeInTheDocument();
+  });
+
+  it("nadwyżka i niezmieniony stan nie podsuwają wskazówek", () => {
+    expect(wskazowki(ZLECONY)).toEqual([]);
+    expect(wskazowki({ ...WIERSZ, rezSgt: 2 })).toEqual(["Stan od liczenia zmienił się na 9 szt."]);
+    expect(rozpisOczekiwanego(ZLECONY)).toBe("Subiekt 2");
+  });
+
+  it("otwarte zadanie pokazuje status zamiast drugiego zlecenia", async () => {
+    pokaz();
+    await screen.findByText("RP-9");
+    const w = within(wiersz("RP-9"));
+    expect(w.getByText("hala przelicza")).toBeInTheDocument();
+    expect(w.queryByRole("button", { name: "Zleć przeliczenie" })).toBeNull();
+    expect(w.getByRole("button", { name: "Rozlicz" })).toBeInTheDocument();
+  });
+
+  it("przeliczenie idzie bez ciała i bez typu treści", async () => {
+    const wywolania: RequestInit[] = [];
+    const stan = pokaz();
+    await screen.findByText("RP-4120");
+    const fetchAtrapa = globalThis.fetch as ReturnType<typeof vi.fn>;
+    await userEvent.click(within(wiersz("RP-4120")).getByRole("button", { name: "Zleć przeliczenie" }));
+    await waitFor(() => expect(stan.wyslane).toEqual(["POST /api/liczenie/5/przelicz"]));
+    for (const [, init] of fetchAtrapa.mock.calls) if (init?.method === "POST") wywolania.push(init);
+    expect(wywolania[0].body).toBeUndefined();
+    expect(new Headers(wywolania[0].headers).has("content-type")).toBe(false);
+  });
+
+  it("rozliczenie bez uwagi nie wychodzi, z uwagą idzie jednym zapisem", async () => {
+    const stan = pokaz();
+    await screen.findByText("RP-4120");
+    await userEvent.click(within(wiersz("RP-4120")).getByRole("button", { name: "Rozlicz" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz rozliczenie" }));
+    expect(await screen.findByText("Napisz, jak rozliczono różnicę.")).toBeInTheDocument();
+    expect(stan.wyslane).toEqual([]);
+    await userEvent.type(screen.getByLabelText("Jak rozliczono różnicę RP-4120"), "korekta PW 12/2026");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz rozliczenie" }));
+    await waitFor(() => expect(stan.wyslane).toEqual(["POST /api/liczenie/5/rozlicz"]));
+    const fetchAtrapa = globalThis.fetch as ReturnType<typeof vi.fn>;
+    const post = fetchAtrapa.mock.calls.find(([, i]) => i?.method === "POST")!;
+    expect(JSON.parse(post[1].body as string)).toEqual({ uwaga: "korekta PW 12/2026" });
+  });
+
+  it("brak danych to błąd, nie zdanie z zerami", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Różnice z liczenia rozstrzyga biuro" }), { status: 403 })));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><LiczenieCykliczne /></QueryClientProvider>);
+    expect(await screen.findByText(/rozstrzyga biuro/)).toBeInTheDocument();
+    expect(screen.queryByText(/W 30 dniach/)).toBeNull();
+  });
+});

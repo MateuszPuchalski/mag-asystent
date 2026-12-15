@@ -29,6 +29,8 @@ enum class Screen {
     KOLEKTORY,
     // towary bez wagi albo wymiaru — korzeń zakładki WYMIARY, więc bez powrotu
     DO_ZMIERZENIA,
+    // liczenie cykliczne: lista na dziś, skan towaru, liczba na ślepo
+    LICZENIE,
 }
 
 private val BACK: Map<Screen, Screen> = mapOf(
@@ -41,6 +43,8 @@ private val BACK: Map<Screen, Screen> = mapOf(
     Screen.SETTINGS to Screen.HOME,
     Screen.PROBLEMS to Screen.HOME,
     Screen.FIELD_TASKS to Screen.HOME,
+    // wejście stoi na ekranie głównym, więc tam prowadzi powrót
+    Screen.LICZENIE to Screen.HOME,
     // z kreatora wraca się do ustawień; przy pustej instalacji nie ma dokąd
     Screen.SETUP to Screen.SETTINGS,
     Screen.POLACZENIE to Screen.SETTINGS,
@@ -72,4 +76,5 @@ val SCREEN_TITLES: Map<Screen, String> = mapOf(
     Screen.POLACZENIE to "POŁĄCZENIE",
     Screen.KOLEKTORY to "ZNAJDŹ KOLEKTOR",
     Screen.DO_ZMIERZENIA to "DO ZMIERZENIA",
+    Screen.LICZENIE to "LICZENIE",
 )

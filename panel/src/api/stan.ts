@@ -74,6 +74,63 @@ export const useRekoncyliacja = () => useQuery({
   retry: false,
 });
 
+/* ── Liczenie cykliczne ─────────────────────────────────────────────────
+   Wzór typów obok serwisu: `services/liczenie.ts`. Hala liczy w ruchu, więc
+   różnica to podejrzenie, nie wyrok. Panel nie pisze do Subiekta: korektę
+   robi się tam, a tu się ją odnotowuje uwagą. */
+
+export interface RoznicaLiczenia {
+  id: number;
+  twId: number;
+  symbol: string;
+  nazwa: string;
+  unit: string;
+  lokalizacja: string;
+  policzono: number;
+  oczekiwano: number;
+  stanSgt: number;
+  rezSgt: number;
+  wKolejce: number;
+  /** Policzono minus oczekiwano: ujemna to brak na półce. */
+  roznica: number;
+  stanTeraz: number;
+  at: string;
+  przez: string;
+  zadanieId: number | null;
+  zadanieStatus: string | null;
+}
+
+export interface RozniceLiczenia {
+  roznice: RoznicaLiczenia[];
+  podsumowanie: { wCyklu: number; policzone30d: number; zgodne30d: number };
+}
+
+/* Czysty odczyt, tani i bez Subiekta, więc biegnie przy rozwinięciu karty.
+   Na żądanie zostaje wyłącznie droga rekoncyliacja. */
+export const useRozniceLiczenia = () => useQuery({
+  queryKey: ["roznice-liczenia"],
+  queryFn: () => api<RozniceLiczenia>("/api/liczenie/roznice"),
+});
+
+export function useRozliczRoznice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, uwaga }: { id: number; uwaga: string }) =>
+      api<{ ok: boolean }>(`/api/liczenie/${id}/rozlicz`, { method: "POST", body: JSON.stringify({ uwaga }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["roznice-liczenia"] }),
+  });
+}
+
+export function useZlecPrzeliczenie() {
+  const qc = useQueryClient();
+  return useMutation({
+    /* Bez ciała — trasa go nie czyta, a reguła klienta HTTP zabrania typu treści. */
+    mutationFn: (id: number) => api<{ zadanie: unknown }>(`/api/liczenie/${id}/przelicz`, { method: "POST" }),
+    /* Odświeża też po błędzie: „już zlecone" znaczy, że lista ma stary status. */
+    onSettled: () => qc.invalidateQueries({ queryKey: ["roznice-liczenia"] }),
+  });
+}
+
 /* ── Kolizje kodów kreskowych ───────────────────────────────────────────── */
 
 export interface KolizjaKodu {

@@ -1,0 +1,151 @@
+package pl.wertis.kolektor.core.liczenie
+
+import pl.wertis.kolektor.core.net.LiczenieBody
+import pl.wertis.kolektor.core.net.PozycjaDoLiczenia
+import pl.wertis.kolektor.core.net.WynikLiczenia
+import pl.wertis.kolektor.core.text.iloscZWpisu
+
+/* ── Liczenie cykliczne: przebieg jednej pozycji ────────────────────────────
+   Magazyn liczy w trakcie zwykłej pracy, kilkanaście towarów dziennie.
+   Ekran prowadzi po kolei: adres, skan towaru, ilość, zapis, następna.
+
+   Reguły mieszkają tutaj, bo tylko tu mają testy. Ekran rysuje stan
+   i woła te funkcje; sam niczego nie przestawia.
+
+   KOLEJNOŚĆ LISTY NALEŻY DO SERWERA. Zlecenia biura stoją pierwsze, reszta
+   idzie po adresie, czyli w kolejności chodzenia po hali. Kolektor jej
+   nie sortuje, bo drugi porządek rozjechałby się z pierwszym.
+
+   POMINIĘCIE ŻYJE TYLKO W PAMIĘCI EKRANU. Półka bywa akurat w użyciu
+   przy ruchu w magazynie. To stan chwili, nie decyzja dla biura.        */
+
+/** Co ekran czeka od człowieka przy bieżącej pozycji. */
+enum class KrokLiczenia {
+    /** Skan towaru potwierdza, że człowiek stoi przy właściwym. */
+    SKANUJ,
+    /** Towar potwierdzony, czekamy na liczbę. */
+    POLICZ,
+    /** Serwer poprosił o drugie liczenie tej samej pozycji. */
+    PRZELICZ,
+}
+
+/** Jak skończyła się poprzednia pozycja — do sygnału i linii „poprzednio". */
+enum class RodzajWyniku { ZGODNE, PRZELICZ, ROZNICA }
+
+data class OstatniWynik(val symbol: String, val rodzaj: RodzajWyniku)
+
+data class StanLiczenia(
+    val kolejka: List<PozycjaDoLiczenia> = emptyList(),
+    val krok: KrokLiczenia = KrokLiczenia.SKANUJ,
+    /** Pozycje zamknięte w tej sesji ekranu: zgodne albo oddane biuru. */
+    val policzone: Int = 0,
+    val ostatni: OstatniWynik? = null,
+)
+
+/** Nowa lista z serwera, w jego kolejności. Licznik sesji zostaje. */
+fun StanLiczenia.zListy(pozycje: List<PozycjaDoLiczenia>): StanLiczenia =
+    copy(kolejka = pozycje, krok = KrokLiczenia.SKANUJ)
+
+val StanLiczenia.biezaca: PozycjaDoLiczenia? get() = kolejka.firstOrNull()
+
+/** Lista wyczerpana: „Na dziś koniec". */
+val StanLiczenia.koniec: Boolean get() = kolejka.isEmpty()
+
+/**
+ * Bieżąca pozycja idzie na koniec kolejki.
+ *
+ * Krok wraca do SKANUJ także przy przeliczeniu. Do pominiętej pozycji
+ * człowiek wraca później i może stać przy innej półce, więc skan ma ją
+ * potwierdzić od nowa.
+ */
+fun StanLiczenia.pomin(): StanLiczenia {
+    if (kolejka.isEmpty()) return this
+    return copy(kolejka = kolejka.drop(1) + kolejka.first(), krok = KrokLiczenia.SKANUJ)
+}
+
+/** Skan potwierdził towar. Przeliczenie zostaje przeliczeniem. */
+fun StanLiczenia.potwierdz(): StanLiczenia =
+    if (krok == KrokLiczenia.SKANUJ && kolejka.isNotEmpty()) copy(krok = KrokLiczenia.POLICZ) else this
+
+fun rodzajWyniku(w: WynikLiczenia): RodzajWyniku = when {
+    w.zgodne -> RodzajWyniku.ZGODNE
+    w.przelicz -> RodzajWyniku.PRZELICZ
+    else -> RodzajWyniku.ROZNICA
+}
+
+/**
+ * Stan po odpowiedzi serwera.
+ *
+ * Przy prośbie o przeliczenie pozycja ZOSTAJE i nie wymaga drugiego skanu:
+ * człowiek nadal stoi przy tej samej półce, a skan niczego by nie dodał.
+ *
+ * Odpowiedź dla innego towaru niż bieżący nie zmienia nic. Taka może
+ * przyjść tylko spóźniona, a przestawiłaby kolejkę pod palcem.
+ */
+fun StanLiczenia.poZapisie(w: WynikLiczenia): StanLiczenia {
+    val p = biezaca ?: return this
+    if (p.twId != w.twId) return this
+    val rodzaj = rodzajWyniku(w)
+    val ostatni = OstatniWynik(p.symbol, rodzaj)
+    return if (rodzaj == RodzajWyniku.PRZELICZ) {
+        copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni)
+    } else {
+        copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni)
+    }
+}
+
+/**
+ * Ciało zapisu. Zadanie biura jedzie także przy drugim liczeniu, bo
+ * dopiero liczenie ostateczne zamyka je po stronie serwera.
+ */
+fun cialoZapisu(p: PozycjaDoLiczenia, ilosc: Double): LiczenieBody =
+    LiczenieBody(twId = p.twId, ilosc = ilosc, zadanieId = p.zadanieId)
+
+/** Adresy półek jako lista. Serwer rozdziela je spacją. */
+fun adresy(p: PozycjaDoLiczenia): List<String> =
+    p.lokalizacja.split(' ', '\t', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+/**
+ * Czy kod należy do tej pozycji: EAN albo symbol.
+ *
+ * Wielkość liter i spacje nie mają znaczenia, bo symbol bywa wpisany
+ * z ręki. Zera wiodące przy samych cyfrach też nie: skaner czyta UPC-A
+ * jako EAN-13 z zerem z przodu, a kartoteka trzyma jedną z tych postaci.
+ *
+ * `false` nie znaczy jeszcze „zły towar". Serwer zna aliasy kodów, więc
+ * ekran pyta go, zanim pokaże błąd.
+ */
+fun kodPasuje(p: PozycjaDoLiczenia, kod: String): Boolean {
+    val k = kod.trim()
+    if (k.isEmpty()) return false
+    if (k.equals(p.symbol.trim(), ignoreCase = true)) return true
+    val ean = p.ean?.trim().orEmpty()
+    if (ean.isEmpty()) return false
+    if (k == ean) return true
+    val cyfry = { s: String -> s.all { it.isDigit() } }
+    return cyfry(k) && cyfry(ean) && k.trimStart('0') == ean.trimStart('0') && k.trimStart('0').isNotEmpty()
+}
+
+/** Górna granica liczby. Ta sama co na serwerze: wyżej to kod kreskowy, nie ilość. */
+const val MAKS_ILOSC_LICZENIA = 1_000_000.0
+
+/** Ile cyfr ma już kod kreskowy. EAN-8 jest najkrótszy w obiegu. */
+private const val CYFRY_KODU = 8
+
+/** Ilość wpisana do liczenia; `null`, gdy nie da się jej przyjąć. */
+fun iloscLiczenia(tekst: String): Double? = iloscZWpisu(tekst, MAKS_ILOSC_LICZENIA)
+
+/**
+ * Komunikat o złej ilości albo `null`, gdy liczba jest dobra.
+ *
+ * Pole z fokusem przyjmuje też skan, więc kod kreskowy w polu ilości
+ * zdarza się naprawdę. Dlatego ma osobne zdanie, a nie ogólne „zła liczba".
+ */
+fun bladIlosci(tekst: String): String? {
+    if (tekst.isBlank()) return "Brak liczby. Wpisz, ile policzyłeś, także 0 przy pustej półce"
+    if (iloscLiczenia(tekst) != null) return null
+    if (tekst.count { it.isDigit() } >= CYFRY_KODU) {
+        return "To wygląda na kod kreskowy, nie na ilość. Wyczyść pole i wpisz liczbę"
+    }
+    return "Ilość to liczba nieujemna, np. 12 albo 2,5. Popraw wpis"
+}

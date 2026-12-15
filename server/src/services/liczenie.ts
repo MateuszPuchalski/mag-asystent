@@ -1,0 +1,292 @@
+import { db } from "../db/db.js";
+import { config } from "../config.js";
+import { subiekt } from "../context.js";
+import { logEvent } from "./events.js";
+import { pendingMmByTw } from "./stock.js";
+import { utworzZadanie, wezZadanie, wykonajZadanie, zadanie } from "./zadania-terenowe.js";
+
+/* ── LICZENIE CYKLICZNE (inwentaryzacja ciągła) ─────────────────────────────
+   Hala liczy codziennie kilkanaście towarów, zamiast raz w roku całego
+   magazynu. Serwer podaje listę, przyjmuje liczbę i porównuje ją ze stanem
+   z Subiekta skorygowanym o kolejkę. Do Subiekta NIE PISZE nic: korekta
+   stanu to dokument w księgach, a ten wymaga zgody właściciela (`zgoda.yml`).
+   Różnicę rozstrzyga biuro, w Subiekcie albo uwagą.
+
+   LICZENIE NA ŚLEPO. Lista i odpowiedź na zapis nie niosą stanu ani różnicy
+   w sztukach. Magazynier, który widzi „powinno być 12", liczy do dwunastu
+   i przestaje. Kolektor dostaje tylko „zgadza się" albo „policz jeszcze raz".
+
+   JEDEN MAGAZYN: MAG, bo tylko tam stoją lokalizacje półek. MGP i zwroty
+   mają własne drogi (dostawy, kosze), które już pilnują ilości.          */
+
+/** Ile minut po pierwszym liczeniu drugie liczy się jako POWTÓRKA tamtego. */
+const OKNO_POWTORKI_MIN = 15;
+const DOMYSLNA_LISTA = 20;
+const MAKS_LISTA = 50;
+/* Ilości bywają ułamkowe (metry węża, kilogramy nawozu), więc porównujemy
+   z tolerancją zaokrąglenia, a nie operatorem równości. */
+const TOLERANCJA = 1e-6;
+const MAKS_ILOSC = 1_000_000;
+const ZRODLO = "liczenie";
+
+const mag = () => config.magId.MAG;
+const teraz = () => new Date().toISOString();
+
+export interface PozycjaDoLiczenia {
+  twId: number;
+  symbol: string;
+  nazwa: string;
+  ean: string | null;
+  unit: string;
+  lokalizacja: string;
+  /** Ostatnie liczenie tego towaru; `null` = nie liczony nigdy. */
+  ostatnioAt: string | null;
+  /** Zadanie weryfikacji, gdy biuro zleciło przeliczenie. Takie idą pierwsze. */
+  zadanieId: number | null;
+}
+
+/**
+ * Lista na dziś: najpierw przeliczenia zlecone przez biuro, potem towary
+ * liczone najdawniej (nigdy liczone na samym początku).
+ *
+ * KOLEJNOŚĆ WYDANEJ LISTY idzie po lokalizacji, nie po dacie: data wybiera,
+ * CO liczyć, a lokalizacja mówi, w jakiej kolejności chodzić. Lista
+ * posortowana po dacie kazałaby biegać z końca hali na początek.
+ *
+ * W cyklu stoi towar z niezerowym stanem na MAG. Zero w Subiekcie przy
+ * towarze leżącym na półce to też różnica, ale takiej listy nie da się
+ * wygenerować z kartoteki. Wyłapuje ją dopiero skan na półce.
+ */
+export function listaDoLiczenia(opts: { limit?: number; userId?: number } = {}): PozycjaDoLiczenia[] {
+  const limit = Math.min(MAKS_LISTA, Math.max(1, Math.floor(opts.limit ?? DOMYSLNA_LISTA)));
+  const zlecone = db().prepare(
+    `SELECT z.id AS zadanieId, t.tw_id AS twId, t.symbol, t.nazwa, t.ean, t.unit, t.lokalizacja,
+       (SELECT MAX(l.at) FROM liczenie_cykliczne l WHERE l.tw_id = t.tw_id AND l.mag_id = ?) AS ostatnioAt
+     FROM zadanie_terenowe z JOIN sgt_towar t ON t.tw_id = z.tw_id
+     WHERE z.zrodlo = ? AND z.rodzaj = 'weryfikacja'
+       AND (z.status = 'nowe' OR (z.status = 'w_toku' AND z.przypisano_user_id IS ?))
+       AND NOT EXISTS (SELECT 1 FROM liczenie_cykliczne r
+         WHERE r.id = CAST(z.zrodlo_ref AS INTEGER) AND r.przez_user_id IS ?)
+     ORDER BY z.utworzono_at`,
+  ).all(mag(), ZRODLO, opts.userId ?? null, opts.userId ?? null) as unknown as PozycjaDoLiczenia[];
+  const juz = new Set(zlecone.map((p) => Number(p.twId)));
+  const reszta = Math.max(0, limit - zlecone.length);
+  const cykl = reszta === 0 ? [] : (db().prepare(
+    `SELECT t.tw_id AS twId, t.symbol, t.nazwa, t.ean, t.unit, t.lokalizacja,
+       (SELECT MAX(l.at) FROM liczenie_cykliczne l WHERE l.tw_id = t.tw_id AND l.mag_id = s.mag_id) AS ostatnioAt,
+       NULL AS zadanieId
+     FROM sgt_stan s JOIN sgt_towar t ON t.tw_id = s.tw_id
+     WHERE s.mag_id = ? AND s.stan <> 0
+     ORDER BY ostatnioAt IS NOT NULL, ostatnioAt, t.lokalizacja, t.symbol
+     LIMIT ?`,
+  ).all(mag(), reszta + juz.size) as unknown as PozycjaDoLiczenia[])
+    .filter((p) => !juz.has(Number(p.twId))).slice(0, reszta);
+  /* Pusta lokalizacja na koniec: towar bez adresu i tak trzeba szukać. */
+  const poAdresie = (a: PozycjaDoLiczenia, b: PozycjaDoLiczenia) =>
+    (a.lokalizacja ? 0 : 1) - (b.lokalizacja ? 0 : 1)
+    || a.lokalizacja.localeCompare(b.lokalizacja, "pl") || a.symbol.localeCompare(b.symbol, "pl");
+  return [...zlecone.map(normuj), ...cykl.map(normuj).sort(poAdresie)];
+}
+
+function normuj(p: PozycjaDoLiczenia): PozycjaDoLiczenia {
+  return { ...p, twId: Number(p.twId), zadanieId: p.zadanieId == null ? null : Number(p.zadanieId),
+    ean: p.ean || null, lokalizacja: p.lokalizacja ?? "", ostatnioAt: p.ostatnioAt ?? null };
+}
+
+/** Stan oczekiwany na MAG: Subiekt plus to, co worker jeszcze przesunie. */
+export function oczekiwaneNaMag(twId: number): { stanSgt: number; rezSgt: number; wKolejce: number; oczekiwano: number } {
+  const { stan: stanSgt, stan_rez: rezSgt } = subiekt.getStock(twId, mag());
+  const wKolejce = (pendingMmByTw({ na: mag() }).get(twId) ?? 0) - (pendingMmByTw({ z: mag() }).get(twId) ?? 0);
+  return { stanSgt, rezSgt, wKolejce, oczekiwano: stanSgt + wKolejce };
+}
+
+export interface WynikLiczenia {
+  id: number;
+  twId: number;
+  /** `true`, gdy liczba zgadza się z oczekiwaną. */
+  zgodne: boolean;
+  /**
+   * Kolektor prosi o drugie liczenie. Tylko przy różnicy i tylko raz:
+   * pomyłka w liczeniu jest częstsza niż brak na półce, a druga różnica
+   * z rzędu to już sprawa dla biura, nie trzecie liczenie.
+   */
+  przelicz: boolean;
+}
+
+export function zapiszLiczenie(
+  input: { twId: number; ilosc: number; zadanieId?: number | null },
+  autor: { id: number; name: string },
+): WynikLiczenia {
+  const twId = Number(input.twId);
+  const ilosc = Number(input.ilosc);
+  if (input.ilosc == null || !Number.isFinite(ilosc) || ilosc < 0) throw new Error("Ilość musi być liczbą nieujemną");
+  if (ilosc > MAKS_ILOSC) throw new Error("Ilość jest nierealnie duża — sprawdź, czy to nie kod kreskowy");
+  const towar = db().prepare("SELECT lokalizacja FROM sgt_towar WHERE tw_id = ?").get(twId) as { lokalizacja: string } | undefined;
+  if (!towar) throw new Error("Nie znaleziono towaru");
+  const zad = input.zadanieId != null ? sprawdzZadanie(Number(input.zadanieId), twId, autor.id) : null;
+
+  const { stanSgt, rezSgt, wKolejce, oczekiwano } = oczekiwaneNaMag(twId);
+  const zgodne = Math.abs(ilosc - oczekiwano) < TOLERANCJA;
+  const granica = new Date(Date.now() - OKNO_POWTORKI_MIN * 60_000).toISOString();
+  const powtorka = !!db().prepare(
+    "SELECT 1 FROM liczenie_cykliczne WHERE tw_id = ? AND mag_id = ? AND at >= ?",
+  ).get(twId, mag(), granica);
+  const przelicz = !zgodne && !powtorka;
+
+  const id = Number(db().prepare(
+    `INSERT INTO liczenie_cykliczne(tw_id, mag_id, policzono, oczekiwano, stan_sgt, rez_sgt, w_kolejce, lokalizacja,
+       zadanie_id, at, przez, przez_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+  ).run(twId, mag(), ilosc, oczekiwano, stanSgt, rezSgt, wKolejce, towar.lokalizacja ?? "", zad, teraz(), autor.name, autor.id)
+    .lastInsertRowid);
+  logEvent("liczenie_cykliczne", autor.name, twId, { liczenieId: id, policzono: ilosc, oczekiwano, zgodne });
+
+  /* Zadanie zamyka dopiero liczenie OSTATECZNE. Po prośbie o powtórkę
+     zostaje przejęte, żeby drugi magazynier nie liczył tego samego. */
+  if (zad != null) {
+    if (zadanie(zad)?.status === "nowe") wezZadanie(zad, autor);
+    if (!przelicz) {
+      wykonajZadanie(zad, `Policzono ${ilosc} (oczekiwano ${oczekiwano}). ${zgodne ? "Zgadza się." : "Różnica zostaje do rozliczenia."}`, autor);
+    }
+  }
+  return { id, twId, zgodne, przelicz };
+}
+
+function sprawdzZadanie(zadanieId: number, twId: number, userId: number): number {
+  const z = zadanie(zadanieId);
+  if (!z || z.zrodlo !== ZRODLO || z.twId !== twId) throw new Error("To zadanie nie dotyczy liczenia tego towaru");
+  /* Przeliczenie zlecone przez biuro robi INNA osoba niż ta, która znalazła
+     różnicę. Ten sam człowiek drugi raz liczy zwykle tak samo źle. */
+  const pierwsze = db().prepare("SELECT przez_user_id FROM liczenie_cykliczne WHERE id = ?")
+    .get(Number(z.zrodloRef)) as { przez_user_id: number | null } | undefined;
+  if (pierwsze?.przez_user_id === userId) throw new Error("Przeliczenie robi inna osoba niż ta, która znalazła różnicę");
+  if (!(z.status === "nowe" || (z.status === "w_toku" && z.przypisanoUserId === userId))) {
+    throw new Error(z.status === "w_toku" ? `Przeliczenie robi już ${z.przypisanoPrzez}` : "Zadanie przeliczenia jest już zamknięte");
+  }
+  return zadanieId;
+}
+
+export interface RoznicaLiczenia {
+  id: number;
+  twId: number;
+  symbol: string;
+  nazwa: string;
+  unit: string;
+  lokalizacja: string;
+  policzono: number;
+  oczekiwano: number;
+  stanSgt: number;
+  /**
+   * Rezerwacja w chwili liczenia. Brak nie większy niż ona to zwykle towar
+   * zebrany do zamówienia, którego Subiekt jeszcze nie wydał dokumentem.
+   */
+  rezSgt: number;
+  wKolejce: number;
+  /** Policzono minus oczekiwano: ujemna to brak na półce. */
+  roznica: number;
+  /** Stan na MAG teraz, do porównania z oczekiwanym w chwili liczenia. */
+  stanTeraz: number;
+  at: string;
+  przez: string;
+  /** Ostatnie zlecenie przeliczenia tej różnicy, gdy biuro o nie poprosiło. */
+  zadanieId: number | null;
+  zadanieStatus: string | null;
+}
+
+export interface PodsumowanieLiczenia {
+  /** Towary z niezerowym stanem na MAG, czyli cały cykl. */
+  wCyklu: number;
+  /** Ile z nich policzono w ostatnich 30 dniach. */
+  policzone30d: number;
+  /** Ile towarów policzonych w 30 dniach ma najnowsze liczenie zgodne. */
+  zgodne30d: number;
+}
+
+export interface RozniceLiczenia {
+  roznice: RoznicaLiczenia[];
+  podsumowanie: PodsumowanieLiczenia;
+}
+
+/* Najnowsze liczenie każdego towaru. Starsze wiersze to historia: różnicę
+   z wczoraj, którą dziś przeliczono na zgodną, zamknęła półka, nie biuro. */
+const NAJNOWSZE = `SELECT l.* FROM liczenie_cykliczne l
+  WHERE l.mag_id = ? AND l.id = (SELECT MAX(id) FROM liczenie_cykliczne x WHERE x.tw_id = l.tw_id AND x.mag_id = l.mag_id)`;
+
+/** Różnice do rozstrzygnięcia przez biuro. Tylko odczyt. */
+export function rozniceLiczenia(): RozniceLiczenia {
+  const wiersze = db().prepare(
+    `SELECT n.id, n.tw_id AS twId, t.symbol, t.nazwa, t.unit, n.lokalizacja, n.policzono, n.oczekiwano,
+       n.stan_sgt AS stanSgt, n.rez_sgt AS rezSgt, n.w_kolejce AS wKolejce, n.at, n.przez,
+       COALESCE((SELECT s.stan FROM sgt_stan s WHERE s.tw_id = n.tw_id AND s.mag_id = n.mag_id), 0) AS stanTeraz,
+       (SELECT z.id FROM zadanie_terenowe z WHERE z.zrodlo = ? AND z.zrodlo_ref = CAST(n.id AS TEXT)
+          ORDER BY z.id DESC LIMIT 1) AS zadanieId
+     FROM (${NAJNOWSZE}) n JOIN sgt_towar t ON t.tw_id = n.tw_id
+     WHERE n.rozliczono_at IS NULL AND ABS(n.policzono - n.oczekiwano) >= ?
+     ORDER BY ABS(n.policzono - n.oczekiwano) DESC, n.at`,
+  ).all(ZRODLO, mag(), TOLERANCJA) as unknown as Array<Omit<RoznicaLiczenia, "roznica" | "zadanieStatus">>;
+  const roznice: RoznicaLiczenia[] = wiersze.map((w) => {
+    const zid = w.zadanieId == null ? null : Number(w.zadanieId);
+    return { ...w, id: Number(w.id), twId: Number(w.twId), zadanieId: zid,
+      zadanieStatus: zid == null ? null : zadanie(zid)?.status ?? null,
+      roznica: Math.round((w.policzono - w.oczekiwano) * 1000) / 1000 };
+  });
+  const granica = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const p = db().prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM sgt_stan WHERE mag_id = ? AND stan <> 0) AS wCyklu,
+       (SELECT COUNT(DISTINCT l.tw_id) FROM liczenie_cykliczne l JOIN sgt_stan s ON s.tw_id = l.tw_id AND s.mag_id = l.mag_id
+          WHERE l.mag_id = ? AND s.stan <> 0 AND l.at >= ?) AS policzone30d,
+       (SELECT COUNT(*) FROM (${NAJNOWSZE}) n WHERE n.at >= ? AND ABS(n.policzono - n.oczekiwano) < ?) AS zgodne30d`,
+  ).get(mag(), mag(), granica, mag(), granica, TOLERANCJA) as unknown as PodsumowanieLiczenia;
+  return { roznice, podsumowanie: { wCyklu: Number(p.wCyklu), policzone30d: Number(p.policzone30d), zgodne30d: Number(p.zgodne30d) } };
+}
+
+interface WierszLiczenia {
+  tw_id: number; policzono: number; oczekiwano: number; at: string; rozliczono_at: string | null;
+}
+
+/** Wiersz, który dziś niesie różnicę towaru — inaczej rozliczać nie ma czego. */
+function roznicaDoDecyzji(id: number): WierszLiczenia {
+  const w = db().prepare(`SELECT n.* FROM (${NAJNOWSZE}) n WHERE n.id = ?`).get(mag(), id) as WierszLiczenia | undefined;
+  if (!w) throw new Error("To liczenie nie jest najnowszym dla towaru albo nie istnieje");
+  if (w.rozliczono_at) throw new Error("Różnica jest już rozliczona");
+  if (Math.abs(w.policzono - w.oczekiwano) < TOLERANCJA) throw new Error("To liczenie zgadza się ze stanem");
+  return w;
+}
+
+/**
+ * Biuro zamyka różnicę uwagą. Uwaga obowiązkowa: „rozliczone" bez słowa
+ * nie mówi za miesiąc, czy była korekta w Subiekcie, czy towar się znalazł.
+ */
+export function rozliczRoznice(id: number, uwaga: string, autor: { id: number; name: string }): void {
+  const w = roznicaDoDecyzji(id);
+  const tekst = (uwaga ?? "").trim();
+  if (!tekst) throw new Error("Napisz, jak rozliczono różnicę");
+  if (tekst.length > 500) throw new Error("Uwaga może mieć najwyżej 500 znaków");
+  db().prepare("UPDATE liczenie_cykliczne SET rozliczono_at = ?, rozliczono_przez = ?, rozliczenie = ? WHERE id = ?")
+    .run(teraz(), autor.name, tekst, id);
+  logEvent("liczenie_rozliczone", autor.name, Number(w.tw_id), { liczenieId: id, uwaga: tekst });
+}
+
+/**
+ * Biuro zleca przeliczenie zwykłym zadaniem `weryfikacja`. Zadanie niesie
+ * własność, odesłanie z powodem i ślad w dzienniku, więc druga kolejka do
+ * hali nie jest potrzebna. Kolektor stawia je na początku listy liczenia.
+ */
+export function zlecPrzeliczenie(id: number, autor: { id: number; name: string }) {
+  const w = roznicaDoDecyzji(id);
+  const otwarte = db().prepare(
+    "SELECT id FROM zadanie_terenowe WHERE zrodlo = ? AND tw_id = ? AND status IN ('nowe','w_toku','odeslane')",
+  ).get(ZRODLO, w.tw_id);
+  if (otwarte) throw new Error("Przeliczenie tego towaru jest już zlecone");
+  return utworzZadanie({
+    rodzaj: "weryfikacja",
+    tytul: "Przelicz towar",
+    instrukcja: "Policz wszystkie sztuki na MAG we wszystkich lokalizacjach. Wynik wpisz w ekranie Liczenie.",
+    /* Bez liczb: zadanie jedzie na kolektor, a ten liczy na ślepo. Liczby
+       biuro ma w panelu przy różnicy. */
+    kontekst: `Różnica z liczenia z ${w.at}.`,
+    twId: Number(w.tw_id),
+    zrodlo: ZRODLO,
+    zrodloRef: String(id),
+  }, autor);
+}

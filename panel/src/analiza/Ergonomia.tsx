@@ -32,6 +32,7 @@ export const NAZWA_EKRANU: Record<string, string> = {
   LOCATION: "Lokalizacja", SETTINGS: "Ustawienia", PROBLEMS: "Wyjątki", FIELD_TASKS: "Zadania z biura",
   SETUP: "Konta", POLACZENIE: "Połączenie", KOLEKTORY: "Znajdź kolektor",
   DO_ZMIERZENIA: "Do zmierzenia",
+  LICZENIE: "Liczenie",
 };
 
 /* Nazwy zdarzeń poprawek słowem — klucze z `CZYNNOSCI` w serwisie. */

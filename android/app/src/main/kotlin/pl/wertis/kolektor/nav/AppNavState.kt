@@ -193,6 +193,8 @@ class AppNavState(private val recentStore: RecentStore) {
 
     fun openDoZmierzenia() = go(Screen.DO_ZMIERZENIA)
 
+    fun openLiczenie() = go(Screen.LICZENIE)
+
     /**
      * Porządek i filtry listy „Do zmierzenia". Trzymane TU, a nie w ekranie,
      * bo przełączenie zakładki zdejmuje ekran z kompozycji. Magazynier, który

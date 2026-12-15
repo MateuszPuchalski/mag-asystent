@@ -21,6 +21,8 @@ class NavModelTest {
         assertEquals(Screen.SETTINGS, backTarget(Screen.POLACZENIE, null))
         // szukanie kolektora też — wejście do niego stoi w Ustawieniach
         assertEquals(Screen.SETTINGS, backTarget(Screen.KOLEKTORY, null))
+        // liczenie otwiera się z ekranu głównego i tam wraca
+        assertEquals(Screen.HOME, backTarget(Screen.LICZENIE, null))
     }
 
     @Test fun `kazdy ekran ma tytul w pasku gornym`() {
