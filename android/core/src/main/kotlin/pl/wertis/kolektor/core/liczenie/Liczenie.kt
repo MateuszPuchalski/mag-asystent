@@ -35,8 +35,11 @@ enum class KrokLiczenia {
  *
  * CZESCIOWE to nie błąd: liczba z jednego regału czeka na pozostałe adresy
  * towaru. Dlatego ma dźwięk zapisu, a nie dźwięk błędu.
+ *
+ * W_KOLEKTORZE też nie: liczba czeka w buforze na sieć. Wyniku jeszcze nie
+ * ma, ale praca przy tej półce jest skończona.
  */
-enum class RodzajWyniku { ZGODNE, PRZELICZ, ROZNICA, CZESCIOWE }
+enum class RodzajWyniku { ZGODNE, PRZELICZ, ROZNICA, CZESCIOWE, W_KOLEKTORZE }
 
 data class OstatniWynik(
     val symbol: String,
@@ -107,6 +110,7 @@ fun opisWyniku(o: OstatniWynik): String = when (o.rodzaj) {
     RodzajWyniku.ZGODNE -> "Zgadza się"
     RodzajWyniku.ROZNICA -> "Zapisane, różnicę sprawdzi biuro"
     RodzajWyniku.PRZELICZ -> "Do przeliczenia"
+    RodzajWyniku.W_KOLEKTORZE -> ZAPISANE_W_KOLEKTORZE
     RodzajWyniku.CZESCIOWE ->
         if (o.pozostaleAdresy.isEmpty()) {
             "Zapisane"
@@ -137,6 +141,18 @@ fun StanLiczenia.poZapisie(w: WynikLiczenia): StanLiczenia {
 }
 
 /**
+ * Stan po zapisie do bufora offline. Pozycja zamyka się jak po wyniku:
+ * człowiek idzie dalej, a liczba dotrze z bufora. Prośby o przeliczenie
+ * nie będzie, bo serwer nie prosi o nią przy wyniku z bufora.
+ */
+fun StanLiczenia.poZapisieWKolektorze(twId: Long): StanLiczenia {
+    val p = biezaca ?: return this
+    if (p.twId != twId) return this
+    val ostatni = OstatniWynik(p.symbol, RodzajWyniku.W_KOLEKTORZE)
+    return copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni)
+}
+
+/**
  * Ciało zapisu. Zadanie biura jedzie także przy drugim liczeniu, bo
  * dopiero liczenie ostateczne zamyka je po stronie serwera.
  */
@@ -161,6 +177,9 @@ fun kodPasuje(p: PozycjaDoLiczenia, kod: String): Boolean = kodPasujeDo(p.symbol
 
 /** To samo dopasowanie dla towaru z kartoteki regału. */
 fun kodPasuje(p: PozycjaRegalu, kod: String): Boolean = kodPasujeDo(p.symbol, p.ean, kod)
+
+/** To samo dopasowanie dla liczenia przy okazji. */
+fun kodPasuje(p: PozycjaPrzyOkazji, kod: String): Boolean = kodPasujeDo(p.symbol, p.ean, kod)
 
 private fun kodPasujeDo(symbol: String, eanTowaru: String?, kod: String): Boolean {
     val k = kod.trim()

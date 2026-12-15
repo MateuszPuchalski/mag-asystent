@@ -170,6 +170,35 @@ test("regał: towar spoza kartoteki tego adresu wchodzi do sumy", async () => {
   assert.equal(r.json().zgodne, true, r.body);
 });
 
+test("przy okazji: pyta o towar dawno nieliczony albo zlecony, nie o świeżo liczony", async () => {
+  const m = login("magazynier", "Marek");
+  const pytaj = async (twId: number, lok = "B02-01-01") =>
+    (await app.inject({ method: "GET", url: `/api/liczenie/przy-okazji?twId=${twId}&lokalizacja=${lok}`, headers: m })).json();
+  assert.deepEqual(await pytaj(1), { policz: true, powod: "cykl" }, "nigdy nie liczony");
+  assert.deepEqual(await pytaj(4), { policz: false, powod: null }, "zero w Subiekcie: poza cyklem");
+  await policz(m, { twId: 1, ilosc: 10 });
+  assert.deepEqual(await pytaj(1), { policz: false, powod: null }, "świeżo policzony");
+  db().prepare("UPDATE liczenie_cykliczne SET at = '2025-01-01T00:00:00.000Z'").run();
+  assert.equal((await pytaj(1)).policz, true, "pół roku minęło");
+  await policz(m, { twId: 1, ilosc: 1, lokalizacja: "B02-01-01" });
+  assert.equal((await pytaj(1)).policz, false, "ten adres policzono w tej zmianie");
+});
+
+test("bez Wi-Fi: wynik z bufora nie prosi o powtórkę, zbyt stary odpada, autor z chwili liczenia", async () => {
+  const marek = login("magazynier", "Marek"), ola = login("magazynier", "Ola");
+  const marekId = (db().prepare("SELECT user_id FROM app_user WHERE name='Marek'").get() as { user_id: number }).user_id;
+  const staro = new Date(Date.now() - 45 * 60_000).toISOString();
+  let r = await policz(ola, { twId: 1, ilosc: 8, liczonoAt: staro });
+  assert.equal(r.statusCode, 400);
+  assert.match(r.json().error, /bez sieci/);
+  r = await app.inject({ method: "POST", url: "/api/liczenie", headers: { ...ola, "x-buffered-user": String(marekId) },
+    payload: { twId: 1, ilosc: 8, liczonoAt: new Date(Date.now() - 5 * 60_000).toISOString() } });
+  assert.deepEqual({ zgodne: r.json().zgodne, przelicz: r.json().przelicz }, { zgodne: false, przelicz: false }, r.body);
+  const w = db().prepare("SELECT przez FROM liczenie_cykliczne").get() as { przez: string };
+  assert.equal(w.przez, "Marek", "liczył Marek, choć wysłał kolektor Oli");
+  void marek;
+});
+
 test("brak przy rezerwacji: biuro widzi rezerwację z chwili liczenia", async () => {
   const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
   /* Magazyn liczy w ruchu. Dwie sztuki zebrane do zamówienia zeszły już

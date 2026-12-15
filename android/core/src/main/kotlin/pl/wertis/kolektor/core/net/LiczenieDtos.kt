@@ -31,8 +31,12 @@ data class ListaDoLiczenia(val pozycje: List<PozycjaDoLiczenia> = emptyList())
  * Zapis liczenia. Pola `null` nie jadą wcale (`explicitNulls = false`),
  * a serwer czyta brak i `null` tak samo.
  *
- * `lokalizacja` to kod regału, na którym liczono. Tylko tryb regału ją
- * wysyła. Bez niej serwer porównuje liczbę z całym stanem towaru.
+ * `lokalizacja` to kod regału, na którym liczono. Wysyła ją tryb regału
+ * i liczenie przy okazji. Bez niej serwer porównuje liczbę z całym stanem.
+ *
+ * `liczonoAt` niesie WYŁĄCZNIE wynik z bufora offline: chwilę liczenia,
+ * ISO 8601 w UTC. Serwer wtedy nie prosi o powtórkę, bo człowiek stoi już
+ * gdzie indziej. Zwykły zapis jej nie wysyła, inaczej straciłby powtórkę.
  */
 @Serializable
 data class LiczenieBody(
@@ -40,6 +44,7 @@ data class LiczenieBody(
     val ilosc: Double,
     val zadanieId: Long? = null,
     val lokalizacja: String? = null,
+    val liczonoAt: String? = null,
 )
 
 /**
@@ -81,3 +86,12 @@ data class PozycjaRegalu(
 
 @Serializable
 data class ListaRegalu(val kod: String = "", val pozycje: List<PozycjaRegalu> = emptyList())
+
+/**
+ * Czy policzyć towar przy okazji odłożenia na `lokalizacja`.
+ *
+ * Tak samo ślepe jak reszta: sama decyzja i jej powód, bez stanu.
+ * `powod`: `zlecenie` (biuro prosi) albo `cykl` (dawno nieliczony).
+ */
+@Serializable
+data class PrzyOkazjiOdp(val policz: Boolean = false, val powod: String? = null)

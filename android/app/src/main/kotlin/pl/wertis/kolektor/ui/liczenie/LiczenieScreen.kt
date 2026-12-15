@@ -20,11 +20,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,6 +29,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pl.wertis.kolektor.AppGraph
 import pl.wertis.kolektor.core.liczenie.KrokLiczenia
+import pl.wertis.kolektor.core.liczenie.PoleIlosci
+import pl.wertis.kolektor.core.liczenie.ReakcjaNaTowar
 import pl.wertis.kolektor.core.liczenie.OstatniWynik
 import pl.wertis.kolektor.core.liczenie.RodzajWyniku
 import pl.wertis.kolektor.core.liczenie.StanLiczenia
@@ -44,16 +43,22 @@ import pl.wertis.kolektor.core.liczenie.cialoZapisu
 import pl.wertis.kolektor.core.liczenie.cialoZapisuRegalu
 import pl.wertis.kolektor.core.liczenie.iloscLiczenia
 import pl.wertis.kolektor.core.liczenie.kodPasuje
+import pl.wertis.kolektor.core.liczenie.maLiczbe
+import pl.wertis.kolektor.core.liczenie.opisPotwierdzeniaZmiany
 import pl.wertis.kolektor.core.liczenie.opisLicznika
 import pl.wertis.kolektor.core.liczenie.opisWyniku
 import pl.wertis.kolektor.core.liczenie.ostatniWynik
 import pl.wertis.kolektor.core.liczenie.pomin
 import pl.wertis.kolektor.core.liczenie.potwierdz
 import pl.wertis.kolektor.core.liczenie.poZapisie
+import pl.wertis.kolektor.core.liczenie.poZapisieWKolektorze
+import pl.wertis.kolektor.core.liczenie.plusJeden
 import pl.wertis.kolektor.core.liczenie.pozycjaSpozaRegalu
 import pl.wertis.kolektor.core.liczenie.pusty
+import pl.wertis.kolektor.core.liczenie.reakcjaNaTowar
 import pl.wertis.kolektor.core.liczenie.regalZListy
 import pl.wertis.kolektor.core.liczenie.spozaRegalu
+import pl.wertis.kolektor.core.liczenie.wpisane
 import pl.wertis.kolektor.core.liczenie.wybierz
 import pl.wertis.kolektor.core.liczenie.zablokowany
 import pl.wertis.kolektor.core.liczenie.zawiera
@@ -64,7 +69,6 @@ import pl.wertis.kolektor.core.net.PozycjaDoLiczenia
 import pl.wertis.kolektor.core.net.PozycjaRegalu
 import pl.wertis.kolektor.core.net.ScanResult
 import pl.wertis.kolektor.core.scan.ScanKind
-import pl.wertis.kolektor.core.text.jednostka
 import pl.wertis.kolektor.net.apiCall
 import pl.wertis.kolektor.scan.ScanHandlerEffect
 import pl.wertis.kolektor.ui.components.LoadingRow
@@ -105,6 +109,10 @@ import pl.wertis.kolektor.ui.theme.cardSurface
    (punkt 3), i nie wymaga celowania kciukiem w rękawicy. Lista na dziś
    czeka w pamięci i wraca jednym dotknięciem.
 
+   W KROKU LICZBY SKAN LICZY SZTUKI. Każdy kolejny skan tego samego towaru
+   to +1, a PUSTO zapisuje zero bez klawiatury. Reguły: `IloscSkanami.kt`.
+   Bez sieci liczba idzie do bufora i ekran prowadzi dalej.
+
    Po zapisie ekran sam przechodzi do następnej pozycji. Wynik zostaje
    w linii „poprzednio", bo toast znika, zanim człowiek zejdzie z drabiny
    (punkt 7). Sukces i prośba o przeliczenie mają różne dźwięki.        */
@@ -120,7 +128,9 @@ fun LiczenieScreen(graph: AppGraph) {
     var bladListy by remember { mutableStateOf<String?>(null) }
     /** Błąd bieżącego kroku: zły skan albo odmowa zapisu. Zostaje do następnej czynności. */
     var blad by remember { mutableStateOf<String?>(null) }
-    var ilosc by remember { mutableStateOf("") }
+    var pole by remember { mutableStateOf(PoleIlosci()) }
+    /** Inny towar, o który regał już raz ostrzegł; jego drugi skan przełącza. */
+    var czekaNaZmiane by remember { mutableStateOf<Long?>(null) }
     var zapisywanie by remember { mutableStateOf(false) }
     var sprawdzanieKodu by remember { mutableStateOf(false) }
     /* Czy instalacja przyjmuje zdjęcia z kolektora. Flaga dotyczy całego
@@ -130,13 +140,19 @@ fun LiczenieScreen(graph: AppGraph) {
     var zdjecieOdswiez by remember { mutableStateOf(0) }
     var zdjecieDla by remember { mutableStateOf<Triple<Long, String, String>?>(null) }
 
+    /** Nowy towar albo nowy krok: pole i ostrzeżenie o zmianie zaczynają od zera. */
+    fun czyscKrok() {
+        pole = PoleIlosci()
+        czekaNaZmiane = null
+    }
+
     suspend fun wczytaj() {
         ladowanie = true
         try {
             stan = stan.zListy(apiCall { graph.api.listaDoLiczenia() }.pozycje)
             bladListy = null
             blad = null
-            ilosc = ""
+            czyscKrok()
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiError) {
@@ -174,8 +190,21 @@ fun LiczenieScreen(graph: AppGraph) {
     fun potwierdzony() {
         graph.feedback.beep(true)
         blad = null
-        ilosc = ""
+        czyscKrok()
         stan = stan.potwierdz()
+    }
+
+    /** Skan tego samego towaru w kroku liczby: jedna sztuka więcej, z krótkim sygnałem. */
+    fun plusJeden() {
+        val nowe = pole.plusJeden()
+        if (nowe == pole) {
+            zlySkan("To już górna granica liczby. Wpisz ilość z klawiatury")
+            return
+        }
+        pole = nowe
+        blad = null
+        czekaNaZmiane = null
+        graph.feedback.beep(true)
     }
 
     fun przeliczNajpierw(r: StanRegalu) =
@@ -187,7 +216,7 @@ fun LiczenieScreen(graph: AppGraph) {
             regal = regalZListy(apiCall { graph.api.listaRegalu(kod) })
             graph.feedback.beep(true)
             blad = null
-            ilosc = ""
+            czyscKrok()
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiError) {
@@ -202,6 +231,7 @@ fun LiczenieScreen(graph: AppGraph) {
     /**
      * Etykieta regału: wejście w tryb regału albo przejście na następny.
      * Przy prośbie o przeliczenie skan nie przełącza, patrz `LiczenieRegalu.kt`.
+     * Liczba w polu też nie przepada po cichu: chroni ją ostrzeżenie.
      */
     fun naRegal(kod: String) {
         if (zapisywanie || ladowanieRegalu) {
@@ -213,26 +243,35 @@ fun LiczenieScreen(graph: AppGraph) {
                 przeliczNajpierw(r)
                 return
             }
+            if (r.krok != KrokLiczenia.SKANUJ && pole.maLiczbe) {
+                zlySkan("W polu stoi ${pole.tekst} dla ${r.biezaca?.symbol.orEmpty()}. Zapisz albo wyczyść pole, potem zeskanuj regał")
+                return
+            }
         }
         scope.launch { wczytajRegal(kod) }
     }
 
-    /** Skan potwierdził towar z tego regału. */
-    fun wybierzNaRegale(twId: Long) {
+    /**
+     * Skan rozpoznał towar `twId` przy regale. Decyzję podejmuje
+     * `reakcjaNaTowar` w `:core`; tu zostaje tylko jej wykonanie.
+     * `spoza` niesie kartę dla towaru, którego regał nie zna.
+     */
+    fun towarNaRegale(twId: Long, symbol: String, spoza: PozycjaRegalu?) {
         val r = regal ?: return
-        // ten sam towar w trakcie liczenia nic nie zmienia i nie czyści wpisanej liczby
-        if (r.biezaca?.twId == twId && r.krok != KrokLiczenia.SKANUJ) {
-            graph.feedback.beep(true)
-            return
+        when (r.reakcjaNaTowar(twId, pole, czekaNaZmiane)) {
+            ReakcjaNaTowar.PLUS_JEDEN -> plusJeden()
+            ReakcjaNaTowar.ZABLOKOWANY -> przeliczNajpierw(r)
+            ReakcjaNaTowar.POTWIERDZ_ZMIANE -> {
+                czekaNaZmiane = twId
+                zlySkan(opisPotwierdzeniaZmiany(r.biezaca?.symbol.orEmpty(), pole, symbol))
+            }
+            ReakcjaNaTowar.WYBIERZ -> {
+                regal = if (r.zawiera(twId) || spoza == null) r.wybierz(twId) else r.spozaRegalu(spoza)
+                graph.feedback.beep(true)
+                blad = null
+                czyscKrok()
+            }
         }
-        if (r.zablokowany) {
-            przeliczNajpierw(r)
-            return
-        }
-        regal = r.wybierz(twId)
-        graph.feedback.beep(true)
-        blad = null
-        ilosc = ""
     }
 
     /**
@@ -246,10 +285,14 @@ fun LiczenieScreen(graph: AppGraph) {
             return
         }
         r.znajdz(kod)?.let {
-            wybierzNaRegale(it.twId)
+            towarNaRegale(it.twId, it.symbol, null)
             return
         }
-        if (sprawdzanieKodu) return
+        if (sprawdzanieKodu) {
+            // skan połknięty w trakcie sprawdzania musi być słyszalny, bo przy liczeniu skanami to zgubiona sztuka
+            graph.feedback.beep(false)
+            return
+        }
         sprawdzanieKodu = true
         scope.launch {
             try {
@@ -259,16 +302,7 @@ fun LiczenieScreen(graph: AppGraph) {
                 when (w) {
                     is ScanResult.Product -> {
                         mozeDodacZdjecie = w.card.mozeDodacZdjecie
-                        when {
-                            teraz.zawiera(w.card.id) -> wybierzNaRegale(w.card.id)
-                            teraz.zablokowany -> przeliczNajpierw(teraz)
-                            else -> {
-                                regal = teraz.spozaRegalu(pozycjaSpozaRegalu(teraz.kod, w.card))
-                                graph.feedback.beep(true)
-                                blad = null
-                                ilosc = ""
-                            }
-                        }
+                        towarNaRegale(w.card.id, w.card.sym, pozycjaSpozaRegalu(teraz.kod, w.card))
                     }
                     is ScanResult.Location -> naRegal(w.code)
                     is ScanResult.Search ->
@@ -287,29 +321,40 @@ fun LiczenieScreen(graph: AppGraph) {
     }
 
     /**
-     * Kod przy kroku SKANUJ listy. Najpierw porównanie lokalne, bo jest natychmiast.
+     * Kod przy pozycji listy. Najpierw porównanie lokalne, bo jest natychmiast.
      * Dopiero gdy nie pasuje, pytamy serwer: zna aliasy kodów, których
      * pozycja listy nie niesie.
+     *
+     * W kroku SKANUJ skan potwierdza towar. W kroku liczby ten sam towar
+     * dodaje sztukę, a inny jest pomyłką ręki i niczego nie zmienia.
      */
     fun sprawdzKod(kod: String, reczny: Boolean) {
         val p = stan.biezaca ?: return
+        val wKrokuIlosci = stan.krok != KrokLiczenia.SKANUJ
         if (kodPasuje(p, kod)) {
-            potwierdzony()
+            if (wKrokuIlosci) plusJeden() else potwierdzony()
             return
         }
-        if (sprawdzanieKodu) return
+        if (sprawdzanieKodu) {
+            graph.feedback.beep(false)
+            return
+        }
         sprawdzanieKodu = true
+        val krokPrzed = stan.krok
         scope.launch {
             try {
                 val r = apiCall { graph.api.scan(kod, if (reczny) "1" else null, "liczenie") }
-                // człowiek mógł w tym czasie pominąć pozycję
-                if (regal != null || stan.biezaca?.twId != p.twId || stan.krok != KrokLiczenia.SKANUJ) return@launch
+                // człowiek mógł w tym czasie pominąć pozycję albo ją zapisać
+                if (regal != null || stan.biezaca?.twId != p.twId || stan.krok != krokPrzed) return@launch
                 when (r) {
                     is ScanResult.Product ->
-                        if (r.card.id == p.twId) {
-                            potwierdzony()
-                        } else {
-                            zlySkan("To inny towar: ${r.card.sym}. Tu liczysz ${p.symbol}. Zeskanuj go albo dotknij POMIŃ")
+                        when {
+                            r.card.id != p.twId && wKrokuIlosci ->
+                                zlySkan("To inny towar: ${r.card.sym}. Liczba ${p.symbol} się nie zmieniła. Liczysz dalej albo dotknij POMIŃ")
+                            r.card.id != p.twId ->
+                                zlySkan("To inny towar: ${r.card.sym}. Tu liczysz ${p.symbol}. Zeskanuj go albo dotknij POMIŃ")
+                            wKrokuIlosci -> plusJeden()
+                            else -> potwierdzony()
                         }
                     // wpisany z ręki kod regału przełącza tak samo jak zeskanowany
                     is ScanResult.Location -> naRegal(r.code)
@@ -333,7 +378,7 @@ fun LiczenieScreen(graph: AppGraph) {
         val r = regal
         if (r != null) regal = r.pomin() else stan = stan.pomin()
         blad = null
-        ilosc = ""
+        czyscKrok()
     }
 
     fun wrocDoListy() {
@@ -346,17 +391,17 @@ fun LiczenieScreen(graph: AppGraph) {
         }
         regal = null
         blad = null
-        ilosc = ""
+        czyscKrok()
     }
 
-    /** Sygnał po zapisie. Część z regału to zapis udany, nie ostrzeżenie. */
+    /** Sygnał po zapisie. Część z regału i bufor to zapis udany, nie ostrzeżenie. */
     fun sygnal(o: OstatniWynik) {
         when (o.rodzaj) {
             RodzajWyniku.ZGODNE -> {
                 graph.feedback.zapis()
                 graph.effects.flashSuccess(opisWyniku(o))
             }
-            RodzajWyniku.ROZNICA, RodzajWyniku.CZESCIOWE -> {
+            RodzajWyniku.ROZNICA, RodzajWyniku.CZESCIOWE, RodzajWyniku.W_KOLEKTORZE -> {
                 graph.feedback.zapis()
                 graph.effects.toast(opisWyniku(o))
             }
@@ -365,42 +410,60 @@ fun LiczenieScreen(graph: AppGraph) {
         }
     }
 
-    fun zapisz() {
+    /** @param pusto przycisk PUSTO: zero bez klawiatury, bez czytania pola. */
+    fun zapisz(pusto: Boolean = false) {
         val r = regal
         val krok = r?.krok ?: stan.krok
         if (zapisywanie || krok == KrokLiczenia.SKANUJ) return
+        val tekst = if (pusto) "0" else pole.tekst
+        bladIlosci(tekst)?.let { zlySkan(it); return }
+        val ilosc = iloscLiczenia(tekst) ?: return
+        val twId: Long
         val symbol: String
         val cialo = if (r != null) {
             val p = r.biezaca ?: return
+            twId = p.twId
             symbol = p.symbol
-            bladIlosci(ilosc)?.let { zlySkan(it); return }
-            cialoZapisuRegalu(r.kod, p, iloscLiczenia(ilosc) ?: return)
+            cialoZapisuRegalu(r.kod, p, ilosc)
         } else {
             val p = stan.biezaca ?: return
+            twId = p.twId
             symbol = p.symbol
-            bladIlosci(ilosc)?.let { zlySkan(it); return }
-            cialoZapisu(p, iloscLiczenia(ilosc) ?: return)
+            cialoZapisu(p, ilosc)
         }
+        val liczonoAt = System.currentTimeMillis()
         zapisywanie = true
         blad = null
         scope.launch {
             try {
-                val w = apiCall { graph.api.zapiszLiczenie(cialo) }
-                if (r != null) {
-                    // odpowiedź dla regału, z którego człowiek już zszedł, nie rusza nowego
-                    regal = regal?.let { if (it.kod == r.kod) it.poZapisie(w) else it }
-                } else {
-                    stan = stan.poZapisie(w)
+                when (val z = zapiszLubZbuforuj(graph, cialo, liczonoAt)) {
+                    is ZapisLiczenia.Serwer -> {
+                        val w = z.wynik
+                        if (r != null) {
+                            // odpowiedź dla regału, z którego człowiek już zszedł, nie rusza nowego
+                            regal = regal?.let { if (it.kod == r.kod) it.poZapisie(w) else it }
+                        } else {
+                            stan = stan.poZapisie(w)
+                        }
+                        sygnal(ostatniWynik(symbol, w))
+                    }
+                    ZapisLiczenia.WKolektorze -> {
+                        /* Bez sieci człowiek idzie dalej. Liczba czeka w buforze,
+                           a ekran mówi to wprost, żeby nikt nie liczył drugi raz. */
+                        if (r != null) {
+                            regal = regal?.let { if (it.kod == r.kod) it.poZapisieWKolektorze(twId) else it }
+                        } else {
+                            stan = stan.poZapisieWKolektorze(twId)
+                        }
+                        sygnal(OstatniWynik(symbol, RodzajWyniku.W_KOLEKTORZE))
+                    }
                 }
                 // czyste pole także przy przeliczeniu: poprzednia liczba podpowiadałaby drugą
-                ilosc = ""
-                sygnal(ostatniWynik(symbol, w))
+                czyscKrok()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiError) {
                 zlySkan(e.message ?: "Serwer nie przyjął liczby. Dotknij POMIŃ i zgłoś to biuru")
-            } catch (e: Exception) {
-                zlySkan("Brak połączenia z serwerem. Dotknij ZAPISZ jeszcze raz")
             } finally {
                 zapisywanie = false
             }
@@ -423,18 +486,12 @@ fun LiczenieScreen(graph: AppGraph) {
             kodNaRegale(scan.code, reczny = false)
             return@ScanHandlerEffect true
         }
-        val p = stan.biezaca ?: run {
+        if (stan.biezaca == null) {
             graph.feedback.beep(false)
             graph.effects.toast("Lista na dziś jest pusta. Zeskanuj etykietę regału, żeby policzyć regał")
             return@ScanHandlerEffect true
         }
-        when {
-            zapisywanie -> graph.feedback.beep(false)
-            stan.krok == KrokLiczenia.SKANUJ -> sprawdzKod(scan.code, reczny = false)
-            // już potwierdzony: ten sam towar nic nie zmienia, inny to pomyłka ręki
-            kodPasuje(p, scan.code) -> graph.feedback.beep(true)
-            else -> zlySkan("Ten kod nie należy do ${p.symbol}. Liczysz dalej ${p.symbol} albo dotknij POMIŃ")
-        }
+        if (zapisywanie) graph.feedback.beep(false) else sprawdzKod(scan.code, reczny = false)
         true
     }
 
@@ -449,6 +506,12 @@ fun LiczenieScreen(graph: AppGraph) {
         )
     }
 
+    val onIlosc: (String) -> Unit = {
+        pole = pole.wpisane(it)
+        blad = null
+        czekaNaZmiane = null
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -461,14 +524,12 @@ fun LiczenieScreen(graph: AppGraph) {
         if (r != null) {
             TrybRegalu(
                 r = r,
-                krokProps = KrokProps(ilosc, blad, zapisywanie, sprawdzanieKodu),
+                krokProps = KrokProps(pole, blad, zapisywanie, sprawdzanieKodu),
                 zdjecie = zdjecie,
                 onKod = { kodNaRegale(it, reczny = true) },
-                onIlosc = {
-                    ilosc = it
-                    blad = null
-                },
-                onZapisz = ::zapisz,
+                onIlosc = onIlosc,
+                onZapisz = { zapisz() },
+                onPusto = { zapisz(pusto = true) },
                 onPomin = ::pomin,
                 onWroc = ::wrocDoListy,
             )
@@ -477,15 +538,13 @@ fun LiczenieScreen(graph: AppGraph) {
                 stan = stan,
                 ladowanie = ladowanie,
                 bladListy = bladListy,
-                krokProps = KrokProps(ilosc, blad, zapisywanie, sprawdzanieKodu),
+                krokProps = KrokProps(pole, blad, zapisywanie, sprawdzanieKodu),
                 zdjecie = zdjecie,
                 onOdswiez = { scope.launch { wczytaj() } },
                 onKod = { sprawdzKod(it, reczny = true) },
-                onIlosc = {
-                    ilosc = it
-                    blad = null
-                },
-                onZapisz = ::zapisz,
+                onIlosc = onIlosc,
+                onZapisz = { zapisz() },
+                onPusto = { zapisz(pusto = true) },
                 onPomin = ::pomin,
             )
         }
@@ -507,14 +566,6 @@ fun LiczenieScreen(graph: AppGraph) {
     }
 }
 
-/** Stan kroku wspólny dla obu trybów. Jedna paczka zamiast czterech parametrów w każdym wołaniu. */
-private data class KrokProps(
-    val ilosc: String,
-    val blad: String?,
-    val zapisywanie: Boolean,
-    val sprawdzanie: Boolean,
-)
-
 @Composable
 private fun TrybListy(
     stan: StanLiczenia,
@@ -526,6 +577,7 @@ private fun TrybListy(
     onKod: (String) -> Unit,
     onIlosc: (String) -> Unit,
     onZapisz: () -> Unit,
+    onPusto: () -> Unit,
     onPomin: () -> Unit,
 ) {
     val p = stan.biezaca
@@ -560,6 +612,7 @@ private fun TrybListy(
                     props = krokProps,
                     onIlosc = onIlosc,
                     onZapisz = onZapisz,
+                    onPusto = onPusto,
                 )
             }
             OutlineButton(
@@ -591,6 +644,7 @@ private fun TrybRegalu(
     onKod: (String) -> Unit,
     onIlosc: (String) -> Unit,
     onZapisz: () -> Unit,
+    onPusto: () -> Unit,
     onPomin: () -> Unit,
     onWroc: () -> Unit,
 ) {
@@ -621,6 +675,7 @@ private fun TrybRegalu(
                 props = krokProps,
                 onIlosc = onIlosc,
                 onZapisz = onZapisz,
+                onPusto = onPusto,
             )
         }
         OutlineButton(
@@ -826,70 +881,6 @@ private fun KrokSkanu(twId: Long, blad: String?, sprawdzanie: Boolean, onKod: (S
 }
 
 /**
- * Krok liczby. Pole dostaje fokus samo, z klawiaturą numeryczną, bo po
- * skanie nie ma już innej czynności. „Gotowe" na klawiaturze zapisuje tak
- * samo jak przycisk: jedno sięgnięcie mniej przy każdej pozycji.
- */
-@Composable
-private fun KrokIlosci(
-    twId: Long,
-    unit: String,
-    przelicz: Boolean,
-    opisPrzeliczenia: String,
-    props: KrokProps,
-    onIlosc: (String) -> Unit,
-    onZapisz: () -> Unit,
-) {
-    val fokus = remember { FocusRequester() }
-    LaunchedEffect(twId, przelicz) { runCatching { fokus.requestFocus() } }
-    if (przelicz) {
-        /* Słowami i znakiem, nie samym kolorem (punkt 7). Bez liczby
-           z pierwszego liczenia: druga ma być od nowa, nie poprawką. */
-        Column(
-            modifier = Modifier.fillMaxWidth().cardSurface(background = AmberBg, borderColor = AmberInk).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("⟳ POLICZ JESZCZE RAZ", fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = AmberInk)
-            Text(opisPrzeliczenia, fontSize = 14.sp, color = Ink)
-        }
-    } else {
-        Text("✓ Towar potwierdzony. Ile jest ${jednostka(unit)}?", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WertisTextField(
-            value = props.ilosc,
-            onValueChange = onIlosc,
-            modifier = Modifier.weight(1f).focusRequester(fokus),
-            placeholder = "Ilość",
-            keyboardType = KeyboardType.Decimal,
-            imeAction = ImeAction.Done,
-            onDone = onZapisz,
-        )
-        Text(jednostka(unit), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = InkSoft)
-    }
-    props.blad?.let { KomunikatBledu(it) }
-    PrimaryButton(
-        if (props.zapisywanie) "ZAPISUJĘ…" else "ZAPISZ",
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !props.zapisywanie && props.ilosc.isNotBlank(),
-        tall = true,
-        onClick = onZapisz,
-    )
-}
-
-@Composable
-private fun KomunikatBledu(tekst: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().cardSurface(borderColor = Destructive).padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(WIcons.Alert, contentDescription = null, tint = Destructive, modifier = Modifier.size(22.dp))
-        Text(tekst, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Destructive)
-    }
-}
-
-/**
  * Wynik poprzedniej pozycji. Zostaje na ekranie, bo toast znika zbyt szybko.
  * Część z regału dostaje spokojną kartę z adresami: to polecenie, dokąd
  * iść dalej, a nie przypis. Bez czerwieni, bo to nie błąd.
@@ -911,6 +902,7 @@ private fun LiniaPoprzednio(o: OstatniWynik) {
         RodzajWyniku.ROZNICA -> "zapisane, różnicę sprawdzi biuro"
         RodzajWyniku.PRZELICZ -> "⟳ do przeliczenia"
         RodzajWyniku.CZESCIOWE -> "zapisane"
+        RodzajWyniku.W_KOLEKTORZE -> "zapisane w kolektorze, czeka na sieć"
     }
     Text("Poprzednio: ${o.symbol} — $opis", fontSize = 13.sp, color = InkMute)
 }

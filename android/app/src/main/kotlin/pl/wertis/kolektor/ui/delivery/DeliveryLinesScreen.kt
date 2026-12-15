@@ -101,6 +101,10 @@ import pl.wertis.kolektor.core.text.jednostka
 import pl.wertis.kolektor.net.apiCall
 import pl.wertis.kolektor.scan.ScanHandlerEffect
 import pl.wertis.kolektor.ui.przesuniecie.PrzesuniecieSheet
+import pl.wertis.kolektor.ui.liczenie.PrzyOkazjiSheet
+import pl.wertis.kolektor.ui.liczenie.sprawdzPrzyOkazji
+import pl.wertis.kolektor.core.liczenie.PamiecPrzyOkazji
+import pl.wertis.kolektor.core.liczenie.PozycjaPrzyOkazji
 import pl.wertis.kolektor.ui.wymiary.PomiarSheet
 import pl.wertis.kolektor.core.net.TowarDoPomiaru
 import pl.wertis.kolektor.core.wymiary.pomiarPrzedOdlozeniem
@@ -272,6 +276,10 @@ fun DeliveryLinesScreen(graph: AppGraph) {
     var problemFor by remember(id) { mutableStateOf<DeliveryLineView?>(null) }
     var problemOpen by remember(id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    /* Liczenie przy okazji: towar właśnie stanął na półce, a człowiek stoi
+       obok. Pamięć trzyma towary, o które ta dostawa już pytała. */
+    val pamiecPrzyOkazji = remember(id) { PamiecPrzyOkazji() }
+    var przyOkazji by remember(id) { mutableStateOf<PozycjaPrzyOkazji?>(null) }
     /** Otwarte przesunięcie stanu na halę (skrót z wiersza kontenera). */
     var przesunFor by remember(id) { mutableStateOf<DeliveryLineView?>(null) }
     /* Magazyn skutku, jeśli nie jest halą — czyli kontener. Serwer podaje tu
@@ -515,6 +523,17 @@ fun DeliveryLinesScreen(graph: AppGraph) {
             reload++
             graph.queueRepo.refreshNow()
             graph.effects.flashSuccess("$code · ${line.sym}")
+            /* Pytanie tylko po zapisie online. Bez sieci i tak by nie przeszło,
+               a jego błąd nie może zatrzymać odkładania. Osobna korutyna,
+               bo następny skan nie czeka na odpowiedź. */
+            if (!res.offline) {
+                scope.launch {
+                    val p = sprawdzPrzyOkazji(
+                        graph, pamiecPrzyOkazji, line.twId, line.sym, line.name, line.kody.firstOrNull(), line.unit, code,
+                    )
+                    if (p != null && przyOkazji == null && active == null) przyOkazji = p
+                }
+            }
         } catch (e: Exception) {
             /* „Już odłożona" znaczy, że poprzedni zapis ZADZIAŁAŁ, tylko jego
                odpowiedź zginęła w dziurze Wi-Fi. Kafel dalej pokazuje pozycję
@@ -1327,6 +1346,13 @@ fun DeliveryLinesScreen(graph: AppGraph) {
             },
             onCancel = { conflict = null },
         )
+    }
+
+    /* Liczenie przy okazji. Arkusz ma własny handler skanów: pytanie oddaje
+       skan ekranowi, a krok liczby zostawia go sobie. Dlatego nie stoi
+       na liście `arkuszOtwarty`. */
+    przyOkazji?.let { p ->
+        PrzyOkazjiSheet(graph, p, onZamknij = { przyOkazji = null })
     }
 
     /* Wymuszony pomiar — na poziomie ekranu, jak korekta. Pozycja zostaje

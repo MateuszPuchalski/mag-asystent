@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.Serializable
 import pl.wertis.kolektor.core.net.ApiError
+import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.PutawayLineBody
 import pl.wertis.kolektor.core.net.SetLocationBody
 
@@ -39,6 +40,11 @@ data class PendingOp(
     val productId: Long? = null,
     val setLocation: SetLocationBody? = null,
     val putaway: PutawayOp? = null,
+    /**
+     * Wynik liczenia z `liczonoAt`. Przy metalowym regale Wi-Fi ginie
+     * akurat tam, gdzie się liczy, a policzona liczba nie może przepaść.
+     */
+    val liczenie: LiczenieBody? = null,
     val at: Long,
     /** Autor z chwili zbuforowania — flush może nastąpić po zmianie użytkownika. */
     val user: String,
@@ -63,7 +69,7 @@ data class PendingOp(
     val proby: Int = 0,
 ) {
     @Serializable
-    enum class OpKind { SET_LOCATION, PUTAWAY }
+    enum class OpKind { SET_LOCATION, PUTAWAY, LICZENIE }
 }
 
 /** Trwały zapis bufora (aplikacja: plik JSON — odpowiednik localStorage). */
@@ -169,6 +175,26 @@ class OfflineQueue(
         }
         persist(ops + op)
         return RunResult(offline = true)
+    }
+
+    /**
+     * Dopisz operację do bufora bez próby wysyłki.
+     *
+     * Dla zapisów, których odpowiedź ekran czyta sam, jak liczenie. Ekran
+     * wysyła online wprost i dopiero przy awarii sieci odkłada tutaj.
+     * `runOrBuffer` zwraca tylko numer w kolejce Sfery, a wynik liczenia
+     * mówi, co człowiek ma zrobić dalej.
+     */
+    fun zbuforuj(
+        kind: PendingOp.OpKind,
+        user: String,
+        userRef: Long? = null,
+        productId: Long? = null,
+        liczenie: LiczenieBody? = null,
+    ): PendingOp {
+        val op = PendingOp(nextId(), kind, productId, liczenie = liczenie, at = now(), user = user, userRef = userRef)
+        persist(ops + op)
+        return op
     }
 
     /**

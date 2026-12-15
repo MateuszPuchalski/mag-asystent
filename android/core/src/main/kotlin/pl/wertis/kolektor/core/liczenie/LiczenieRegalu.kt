@@ -162,6 +162,20 @@ fun StanRegalu.poZapisie(w: WynikLiczenia): StanRegalu {
     if (p.twId != w.twId) return this
     val ostatni = ostatniWynik(p.symbol, w)
     if (ostatni.rodzaj == RodzajWyniku.PRZELICZ) return copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni)
+    return zamknij(p, ostatni)
+}
+
+/**
+ * Stan po zapisie do bufora offline. Pozycja zamyka się jak po części:
+ * dla tego regału praca jest skończona, a liczba dotrze z bufora.
+ */
+fun StanRegalu.poZapisieWKolektorze(twId: Long): StanRegalu {
+    val p = biezaca ?: return this
+    if (p.twId != twId) return this
+    return zamknij(p, OstatniWynik(p.symbol, RodzajWyniku.W_KOLEKTORZE))
+}
+
+private fun StanRegalu.zamknij(p: PozycjaRegalu, ostatni: OstatniWynik): StanRegalu {
     val zamkniety = p.copy(policzonoTu = true)
     return if (biezacaSpoza != null) {
         copy(spoza = spoza + zamkniety, biezacaSpoza = null, krok = KrokLiczenia.SKANUJ, ostatni = ostatni)
