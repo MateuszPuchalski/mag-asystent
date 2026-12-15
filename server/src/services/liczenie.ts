@@ -3,6 +3,7 @@ import { config } from "../config.js";
 import { subiekt } from "../context.js";
 import { logEvent } from "./events.js";
 import { pendingMmByTw } from "./stock.js";
+import { dokumentySprzedazyZId } from "./faktury.js";
 import { utworzZadanie, wezZadanie, wykonajZadanie, zadanie } from "./zadania-terenowe.js";
 
 /* ── LICZENIE CYKLICZNE (inwentaryzacja ciągła) ─────────────────────────────
@@ -93,11 +94,52 @@ function normuj(p: PozycjaDoLiczenia): PozycjaDoLiczenia {
     ean: p.ean || null, lokalizacja: p.lokalizacja ?? "", ostatnioAt: p.ostatnioAt ?? null };
 }
 
-/** Stan oczekiwany na MAG: Subiekt plus to, co worker jeszcze przesunie. */
-export function oczekiwaneNaMag(twId: number): { stanSgt: number; rezSgt: number; wKolejce: number; oczekiwano: number } {
+/** Ile dni wstecz szukać zamówień zebranych, a niewydanych. */
+const OKNO_ZEBRANYCH_DNI = 7;
+
+/**
+ * Sztuki towaru zebrane w Sellasist do zamówień bez FS ani PA w Subiekcie.
+ *
+ * Magazyn liczy w ruchu. Zebrany towar leży już w strefie wydań, a stan
+ * schodzi dopiero z dokumentem sprzedaży. Bez tego odjęcia każda zbiórka
+ * w toku wychodziłaby w liczeniu jako brak.
+ *
+ * Zamówienie bez numeru źródła pomijamy: nie da się sprawdzić, czy ma już
+ * dokument, a odjęcie na ślepo dałoby fałszywą nadwyżkę na tydzień. Fałszywy
+ * brak kosztuje tylko przeliczenie, nadwyżka ukryłaby prawdziwy brak.
+ * Okno tygodnia, bo zamówienie zebrane dawniej i dalej bez dokumentu to
+ * sprawa dla biura, nie stała poprawka stanu.
+ */
+export function zebraneNiewydane(twId: number, teraz = Date.now()): number {
+  const t = db().prepare("SELECT symbol, ean FROM sgt_towar WHERE tw_id = ?").get(twId) as
+    { symbol: string; ean: string | null } | undefined;
+  if (!t) return 0;
+  const granica = new Date(teraz - OKNO_ZEBRANYCH_DNI * 86_400_000).toISOString();
+  const wiersze = db().prepare(
+    `SELECT z.id, z.external_id AS ext, z.utworzono_at AS kupiono, SUM(MAX(p.ilosc - p.brakuje, 0)) AS ilosc
+     FROM sellasist_pozycja p JOIN sellasist_zamowienie z ON z.id = p.zamowienie_id
+     WHERE z.zebrano_at IS NOT NULL AND z.zebrano_at >= ? AND z.external_id IS NOT NULL
+       AND (p.symbol = ? COLLATE NOCASE OR (? <> '' AND p.ean = ?))
+     GROUP BY z.id`,
+  ).all(granica, t.symbol, t.ean ?? "", t.ean ?? "") as Array<{ id: number; ext: string; kupiono: string | null; ilosc: number }>;
+  let suma = 0;
+  for (const w of wiersze) {
+    if (dokumentySprzedazyZId(String(w.ext), w.kupiono, db(), teraz).length === 0) suma += Number(w.ilosc);
+  }
+  return suma;
+}
+
+/**
+ * Stan oczekiwany na MAG: Subiekt plus to, co worker jeszcze przesunie,
+ * minus to, co zebrano do zamówień bez dokumentu.
+ */
+export function oczekiwaneNaMag(twId: number): {
+  stanSgt: number; rezSgt: number; wKolejce: number; zebrane: number; oczekiwano: number;
+} {
   const { stan: stanSgt, stan_rez: rezSgt } = subiekt.getStock(twId, mag());
   const wKolejce = (pendingMmByTw({ na: mag() }).get(twId) ?? 0) - (pendingMmByTw({ z: mag() }).get(twId) ?? 0);
-  return { stanSgt, rezSgt, wKolejce, oczekiwano: stanSgt + wKolejce };
+  const zebrane = zebraneNiewydane(twId);
+  return { stanSgt, rezSgt, wKolejce, zebrane, oczekiwano: stanSgt + wKolejce - zebrane };
 }
 
 export interface WynikLiczenia {
@@ -125,7 +167,7 @@ export function zapiszLiczenie(
   if (!towar) throw new Error("Nie znaleziono towaru");
   const zad = input.zadanieId != null ? sprawdzZadanie(Number(input.zadanieId), twId, autor.id) : null;
 
-  const { stanSgt, rezSgt, wKolejce, oczekiwano } = oczekiwaneNaMag(twId);
+  const { stanSgt, rezSgt, wKolejce, zebrane, oczekiwano } = oczekiwaneNaMag(twId);
   const zgodne = Math.abs(ilosc - oczekiwano) < TOLERANCJA;
   const granica = new Date(Date.now() - OKNO_POWTORKI_MIN * 60_000).toISOString();
   const powtorka = !!db().prepare(
@@ -134,9 +176,9 @@ export function zapiszLiczenie(
   const przelicz = !zgodne && !powtorka;
 
   const id = Number(db().prepare(
-    `INSERT INTO liczenie_cykliczne(tw_id, mag_id, policzono, oczekiwano, stan_sgt, rez_sgt, w_kolejce, lokalizacja,
-       zadanie_id, at, przez, przez_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-  ).run(twId, mag(), ilosc, oczekiwano, stanSgt, rezSgt, wKolejce, towar.lokalizacja ?? "", zad, teraz(), autor.name, autor.id)
+    `INSERT INTO liczenie_cykliczne(tw_id, mag_id, policzono, oczekiwano, stan_sgt, rez_sgt, w_kolejce, zebrane_niewydane,
+       lokalizacja, zadanie_id, at, przez, przez_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  ).run(twId, mag(), ilosc, oczekiwano, stanSgt, rezSgt, wKolejce, zebrane, towar.lokalizacja ?? "", zad, teraz(), autor.name, autor.id)
     .lastInsertRowid);
   logEvent("liczenie_cykliczne", autor.name, twId, { liczenieId: id, policzono: ilosc, oczekiwano, zgodne });
 
@@ -181,6 +223,8 @@ export interface RoznicaLiczenia {
    */
   rezSgt: number;
   wKolejce: number;
+  /** Zebrane w Sellasist bez dokumentu sprzedaży, już odjęte od oczekiwanego. */
+  zebraneNiewydane: number;
   /** Policzono minus oczekiwano: ujemna to brak na półce. */
   roznica: number;
   /** Stan na MAG teraz, do porównania z oczekiwanym w chwili liczenia. */
@@ -215,7 +259,7 @@ const NAJNOWSZE = `SELECT l.* FROM liczenie_cykliczne l
 export function rozniceLiczenia(): RozniceLiczenia {
   const wiersze = db().prepare(
     `SELECT n.id, n.tw_id AS twId, t.symbol, t.nazwa, t.unit, n.lokalizacja, n.policzono, n.oczekiwano,
-       n.stan_sgt AS stanSgt, n.rez_sgt AS rezSgt, n.w_kolejce AS wKolejce, n.at, n.przez,
+       n.stan_sgt AS stanSgt, n.rez_sgt AS rezSgt, n.w_kolejce AS wKolejce, n.zebrane_niewydane AS zebraneNiewydane, n.at, n.przez,
        COALESCE((SELECT s.stan FROM sgt_stan s WHERE s.tw_id = n.tw_id AND s.mag_id = n.mag_id), 0) AS stanTeraz,
        (SELECT z.id FROM zadanie_terenowe z WHERE z.zrodlo = ? AND z.zrodlo_ref = CAST(n.id AS TEXT)
           ORDER BY z.id DESC LIMIT 1) AS zadanieId

@@ -34,7 +34,7 @@ function towar(twId: number, symbol: string, lokalizacja: string, stan: number, 
 
 beforeEach(() => {
   const d = db();
-  for (const t of ["liczenie_cykliczne", "zadanie_terenowe", "sfera_queue", "events", "device_session", "app_user", "sgt_stan", "sgt_towar"]) {
+  for (const t of ["sellasist_pozycja", "sellasist_zamowienie", "sgt_faktura", "liczenie_cykliczne", "zadanie_terenowe", "sfera_queue", "events", "device_session", "app_user", "sgt_stan", "sgt_towar"]) {
     d.prepare(`DELETE FROM ${t}`).run();
   }
   towar(1, "SEK-01", "B02-01-01", 10);
@@ -104,6 +104,48 @@ test("brak przy rezerwacji: biuro widzi rezerwację z chwili liczenia", async ()
   const [x] = (await app.inject({ method: "GET", url: "/api/liczenie/roznice", headers: b })).json().roznice;
   assert.equal(x.roznica, -2);
   assert.equal(x.rezSgt, 2);
+});
+
+function zamowienie(id: number, ext: string, symbol: string, ilosc: number, opts: { brakuje?: number; zebrano?: string | null } = {}) {
+  const teraz = new Date().toISOString();
+  db().prepare(`INSERT INTO sellasist_zamowienie(id, external_id, utworzono_at, zebrano_at, pobrano_at) VALUES (?,?,?,?,?)`)
+    .run(id, ext, teraz, opts.zebrano === undefined ? teraz : opts.zebrano, teraz);
+  db().prepare("INSERT INTO sellasist_pozycja(koszyk_id, zamowienie_id, symbol, ilosc, brakuje) VALUES (?,?,?,?,?)")
+    .run(id * 10, id, symbol, ilosc, opts.brakuje ?? 0);
+}
+
+test("towar zebrany do zamówienia bez dokumentu schodzi z oczekiwanego", async () => {
+  const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
+  /* Liczymy w ruchu: 3 sztuki SEK-01 leżą w strefie wydań do dwóch
+     zamówień bez faktury, trzecie zamówienie ma już paragon, a czwarte
+     nikt jeszcze nie zebrał. Na półce zostało 7. */
+  zamowienie(1, "aaaa-1111", "sek-01", 2);
+  zamowienie(2, "bbbb-2222", "SEK-01", 2, { brakuje: 1 });
+  zamowienie(3, "cccc-3333", "SEK-01", 5);
+  zamowienie(4, "dddd-4444", "SEK-01", 4, { zebrano: null });
+  db().prepare("INSERT INTO sgt_faktura(dok_id, typ, nr_pelny, zamowienie_z_uwag, data_wyst) VALUES (1,'PA','PA 1/2026','cccc-3333',?)")
+    .run(new Date().toISOString().slice(0, 10));
+  const r = await policz(m, { twId: 1, ilosc: 7 });
+  assert.equal(r.json().zgodne, true, r.body);
+  const w = db().prepare("SELECT stan_sgt, zebrane_niewydane, oczekiwano FROM liczenie_cykliczne").get() as Record<string, number>;
+  assert.deepEqual({ ...w }, { stan_sgt: 10, zebrane_niewydane: 3, oczekiwano: 7 });
+  /* Różnica w panelu niesie tę liczbę, żeby biuro widziało, skąd 7. */
+  await policz(m, { twId: 1, ilosc: 6 });
+  await policz(m, { twId: 1, ilosc: 6 });
+  const [x] = (await app.inject({ method: "GET", url: "/api/liczenie/roznice", headers: b })).json().roznice;
+  assert.equal(x.zebraneNiewydane, 3);
+  assert.equal(x.roznica, -1);
+});
+
+test("zamówienie zebrane dawno albo bez numeru źródła nie zmienia oczekiwanego", async () => {
+  const m = login("magazynier", "Marek");
+  const dawno = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  zamowienie(5, "eeee-5555", "SEK-01", 2, { zebrano: dawno });
+  db().prepare(`INSERT INTO sellasist_zamowienie(id, external_id, utworzono_at, zebrano_at, pobrano_at) VALUES (6, NULL, ?, ?, ?)`)
+    .run(dawno, new Date().toISOString(), dawno);
+  db().prepare("INSERT INTO sellasist_pozycja(koszyk_id, zamowienie_id, symbol, ilosc) VALUES (60, 6, 'SEK-01', 2)").run();
+  const r = await policz(m, { twId: 1, ilosc: 10 });
+  assert.equal(r.json().zgodne, true, r.body);
 });
 
 test("stan oczekiwany uwzględnia MM czekające w kolejce", async () => {

@@ -16,7 +16,7 @@ import { atrapaZapisow } from "../test/zapisy";
 
 const WIERSZ: RoznicaLiczenia = {
   id: 5, twId: 77, symbol: "RP-4120", nazwa: "Róża pnąca", unit: "szt.", lokalizacja: "A01-02-03",
-  policzono: 7, oczekiwano: 10, stanSgt: 12, rezSgt: 3, wKolejce: -2, roznica: -3, stanTeraz: 9,
+  policzono: 7, oczekiwano: 10, stanSgt: 12, rezSgt: 3, wKolejce: -2, zebraneNiewydane: 0, roznica: -3, stanTeraz: 9,
   at: "2026-12-14T09:00:00.000Z", przez: "Marek", zadanieId: null, zadanieStatus: null,
 };
 const ZLECONY: RoznicaLiczenia = { ...WIERSZ, id: 6, symbol: "RP-9", policzono: 4, oczekiwano: 2, stanSgt: 2,
@@ -58,6 +58,7 @@ describe("Liczenie cykliczne", () => {
     expect(wskazowki(ZLECONY)).toEqual([]);
     expect(wskazowki({ ...WIERSZ, rezSgt: 2 })).toEqual(["Stan od liczenia zmienił się na 9 szt."]);
     expect(rozpisOczekiwanego(ZLECONY)).toBe("Subiekt 2");
+    expect(rozpisOczekiwanego({ ...WIERSZ, zebraneNiewydane: 3 })).toBe("Subiekt 12 −2 MM w kolejce −3 zebrane bez dokumentu");
   });
 
   it("otwarte zadanie pokazuje status zamiast drugiego zlecenia", async () => {

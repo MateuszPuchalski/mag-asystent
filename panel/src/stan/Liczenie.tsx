@@ -32,17 +32,22 @@ const NAZWA_STATUSU: Record<string, string> = {
   anulowane: "zlecenie anulowane",
 };
 
-/** Czym jest „oczekiwano": stan w Subiekcie i MM, które jeszcze nie weszły. */
+/**
+ * Czym jest „oczekiwano": stan w Subiekcie, MM, które jeszcze nie weszły,
+ * i towar zebrany do zamówień bez dokumentu sprzedaży.
+ */
 export function rozpisOczekiwanego(r: RoznicaLiczenia): string {
   const mm = r.wKolejce !== 0 ? ` ${zeZnakiem(r.wKolejce)} MM w kolejce` : "";
-  return `Subiekt ${liczba(r.stanSgt)}${mm}`;
+  const zebrane = r.zebraneNiewydane > 0 ? ` ${zeZnakiem(-r.zebraneNiewydane)} zebrane bez dokumentu` : "";
+  return `Subiekt ${liczba(r.stanSgt)}${mm}${zebrane}`;
 }
 
 /** Podpowiedzi przy wierszu. Puste, gdy różnica nie ma prostego wyjaśnienia. */
 export function wskazowki(r: RoznicaLiczenia): string[] {
   const w: string[] = [];
-  /* Brak nie większy niż rezerwacja: zebrano do zamówienia, a WZ jeszcze nie ma. */
-  if (r.roznica < 0 && -r.roznica <= r.rezSgt) w.push("Może to towar zebrany do zamówienia, jeszcze bez dokumentu");
+  /* Zebrane z Sellasist już odjęto. Brak w granicy rezerwacji to wtedy zbiórka,
+     której lustro Sellasist jeszcze nie zna, albo zamówienie spoza niego. */
+  if (r.roznica < 0 && -r.roznica <= r.rezSgt) w.push("Może to towar zebrany do zamówienia, którego Sellasist jeszcze nie pokazał");
   /* Stan ruszył od liczenia: korekta wg starej liczby zepsułaby dobry stan. */
   if (r.stanTeraz !== r.stanSgt) w.push(`Stan od liczenia zmienił się na ${liczba(r.stanTeraz)} ${r.unit}`);
   return w;
