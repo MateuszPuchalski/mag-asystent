@@ -10,6 +10,13 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.631.0 — 15 grudnia 2026
+
+**Liczenie cykliczne na kolektorze.** Kolektor podaje codziennie krótką listę
+towarów do przeliczenia, najdawniej liczone najpierw. Magazynier wpisuje, ile
+widzi, bez podpowiedzi stanu. Różnice wobec stanu z Subiekta, skorygowanego
+o kolejkę, widać w panelu na karcie Rekoncyliacji. Nic nie trafia do Subiekta.
+
 ## 0.630.0 — 10 grudnia 2026
 
 **Karta towaru w kolektorze nie pokazuje „ZWAŻ I ZMIERZ", gdy towar ma komplet wartości.** Brutto, netto, długość, szerokość i wysokość stoją już w kartotece, więc nie ma czego mierzyć. Przycisk wraca, gdy czegokolwiek brakuje, i zostaje przy pomiarze czekającym w kolejce do Subiekta.
