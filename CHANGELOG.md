@@ -10,6 +10,12 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.632.0 — 15 grudnia 2026
+
+**Liczenie nie pokazuje braku przy towarze zebranym do zamówienia.** Sztuki
+zebrane w Sellasist, a jeszcze bez faktury albo paragonu w Subiekcie, schodzą
+z oczekiwanego stanu przed porównaniem. Panel pokazuje je w rozpisie różnicy.
+
 ## 0.631.0 — 15 grudnia 2026
 
 **Liczenie cykliczne na kolektorze.** Kolektor podaje codziennie krótką listę
