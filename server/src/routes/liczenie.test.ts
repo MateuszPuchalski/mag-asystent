@@ -95,6 +95,25 @@ test("różnica prosi raz o powtórkę, a druga trafia do biura", async () => {
   assert.equal(r.json().podsumowanie.policzone30d, 1);
 });
 
+test("postęp cyklu: pokrycie dwóch lat, termin od pierwszego liczenia i potrzebne tempo", async () => {
+  const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
+  let p = (await app.inject({ method: "GET", url: "/api/liczenie/roznice", headers: b })).json().podsumowanie;
+  assert.deepEqual({ pokryte: p.pokryte, nigdy: p.nigdy, cyklOd: p.cyklOd, termin: p.termin, potrzeba: p.potrzeba },
+    { pokryte: 0, nigdy: 3, cyklOd: null, termin: null, potrzeba: 1 }, "przed pierwszym liczeniem cyklu jeszcze nie ma");
+  await policz(m, { twId: 2, ilosc: 4 });
+  /* Liczenie sprzed trzech lat już nie pokrywa towaru, ale wyznacza start
+     pierwszego cyklu, więc termin minął i cała reszta jest na dziś. */
+  db().prepare(`INSERT INTO liczenie_cykliczne(tw_id, mag_id, policzono, oczekiwano, stan_sgt, w_kolejce, at, przez)
+    VALUES (1, ?, 10, 10, 10, 0, '2023-01-02T00:00:00.000Z', 'Ola')`).run(MAG);
+  p = (await app.inject({ method: "GET", url: "/api/liczenie/roznice", headers: b })).json().podsumowanie;
+  assert.equal(p.pokryte, 1);
+  assert.equal(p.nigdy, 1, "SEK-01 liczono kiedyś, NAW-5 nigdy");
+  assert.equal(p.cyklOd, "2023-01-02T00:00:00.000Z");
+  assert.equal(p.termin, "2025-01-01T00:00:00.000Z");
+  assert.equal(p.potrzeba, 2, "po terminie wszystko, co niepokryte, jest na dziś");
+  assert.equal(p.tempo, Math.round((p.policzone30d / 30) * 10) / 10);
+});
+
 test("brak przy rezerwacji: biuro widzi rezerwację z chwili liczenia", async () => {
   const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
   /* Magazyn liczy w ruchu. Dwie sztuki zebrane do zamówienia zeszły już
