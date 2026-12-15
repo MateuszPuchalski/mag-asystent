@@ -10,6 +10,12 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.633.0 — 15 grudnia 2026
+
+**Postęp inwentaryzacji w karcie Rekoncyliacji.** Biuro widzi, ile towarów
+z MAG policzono w bieżącym cyklu dwóch lat, ile zostało, do kiedy trzeba
+skończyć i czy obecne tempo liczenia na to wystarcza.
+
 ## 0.632.0 — 15 grudnia 2026
 
 **Liczenie nie pokazuje braku przy towarze zebranym do zamówienia.** Sztuki
