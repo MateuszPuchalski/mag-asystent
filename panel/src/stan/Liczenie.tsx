@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { useRozliczRoznice, useRozniceLiczenia, useZlecPrzeliczenie, type RoznicaLiczenia } from "../api/stan";
-import { Blad, Pole, Przycisk, czas, ile } from "../ui";
+import { useRozliczRoznice, useRozniceLiczenia, useZlecPrzeliczenie, type PostepLiczenia, type RoznicaLiczenia } from "../api/stan";
+import { Blad, Pole, Przycisk, czas, dataLokalna, ile } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
 
 /* ── Liczenie cykliczne ─────────────────────────────────────────────────
@@ -93,6 +93,44 @@ function Akcje({ r }: { r: RoznicaLiczenia }) {
   </div>;
 }
 
+/**
+ * Czy tempo wystarczy na termin. Zero potrzebnego tempa znaczy, że cały MAG
+ * jest pokryty, więc nie ma czego gonić.
+ */
+export function tempoWystarcza(p: PostepLiczenia): boolean {
+  return p.potrzeba === 0 || p.tempo >= p.potrzeba;
+}
+
+/* ── Postęp cyklu dwóch lat ─────────────────────────────────────────────
+   Ustawa pozwala liczyć zapasy raz na dwa lata, jeśli każdy towar zostanie
+   w tym czasie policzony. Biuro pyta więc o trzy rzeczy: ile pokryto, do
+   kiedy i czy obecne tempo zdąży. Pasek odpowiada na pierwsze, zdania na
+   dwa pozostałe.
+
+   TYLKO MAG. Pozostałe magazyny mają własne drogi kontroli ilości, więc
+   zdanie mówi to wprost, zamiast udawać pełny obraz firmy. */
+function Postep({ p }: { p: PostepLiczenia }) {
+  const proc = p.wCyklu ? Math.floor((p.pokryte / p.wCyklu) * 100) : 100;
+  const zdazy = tempoWystarcza(p);
+  return <div className="mb-3 space-y-1 text-sm">
+    <div role="progressbar" aria-label="Pokrycie cyklu dwóch lat" aria-valuemin={0} aria-valuemax={p.wCyklu}
+      aria-valuenow={p.pokryte} aria-valuetext={`${proc}%`} className="h-2 overflow-hidden rounded bg-slate-200">
+      <div className="h-full bg-ranga-ok" style={{ width: `${proc}%` }} />
+    </div>
+    <p>
+      W cyklu dwóch lat policzono <b>{p.pokryte}</b> z {ile(p.wCyklu, "towaru", "towarów", "towarów")} na MAG ({proc}%).
+      Nigdy nie liczono: {p.nigdy}. Inne magazyny nie są w cyklu.
+    </p>
+    <p>{p.termin
+      ? <>Pierwszy cykl trzeba zamknąć do {dataLokalna(p.termin)}.</>
+      : <>Cykl ruszy z pierwszym liczeniem na kolektorze.</>}
+      {" "}Tempo z 30 dni: {liczba(p.tempo)} dziennie, potrzeba: {p.potrzeba} dziennie.
+      {!zdazy && <b className="text-ranga-zle"> Przy tym tempie cykl nie zdąży.</b>}
+    </p>
+    <p className="text-slate-600">W 30 dniach policzono {p.policzone30d}, zgodnych: {p.zgodne30d}.</p>
+  </div>;
+}
+
 export function LiczenieCykliczne() {
   const q = useRozniceLiczenia();
   const d = q.data;
@@ -105,10 +143,7 @@ export function LiczenieCykliczne() {
     {/* Bez danych nie ma zdania ani tabeli: „0 policzonych" przy awarii
         czytałoby się jak cykl, który stoi. */}
     {d && <>
-      <p className="mb-2 text-sm">
-        W 30 dniach policzono {d.podsumowanie.policzone30d} z {ile(d.podsumowanie.wCyklu, "towaru", "towarów", "towarów")} w cyklu,
-        zgodnych: {d.podsumowanie.zgodne30d}.
-      </p>
+      <Postep p={d.podsumowanie} />
       <Tabela naglowki={["Towar", "Lokalizacja", "Policzono / oczekiwano", "Różnica", "Liczył", { ukryty: "Działania" }]}
         pusto="Brak różnic do rozliczenia.">
         {d.roznice.map((r) => <tr key={r.id}>

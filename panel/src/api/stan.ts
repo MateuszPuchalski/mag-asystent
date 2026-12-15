@@ -104,7 +104,20 @@ export interface RoznicaLiczenia {
 
 export interface RozniceLiczenia {
   roznice: RoznicaLiczenia[];
-  podsumowanie: { wCyklu: number; policzone30d: number; zgodne30d: number };
+  podsumowanie: PostepLiczenia;
+}
+
+/** Postęp cyklu dwóch lat; liczy serwer, powód w `services/liczenie.ts`. */
+export interface PostepLiczenia {
+  wCyklu: number;
+  policzone30d: number;
+  zgodne30d: number;
+  pokryte: number;
+  nigdy: number;
+  cyklOd: string | null;
+  termin: string | null;
+  tempo: number;
+  potrzeba: number;
 }
 
 /* Czysty odczyt, tani i bez Subiekta, więc biegnie przy rozwinięciu karty.

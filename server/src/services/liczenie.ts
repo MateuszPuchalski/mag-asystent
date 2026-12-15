@@ -243,6 +243,18 @@ export interface PodsumowanieLiczenia {
   policzone30d: number;
   /** Ile towarów policzonych w 30 dniach ma najnowsze liczenie zgodne. */
   zgodne30d: number;
+  /** Towary z cyklu policzone w ostatnich dwóch latach, czyli pokryte. */
+  pokryte: number;
+  /** Towary z cyklu, których nie liczono nigdy. */
+  nigdy: number;
+  /** Pierwsze liczenie w historii, czyli start pierwszego cyklu; `null` przed nim. */
+  cyklOd: string | null;
+  /** Do kiedy pierwszy cykl musi objąć cały MAG; `null` przed pierwszym liczeniem. */
+  termin: string | null;
+  /** Ile różnych towarów liczono dziennie, średnio z 30 dni. */
+  tempo: number;
+  /** Ile towarów dziennie trzeba liczyć, żeby zdążyć przed terminem. */
+  potrzeba: number;
 }
 
 export interface RozniceLiczenia {
@@ -281,7 +293,45 @@ export function rozniceLiczenia(): RozniceLiczenia {
           WHERE l.mag_id = ? AND s.stan <> 0 AND l.at >= ?) AS policzone30d,
        (SELECT COUNT(*) FROM (${NAJNOWSZE}) n WHERE n.at >= ? AND ABS(n.policzono - n.oczekiwano) < ?) AS zgodne30d`,
   ).get(mag(), mag(), granica, mag(), granica, TOLERANCJA) as unknown as PodsumowanieLiczenia;
-  return { roznice, podsumowanie: { wCyklu: Number(p.wCyklu), policzone30d: Number(p.policzone30d), zgodne30d: Number(p.zgodne30d) } };
+  return { roznice, podsumowanie: { wCyklu: Number(p.wCyklu), policzone30d: Number(p.policzone30d), zgodne30d: Number(p.zgodne30d),
+    ...postepCyklu(Number(p.wCyklu), Number(p.policzone30d)) } };
+}
+
+/* ── POSTĘP CYKLU ───────────────────────────────────────────────────────────
+   Ustawa o rachunkowości (art. 26 ust. 1 pkt 1) pozwala liczyć zapasy
+   z ewidencją ilościową raz na dwa lata, zamiast spisu na koniec roku.
+   Warunek: każdy towar policzony w tym oknie. Stąd okno 730 dni, a nie rok.
+
+   POKRYCIE KROCZĄCE: towar jest pokryty, jeśli liczono go w ostatnich
+   dwóch latach. Termin pierwszego cyklu liczymy od pierwszego liczenia,
+   bo wcześniej żadnego cyklu nie było.
+
+   TEMPO Z 30 DNI, w dniach kalendarzowych. Weekend zaniża średnią, ale
+   termin też liczy się w dniach kalendarzowych, więc obie liczby są
+   porównywalne.                                                         */
+const CYKL_DNI = 730;
+
+function postepCyklu(wCyklu: number, policzone30d: number) {
+  const teraz = Date.now();
+  const granica = new Date(teraz - CYKL_DNI * 86_400_000).toISOString();
+  const r = db().prepare(
+    `SELECT
+       (SELECT COUNT(DISTINCT l.tw_id) FROM liczenie_cykliczne l JOIN sgt_stan s ON s.tw_id = l.tw_id AND s.mag_id = l.mag_id
+          WHERE l.mag_id = ? AND s.stan <> 0 AND l.at >= ?) AS pokryte,
+       (SELECT COUNT(*) FROM sgt_stan s WHERE s.mag_id = ? AND s.stan <> 0
+          AND NOT EXISTS (SELECT 1 FROM liczenie_cykliczne l WHERE l.tw_id = s.tw_id AND l.mag_id = s.mag_id)) AS nigdy,
+       (SELECT MIN(at) FROM liczenie_cykliczne WHERE mag_id = ?) AS cyklOd`,
+  ).get(mag(), granica, mag(), mag()) as { pokryte: number; nigdy: number; cyklOd: string | null };
+  const cyklOd = r.cyklOd ?? null;
+  const termin = cyklOd ? new Date(Date.parse(cyklOd) + CYKL_DNI * 86_400_000).toISOString() : null;
+  const zostalo = Math.max(0, wCyklu - Number(r.pokryte));
+  /* Po terminie zostaje jeden dzień: wszystko, czego brakuje, jest na dziś. */
+  const dni = termin ? Math.max(1, Math.ceil((Date.parse(termin) - teraz) / 86_400_000)) : CYKL_DNI;
+  return {
+    pokryte: Number(r.pokryte), nigdy: Number(r.nigdy), cyklOd, termin,
+    tempo: Math.round((policzone30d / 30) * 10) / 10,
+    potrzeba: Math.ceil(zostalo / dni),
+  };
 }
 
 interface WierszLiczenia {
