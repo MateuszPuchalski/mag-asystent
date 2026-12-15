@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LiczenieCykliczne, rozpisOczekiwanego, tempoWystarcza, wskazowki } from "./Liczenie";
+import { LiczenieCykliczne, csvRoznic, rozpisOczekiwanego, tempoWystarcza, wskazowki } from "./Liczenie";
 import type { PostepLiczenia, RoznicaLiczenia } from "../api/stan";
 import { atrapaZapisow } from "../test/zapisy";
 
@@ -37,6 +37,33 @@ afterEach(() => { vi.unstubAllGlobals(); roznice = [WIERSZ, ZLECONY]; });
 const wiersz = (symbol: string) => screen.getByText(symbol).closest("tr") as HTMLElement;
 
 describe("Liczenie cykliczne", () => {
+  it("CSV różnic: BOM, średniki i liczby z przecinkiem, tak czyta je Excel PL", () => {
+    const csv = csvRoznic([{ ...WIERSZ, nazwa: 'Róża "Flammentanz"', policzono: 2.5 }, ZLECONY]);
+    const linie = csv.split("\r\n");
+    expect(linie[0]).toBe("\uFEFFsymbol;nazwa;lokalizacja;jednostka;policzono;oczekiwano;roznica;stan_subiekt;"
+      + "mm_w_kolejce;zebrane_bez_dokumentu;rezerwacja;stan_teraz;liczyl;kiedy;przeliczenie");
+    expect(linie[1]).toContain('"RP-4120";"Róża ""Flammentanz""";"A01-02-03";"szt.";2,5;10;-3;12;-2;0;3;9;"Marek";');
+    expect(linie[2].endsWith('"hala przelicza"')).toBe(true);
+    expect(csv.endsWith("\r\n")).toBe(true);
+  });
+
+  it("przycisk CSV pobiera plik bez żadnego zapisu", async () => {
+    const stan = pokaz();
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() }));
+    await userEvent.click(await screen.findByRole("button", { name: /CSV/ }));
+    expect(klik).toHaveBeenCalledTimes(1);
+    expect(stan.wyslane).toEqual([]);
+    klik.mockRestore();
+  });
+
+  it("bez różnic nie ma przycisku CSV", async () => {
+    roznice = [];
+    pokaz();
+    await screen.findByText("Brak różnic do rozliczenia.");
+    expect(screen.queryByRole("button", { name: /CSV/ })).toBeNull();
+  });
+
   it("otwarcie czyta różnice i niczego nie zapisuje", async () => {
     const stan = pokaz();
     expect(await screen.findByText("RP-4120")).toBeInTheDocument();

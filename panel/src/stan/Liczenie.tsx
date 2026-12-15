@@ -1,7 +1,9 @@
 import React, { useState } from "react";
+import { Download } from "lucide-react";
 import { useRozliczRoznice, useRozniceLiczenia, useZlecPrzeliczenie, type PostepLiczenia, type RoznicaLiczenia } from "../api/stan";
 import { Blad, Pole, Przycisk, czas, dataLokalna, ile } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
+import { czasCsv, liczbaCsv, pobierzCsv, poleCsv, zbudujCsv } from "./csv";
 
 /* ── Liczenie cykliczne ─────────────────────────────────────────────────
    Hala liczy w ruchu, bez zatrzymania magazynu, po kilka towarów dziennie.
@@ -131,11 +133,37 @@ function Postep({ p }: { p: PostepLiczenia }) {
   </div>;
 }
 
+/**
+ * Różnice do arkusza: dla księgowej jako zestawienie różnic spisu i dla
+ * biura do pracy w Excelu. Rozpis oczekiwanego w osobnych kolumnach, bo
+ * w arkuszu się je sumuje, a zdanie z ekranu trzeba by rozbierać.
+ */
+export function csvRoznic(roznice: RoznicaLiczenia[]): string {
+  return zbudujCsv(
+    ["symbol", "nazwa", "lokalizacja", "jednostka", "policzono", "oczekiwano", "roznica",
+      "stan_subiekt", "mm_w_kolejce", "zebrane_bez_dokumentu", "rezerwacja", "stan_teraz",
+      "liczyl", "kiedy", "przeliczenie"],
+    roznice.map((r) => [
+      poleCsv(r.symbol), poleCsv(r.nazwa), poleCsv(r.lokalizacja), poleCsv(r.unit),
+      liczbaCsv(r.policzono), liczbaCsv(r.oczekiwano), liczbaCsv(r.roznica),
+      liczbaCsv(r.stanSgt), liczbaCsv(r.wKolejce), liczbaCsv(r.zebraneNiewydane), liczbaCsv(r.rezSgt), liczbaCsv(r.stanTeraz),
+      poleCsv(r.przez), poleCsv(czasCsv(r.at)),
+      poleCsv(r.zadanieStatus ? (NAZWA_STATUSU[r.zadanieStatus] ?? r.zadanieStatus) : ""),
+    ]),
+  );
+}
+
 export function LiczenieCykliczne() {
   const q = useRozniceLiczenia();
   const d = q.data;
   return <section aria-labelledby="liczenie-cykliczne" className="mt-6">
-    <h3 id="liczenie-cykliczne" className="font-bold">Liczenie cykliczne</h3>
+    <div className="flex items-center justify-between gap-2">
+      <h3 id="liczenie-cykliczne" className="font-bold">Liczenie cykliczne</h3>
+      {/* Plik składa przeglądarka z tego, co już jest na ekranie: zero zapisu i zero drugiego zapytania. */}
+      {d && d.roznice.length > 0 && <Przycisk
+        onClick={() => pobierzCsv(csvRoznic(d.roznice), `wertis-roznice-liczenia-${dataLokalna(new Date().toISOString())}.csv`)}>
+        <Download size={16} />CSV</Przycisk>}
+    </div>
     <p className="mb-2 text-sm text-slate-600">
       Hala liczy kilka towarów dziennie, bez zatrzymania magazynu. Korektę stanu robi się w Subiekcie, a tu się ją odnotowuje.
     </p>
