@@ -4,6 +4,8 @@ import { subiekt } from "../context.js";
 import { logEvent } from "./events.js";
 import { pendingMmByTw } from "./stock.js";
 import { dokumentySprzedazyZId } from "./faktury.js";
+import { parseLocs } from "../locs.js";
+import { getProductsByLocation } from "./locations.js";
 import { utworzZadanie, wezZadanie, wykonajZadanie, zadanie } from "./zadania-terenowe.js";
 
 /* ── LICZENIE CYKLICZNE (inwentaryzacja ciągła) ─────────────────────────────
@@ -143,22 +145,28 @@ export function oczekiwaneNaMag(twId: number): {
 }
 
 export interface WynikLiczenia {
-  id: number;
+  /** Numer liczenia; `null`, gdy zapisano dopiero część z jednego regału. */
+  id: number | null;
   twId: number;
-  /** `true`, gdy liczba zgadza się z oczekiwaną. */
-  zgodne: boolean;
+  /** `true`, gdy liczba zgadza się z oczekiwaną; `null` przy części. */
+  zgodne: boolean | null;
   /**
    * Kolektor prosi o drugie liczenie. Tylko przy różnicy i tylko raz:
    * pomyłka w liczeniu jest częstsza niż brak na półce, a druga różnica
    * z rzędu to już sprawa dla biura, nie trzecie liczenie.
    */
   przelicz: boolean;
+  /** `true`, gdy towar ma jeszcze niepoliczone adresy i porównania nie było. */
+  czesciowe: boolean;
+  /** Adresy towaru, których w tej zmianie jeszcze nie policzono. */
+  pozostaleAdresy: string[];
 }
 
 export function zapiszLiczenie(
-  input: { twId: number; ilosc: number; zadanieId?: number | null },
+  input: { twId: number; ilosc: number; zadanieId?: number | null; lokalizacja?: string | null; liczonoAt?: string | null },
   autor: { id: number; name: string },
 ): WynikLiczenia {
+  const zBufora = sprawdzBufor(input.liczonoAt);
   const twId = Number(input.twId);
   const ilosc = Number(input.ilosc);
   if (input.ilosc == null || !Number.isFinite(ilosc) || ilosc < 0) throw new Error("Ilość musi być liczbą nieujemną");
@@ -166,21 +174,50 @@ export function zapiszLiczenie(
   const towar = db().prepare("SELECT lokalizacja FROM sgt_towar WHERE tw_id = ?").get(twId) as { lokalizacja: string } | undefined;
   if (!towar) throw new Error("Nie znaleziono towaru");
   const zad = input.zadanieId != null ? sprawdzZadanie(Number(input.zadanieId), twId, autor.id) : null;
+  const kod = (input.lokalizacja ?? "").trim().toUpperCase();
+  if (kod) return zapiszCzesc(twId, ilosc, kod, towar.lokalizacja ?? "", zad, autor, zBufora);
+  return { ...ostateczne(twId, ilosc, towar.lokalizacja ?? "", zad, autor, zBufora), czesciowe: false, pozostaleAdresy: [] };
+}
 
+/* ── LICZENIE Z BUFORA (bez Wi-Fi) ──────────────────────────────────────────
+   Kolektor bez zasięgu trzyma wynik i wysyła go później z chwilą liczenia.
+   Stan porównujemy z TERAZ, bo stanu z przeszłości nie znamy. Dlatego
+   bufor ma krótkie okno: po pół godzinie ruch w magazynie robi z porównania
+   loterię, więc serwer odmawia, a towar wraca do cyklu.
+
+   Wynik z bufora nie prosi o powtórkę. Magazynier stoi już gdzie indziej,
+   a prośba przyszłaby do niego jako zagadka bez kontekstu. */
+const OKNO_BUFORA_MIN = 30;
+
+function sprawdzBufor(liczonoAt: string | null | undefined): boolean {
+  if (liczonoAt == null || liczonoAt === "") return false;
+  const t = Date.parse(liczonoAt);
+  if (!Number.isFinite(t)) throw new Error("Nieczytelna chwila liczenia");
+  if (Date.now() - t > OKNO_BUFORA_MIN * 60_000) {
+    throw new Error(`Liczenie czekało bez sieci dłużej niż ${OKNO_BUFORA_MIN} min, więc nie da się go porównać. Towar wróci na listę.`);
+  }
+  return true;
+}
+
+/** Liczenie całego towaru: porównanie, zapis, powtórka i zadanie biura. */
+function ostateczne(
+  twId: number, ilosc: number, lokalizacja: string, zad: number | null, autor: { id: number; name: string },
+  zBufora = false,
+): { id: number; twId: number; zgodne: boolean; przelicz: boolean } {
   const { stanSgt, rezSgt, wKolejce, zebrane, oczekiwano } = oczekiwaneNaMag(twId);
   const zgodne = Math.abs(ilosc - oczekiwano) < TOLERANCJA;
   const granica = new Date(Date.now() - OKNO_POWTORKI_MIN * 60_000).toISOString();
   const powtorka = !!db().prepare(
     "SELECT 1 FROM liczenie_cykliczne WHERE tw_id = ? AND mag_id = ? AND at >= ?",
   ).get(twId, mag(), granica);
-  const przelicz = !zgodne && !powtorka;
+  const przelicz = !zgodne && !powtorka && !zBufora;
 
   const id = Number(db().prepare(
     `INSERT INTO liczenie_cykliczne(tw_id, mag_id, policzono, oczekiwano, stan_sgt, rez_sgt, w_kolejce, zebrane_niewydane,
        lokalizacja, zadanie_id, at, przez, przez_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  ).run(twId, mag(), ilosc, oczekiwano, stanSgt, rezSgt, wKolejce, zebrane, towar.lokalizacja ?? "", zad, teraz(), autor.name, autor.id)
+  ).run(twId, mag(), ilosc, oczekiwano, stanSgt, rezSgt, wKolejce, zebrane, lokalizacja, zad, teraz(), autor.name, autor.id)
     .lastInsertRowid);
-  logEvent("liczenie_cykliczne", autor.name, twId, { liczenieId: id, policzono: ilosc, oczekiwano, zgodne });
+  logEvent("liczenie_cykliczne", autor.name, twId, { liczenieId: id, policzono: ilosc, oczekiwano, zgodne, zBufora });
 
   /* Zadanie zamyka dopiero liczenie OSTATECZNE. Po prośbie o powtórkę
      zostaje przejęte, żeby drugi magazynier nie liczył tego samego. */
@@ -191,6 +228,121 @@ export function zapiszLiczenie(
     }
   }
   return { id, twId, zgodne, przelicz };
+}
+
+/* ── LICZENIE REGAŁAMI ───────────────────────────────────────────────────────
+   Subiekt zna ilość na towar, nie na adres. Liczba z jednego regału przy
+   towarze z trzech adresów to więc część, nie wynik. Serwer zbiera części
+   z jednej zmiany i porównuje SUMĘ, gdy policzono każdy adres z kartoteki.
+
+   Część z adresu spoza kartoteki (towar leżał nie tam, gdzie powinien) też
+   wchodzi do sumy. Nie wstrzymuje jednak porównania, bo kartoteka o tym
+   adresie nie wie i nikt by go nie domknął.
+
+   Drugie liczenie tego samego regału w tej zmianie ZASTĘPUJE poprzednie.
+   Tak działa „policz jeszcze raz": magazynier wraca do jednego regału,
+   a części z pozostałych zostają.                                         */
+const OKNO_CZESCI_H = 12;
+
+function zapiszCzesc(
+  twId: number, ilosc: number, kod: string, lokalizacjaTowaru: string, zad: number | null,
+  autor: { id: number; name: string }, zBufora = false,
+): WynikLiczenia {
+  if (kod.length > 40) throw new Error("Kod regału jest za długi");
+  const granica = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
+  const otwarte = `tw_id = ? AND mag_id = ? AND at >= ? AND liczenie_id IS NULL`;
+  db().prepare(`DELETE FROM liczenie_czesc WHERE ${otwarte} AND lokalizacja = ?`).run(twId, mag(), granica, kod);
+  db().prepare(`INSERT INTO liczenie_czesc(tw_id, mag_id, lokalizacja, ilosc, at, przez, przez_user_id) VALUES (?,?,?,?,?,?,?)`)
+    .run(twId, mag(), kod, ilosc, teraz(), autor.name, autor.id);
+  const czesci = db().prepare(`SELECT lokalizacja, ilosc FROM liczenie_czesc WHERE ${otwarte}`)
+    .all(twId, mag(), granica) as Array<{ lokalizacja: string; ilosc: number }>;
+  const policzone = new Set(czesci.map((c) => c.lokalizacja));
+  const pozostaleAdresy = parseLocs(lokalizacjaTowaru).map((l) => l.toUpperCase()).filter((l) => !policzone.has(l));
+  logEvent("liczenie_czesc", autor.name, twId, { lokalizacja: kod, ilosc, pozostaleAdresy });
+  if (pozostaleAdresy.length) return { id: null, twId, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy };
+
+  const suma = czesci.reduce((a, c) => a + Number(c.ilosc), 0);
+  const w = ostateczne(twId, suma, lokalizacjaTowaru, zad ?? zlecenieDlaRegalu(twId, autor.id), autor, zBufora);
+  /* Przy prośbie o powtórkę części zostają otwarte: magazynier przeliczy
+     jeden regał, a reszta wejdzie do sumy jeszcze raz. */
+  if (!w.przelicz) {
+    db().prepare(`UPDATE liczenie_czesc SET liczenie_id = ? WHERE ${otwarte}`).run(w.id, twId, mag(), granica);
+  }
+  return { ...w, czesciowe: false, pozostaleAdresy: [] };
+}
+
+/**
+ * Otwarte zlecenie przeliczenia od biura, które to liczenie może zamknąć.
+ * Regał liczy towar w całości, więc zlecenie nie musi czekać na listę.
+ * Pomija zlecenie, którego ta osoba nie może wziąć (sama znalazła różnicę).
+ */
+function zlecenieDlaRegalu(twId: number, userId: number): number | null {
+  const r = db().prepare(
+    `SELECT id FROM zadanie_terenowe WHERE zrodlo = ? AND rodzaj = 'weryfikacja' AND tw_id = ?
+       AND (status = 'nowe' OR (status = 'w_toku' AND przypisano_user_id = ?)) ORDER BY id LIMIT 1`,
+  ).get(ZRODLO, twId, userId) as { id: number } | undefined;
+  if (!r) return null;
+  try { return sprawdzZadanie(Number(r.id), twId, userId); } catch { return null; }
+}
+
+/* ── LICZENIE PRZY OKAZJI ───────────────────────────────────────────────────
+   Magazynier i tak stoi przy półce, gdy odkłada albo pobiera towar. Jeśli
+   ten towar czeka w cyklu, kolektor proponuje policzyć go od razu, na tym
+   adresie. Cykl zapełnia się wtedy bez dodatkowego chodzenia.
+
+   PRÓG PÓŁ ROKU, nie „każdy towar". Pytanie przy każdym odłożeniu nauczyłoby
+   odruchowego „pomiń", a wtedy nie działałoby już nigdy. Pół roku daje cztery
+   okazje w cyklu dwóch lat, a reszta przychodzi z listy dziennej.        */
+const PRZY_OKAZJI_DNI = 180;
+
+export function przyOkazji(twId: number, lokalizacja: string | null, userId: number): { policz: boolean; powod: "zlecenie" | "cykl" | null } {
+  if (zlecenieDlaRegalu(twId, userId) != null) return { policz: true, powod: "zlecenie" };
+  const stan = db().prepare("SELECT stan FROM sgt_stan WHERE tw_id = ? AND mag_id = ?").get(twId, mag()) as { stan: number } | undefined;
+  if (!stan || Number(stan.stan) === 0) return { policz: false, powod: null };
+  const kod = (lokalizacja ?? "").trim().toUpperCase();
+  const granicaCzesci = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
+  if (kod && db().prepare("SELECT 1 FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND at >= ?")
+    .get(twId, mag(), kod, granicaCzesci)) return { policz: false, powod: null };
+  const granica = new Date(Date.now() - PRZY_OKAZJI_DNI * 86_400_000).toISOString();
+  const swieze = db().prepare("SELECT 1 FROM liczenie_cykliczne WHERE tw_id = ? AND mag_id = ? AND at >= ?").get(twId, mag(), granica);
+  return swieze ? { policz: false, powod: null } : { policz: true, powod: "cykl" };
+}
+
+export interface PozycjaRegalu {
+  twId: number;
+  symbol: string;
+  nazwa: string;
+  ean: string | null;
+  unit: string;
+  /** Pozostałe adresy towaru: tyle jeszcze trzeba obejść, zanim będzie wynik. */
+  inneAdresy: string[];
+  /** Ten regał policzono już w tej zmianie (część albo całe liczenie). */
+  policzonoTu: boolean;
+}
+
+/**
+ * Towary na regale, bez stanów: liczenie zostaje ślepe także w tym trybie.
+ * Towar z zerowym stanem też tu stoi, bo regał liczy się cały. Towar na
+ * półce przy zerze w Subiekcie to właśnie różnica, której cykl nie złapie.
+ */
+export function listaRegalu(kodRegalu: string): { kod: string; pozycje: PozycjaRegalu[] } {
+  const kod = kodRegalu.trim().toUpperCase();
+  if (!kod) throw new Error("Zeskanuj etykietę regału");
+  const granica = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
+  const czescTu = db().prepare("SELECT 1 FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND at >= ?");
+  const caly = db().prepare("SELECT 1 FROM liczenie_cykliczne WHERE tw_id = ? AND mag_id = ? AND at >= ?");
+  const jednostka = db().prepare("SELECT unit FROM sgt_towar WHERE tw_id = ?");
+  /* Towar, który właśnie z tego regału schodzi, już tu nie stoi. */
+  const pozycje = getProductsByLocation(kod).filter((p) => p.pendingHere !== "remove").map((p) => ({
+    twId: Number(p.id),
+    symbol: p.sym,
+    nazwa: p.name,
+    ean: p.ean || null,
+    unit: (jednostka.get(p.id) as { unit: string } | undefined)?.unit ?? "szt.",
+    inneAdresy: p.locs.map((l) => l.toUpperCase()).filter((l) => l !== kod),
+    policzonoTu: !!czescTu.get(p.id, mag(), kod, granica) || !!caly.get(p.id, mag(), granica),
+  }));
+  return { kod, pozycje };
 }
 
 function sprawdzZadanie(zadanieId: number, twId: number, userId: number): number {

@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import pl.wertis.kolektor.core.net.ApiError
+import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.LocAction
 import pl.wertis.kolektor.core.net.PutawayLineBody
 import pl.wertis.kolektor.core.net.SetLocationBody
@@ -300,5 +301,42 @@ class OfflineQueueTest {
         )
         q.flush() // nie może rzucić
         assertEquals(0, q.count.value)
+    }
+
+    @Test fun `liczenie z bufora przezywa restart, wychodzi z autorem i chwila liczenia`() = runTest {
+        val storage = MemStorage()
+        val cialo = LiczenieBody(twId = 7, ilosc = 3.0, lokalizacja = "B02", liczonoAt = "2026-12-15T10:00:00Z")
+        val q1 = OfflineQueue(storage, { fail("zbuforuj nie wysyła"); null }, isOnline = { true })
+        q1.zbuforuj(PendingOp.OpKind.LICZENIE, user = "anna", userRef = 12, productId = 7, liczenie = cialo)
+        assertEquals(1, q1.count.value)
+
+        val wyslane = mutableListOf<PendingOp>()
+        val q2 = OfflineQueue(storage, { wyslane += it; null }, isOnline = { true })
+        q2.flush()
+        assertEquals(0, q2.count.value)
+        val op = wyslane.single()
+        assertEquals(PendingOp.OpKind.LICZENIE, op.kind)
+        assertEquals(cialo, op.liczenie)
+        assertEquals(12L, op.userRef)
+    }
+
+    @Test fun `liczenie za stare dla serwera wypada z bufora i nie blokuje kolejki`() = runTest {
+        val storage = MemStorage()
+        val q0 = OfflineQueue(storage, { null }, isOnline = { false })
+        q0.zbuforuj(PendingOp.OpKind.LICZENIE, user = "anna", productId = 7, liczenie = LiczenieBody(7, 3.0, liczonoAt = "2026-01-01T00:00:00Z"))
+        q0.runOrBuffer(PendingOp.OpKind.SET_LOCATION, "anna", 8, setLoc)
+
+        val odrzucone = mutableListOf<String>()
+        val wyslane = mutableListOf<PendingOp.OpKind>()
+        val q = OfflineQueue(
+            storage,
+            { op -> if (op.kind == PendingOp.OpKind.LICZENIE) throw ApiError(400, "czekało bez sieci dłużej niż 30 min"); wyslane += op.kind; null },
+            isOnline = { true },
+            onRejected = { _, msg -> odrzucone += msg },
+        )
+        q.flush()
+        assertEquals(0, q.count.value)
+        assertEquals(listOf(PendingOp.OpKind.SET_LOCATION), wyslane)
+        assertTrue(odrzucone.single().contains("30 min"))
     }
 }

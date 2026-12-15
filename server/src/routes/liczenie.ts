@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { sesjaZadania } from "../context.js";
+import { autorOperacji, sesjaZadania } from "../context.js";
 import { ROLE_BIUROWE } from "../services/users.js";
-import { listaDoLiczenia, rozliczRoznice, rozniceLiczenia, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
+import { listaDoLiczenia, listaRegalu, przyOkazji, rozliczRoznice, rozniceLiczenia, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
 
 /* Liczenie cykliczne. Liczy hala i biuro (kierownik też bywa przy półce),
    więc lista i zapis nie bramkują roli. Rozstrzyga wyłącznie biuro. */
@@ -15,11 +15,25 @@ export async function liczenieRoutes(app: FastifyInstance) {
     return { pozycje: listaDoLiczenia({ limit: Number.isFinite(limit) ? limit : undefined, userId: s.user.userId }) };
   });
 
-  app.post<{ Body: { twId?: number; ilosc?: number; zadanieId?: number | null } }>("/api/liczenie", async (req, reply) => {
+  app.get<{ Params: { kod: string } }>("/api/liczenie/regal/:kod", async (req, reply) => {
+    /* Fastify dekoduje parametr ścieżki sam; drugie dekodowanie psułoby kod z „%”. */
+    try { return listaRegalu(req.params.kod); } catch (e) { return blad(reply, e); }
+  });
+
+  app.get<{ Querystring: { twId?: string; lokalizacja?: string } }>("/api/liczenie/przy-okazji", async (req) => {
     const s = sesjaZadania()!;
+    return przyOkazji(Number(req.query.twId), req.query.lokalizacja ?? null, s.user.userId);
+  });
+
+  /* Autor z chwili LICZENIA, nie wysyłki: wynik z bufora bez Wi-Fi bywa
+     wysłany już przez kolejną osobę na tym kolektorze (`autorOperacji`). */
+  app.post<{ Body: { twId?: number; ilosc?: number; zadanieId?: number | null; lokalizacja?: string | null; liczonoAt?: string | null } }>("/api/liczenie", async (req, reply) => {
+    const s = sesjaZadania()!;
+    const a = autorOperacji(req);
     try {
-      return zapiszLiczenie({ twId: Number(req.body?.twId), ilosc: req.body?.ilosc as number, zadanieId: req.body?.zadanieId ?? null },
-        { id: s.user.userId, name: s.user.name });
+      return zapiszLiczenie({ twId: Number(req.body?.twId), ilosc: req.body?.ilosc as number, zadanieId: req.body?.zadanieId ?? null,
+        lokalizacja: req.body?.lokalizacja ?? null, liczonoAt: req.body?.liczonoAt ?? null },
+        { id: a.ref ?? s.user.userId, name: a.nazwa });
     } catch (e) { return blad(reply, e); }
   });
 

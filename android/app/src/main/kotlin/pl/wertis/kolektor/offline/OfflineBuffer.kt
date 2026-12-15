@@ -84,6 +84,16 @@ class ApiOpSender(private val api: ApiService) : OpSender {
                     bufferedUser = op.userRef?.toString(),
                 ).queueId
             }
+            /* Wynik liczenia nie ma numeru w kolejce Sfery. Odmowę za starego
+               wyniku (400) flush traktuje jak każdą trwałą: wypada i melduje. */
+            PendingOp.OpKind.LICZENIE -> {
+                api.zapiszLiczenie(
+                    requireNotNull(op.liczenie),
+                    asUser = naglowekHttp(op.user),
+                    bufferedUser = op.userRef?.toString(),
+                )
+                null
+            }
         }
     }
 }

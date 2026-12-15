@@ -62,6 +62,10 @@ import pl.wertis.kolektor.ui.components.PrimaryButton
 import pl.wertis.kolektor.ui.components.WIcons
 import pl.wertis.kolektor.ui.components.WertisTextField
 import pl.wertis.kolektor.ui.product.MiniaturaTowaru
+import pl.wertis.kolektor.ui.liczenie.PrzyOkazjiSheet
+import pl.wertis.kolektor.ui.liczenie.sprawdzPrzyOkazji
+import pl.wertis.kolektor.core.liczenie.PamiecPrzyOkazji
+import pl.wertis.kolektor.core.liczenie.PozycjaPrzyOkazji
 import pl.wertis.kolektor.ui.theme.Amber
 import pl.wertis.kolektor.ui.theme.AmberBg
 import pl.wertis.kolektor.ui.theme.AmberBgSoft
@@ -119,6 +123,10 @@ fun KoszScreen(graph: AppGraph) {
     var wybrana by remember { mutableStateOf<Long?>(null) }
     var adres by remember { mutableStateOf("") }
     var pomijana by remember { mutableStateOf<KoszPozycja?>(null) }
+    /* Liczenie przy okazji: zwrot właśnie stanął na półce, człowiek stoi obok.
+       Pamięć trzyma towary, o które ten kosz już pytał. */
+    val pamiecPrzyOkazji = remember(id) { PamiecPrzyOkazji() }
+    var przyOkazji by remember(id) { mutableStateOf<PozycjaPrzyOkazji?>(null) }
     /* Pozycja wskazana SKANEM i chwila tego skanu (0.189.0). Drugi skan tego
        samego towaru kończy odłożenie — regułę trzyma `czyPotwierdzaOdlozenie`
        w `:core`, tutaj mieszka tylko jej pamięć. */
@@ -197,8 +205,17 @@ fun KoszScreen(graph: AppGraph) {
                    a trafiłby w pozycję właśnie odłożoną — czyli POPRAWIŁBY jej
                    adres zamiast odłożyć kolejny towar. Odległość między półkami
                    jest krótsza niż runda do serwera i z powrotem. */
+                val odlozona = kosz?.pozycje?.firstOrNull { it.id == pozycjaId }
                 wybierz(nastepna(kosz, pomijajac = pozycjaId))
                 reload++
+                /* Pytanie po odłożeniu, w osobnej korutynie: następny skan
+                   nie czeka na odpowiedź, a jej błąd znaczy brak pytania. */
+                odlozona?.let { p ->
+                    scope.launch {
+                        val pp = sprawdzPrzyOkazji(graph, pamiecPrzyOkazji, p.twId, p.symbol, p.nazwa, null, p.unit, kod)
+                        if (pp != null && przyOkazji == null && pomijana == null) przyOkazji = pp
+                    }
+                }
             } catch (e: Exception) {
                 graph.feedback.beep(false)
                 graph.effects.toast(e.message ?: "Nie udało się odłożyć")
@@ -491,6 +508,10 @@ fun KoszScreen(graph: AppGraph) {
                 }
             }
         }
+    }
+
+    przyOkazji?.let { p ->
+        PrzyOkazjiSheet(graph, p, onZamknij = { przyOkazji = null })
     }
 
     pomijana?.let { p ->

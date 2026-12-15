@@ -506,14 +506,30 @@ interface ApiService {
     suspend fun mojeWezwanie(): pl.wertis.kolektor.core.net.WezwanieResponse
 
     /* ── Liczenie cykliczne ───────────────────────────────────────────────
-       Zapis BEZ BUFORA OFFLINE. Odpowiedź decyduje, co dalej: zgadza się,
-       policz jeszcze raz albo różnica dla biura. Liczba wysłana później
-       nie dostałaby prośby o przeliczenie, gdy człowiek stoi przy półce. */
+       Zapis idzie najpierw wprost, bo odpowiedź decyduje, co dalej: zgadza
+       się, policz jeszcze raz albo różnica dla biura. Dopiero awaria sieci
+       odkłada wynik do bufora, z chwilą liczenia (`ui/liczenie/ZapisLiczenia.kt`). */
     @GET("api/liczenie/lista")
     suspend fun listaDoLiczenia(@Query("limit") limit: Int = 20): pl.wertis.kolektor.core.net.ListaDoLiczenia
 
+    /** Towary na regale, bez stanów. Retrofit sam koduje kod regału w ścieżce. */
+    @GET("api/liczenie/regal/{kod}")
+    suspend fun listaRegalu(@Path("kod") kod: String): pl.wertis.kolektor.core.net.ListaRegalu
+
     @POST("api/liczenie")
-    suspend fun zapiszLiczenie(@Body body: pl.wertis.kolektor.core.net.LiczenieBody): pl.wertis.kolektor.core.net.WynikLiczenia
+    suspend fun zapiszLiczenie(
+        @Body body: pl.wertis.kolektor.core.net.LiczenieBody,
+        @Header("x-user") asUser: String? = null,
+        /** Konto autora dla wyniku z bufora — patrz `ApiOpSender`. */
+        @Header("x-buffered-user") bufferedUser: String? = null,
+    ): pl.wertis.kolektor.core.net.WynikLiczenia
+
+    /** Czy policzyć towar przy okazji odłożenia na ten adres. Czysty odczyt. */
+    @GET("api/liczenie/przy-okazji")
+    suspend fun przyOkazji(
+        @Query("twId") twId: Long,
+        @Query("lokalizacja") lokalizacja: String,
+    ): pl.wertis.kolektor.core.net.PrzyOkazjiOdp
 
     /* ── Wagi i wymiary kartotek ──────────────────────────────────────────
        Lista prosi o porządek obchodu regałów: magazynier idzie alejką,

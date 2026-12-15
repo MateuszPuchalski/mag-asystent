@@ -34,7 +34,7 @@ function towar(twId: number, symbol: string, lokalizacja: string, stan: number, 
 
 beforeEach(() => {
   const d = db();
-  for (const t of ["sellasist_pozycja", "sellasist_zamowienie", "sgt_faktura", "liczenie_cykliczne", "zadanie_terenowe", "sfera_queue", "events", "device_session", "app_user", "sgt_stan", "sgt_towar"]) {
+  for (const t of ["liczenie_czesc", "sellasist_pozycja", "sellasist_zamowienie", "sgt_faktura", "liczenie_cykliczne", "zadanie_terenowe", "sfera_queue", "events", "device_session", "app_user", "sgt_stan", "sgt_towar"]) {
     d.prepare(`DELETE FROM ${t}`).run();
   }
   towar(1, "SEK-01", "B02-01-01", 10);
@@ -112,6 +112,91 @@ test("postęp cyklu: pokrycie dwóch lat, termin od pierwszego liczenia i potrze
   assert.equal(p.termin, "2025-01-01T00:00:00.000Z");
   assert.equal(p.potrzeba, 2, "po terminie wszystko, co niepokryte, jest na dziś");
   assert.equal(p.tempo, Math.round((p.policzone30d / 30) * 10) / 10);
+});
+
+test("regał: lista bez stanów, towar z dwóch adresów porównany dopiero po obu", async () => {
+  const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  let r = await app.inject({ method: "GET", url: "/api/liczenie/regal/b02-01-01", headers: m });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.equal(r.json().kod, "B02-01-01");
+  const p = r.json().pozycje as Array<Record<string, unknown>>;
+  assert.deepEqual(p.map((x) => x.symbol), ["DON-30", "SEK-01"]);
+  assert.deepEqual(p[0].inneAdresy, ["A01-01-01"]);
+  for (const x of p) for (const k of Object.keys(x)) assert.doesNotMatch(k, /stan|oczek|rez|^mag|^mgp/i, `regał nie zdradza stanu: ${k}`);
+
+  r = await policz(m, { twId: 5, ilosc: 4, lokalizacja: "B02-01-01" });
+  assert.deepEqual(r.json(), { id: null, twId: 5, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy: ["A01-01-01"] });
+  assert.equal((await app.inject({ method: "GET", url: "/api/liczenie/roznice", headers: b })).json().podsumowanie.policzone30d, 0,
+    "część z jednego regału to jeszcze nie liczenie");
+  r = await policz(m, { twId: 5, ilosc: 2, lokalizacja: "a01-01-01" });
+  assert.equal(r.json().czesciowe, false, r.body);
+  assert.equal(r.json().zgodne, true, "4 + 2 = 6, tyle co w Subiekcie");
+  r = await app.inject({ method: "GET", url: "/api/liczenie/regal/B02-01-01", headers: m });
+  assert.equal(r.json().pozycje[0].policzonoTu, true);
+  assert.equal(r.json().pozycje[1].policzonoTu, false);
+});
+
+test("regał: powtórka liczy jeszcze raz jeden regał, a reszta zostaje w sumie", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 3, lokalizacja: "B02-01-01" });
+  let r = await policz(m, { twId: 5, ilosc: 2, lokalizacja: "A01-01-01" });
+  assert.deepEqual({ zgodne: r.json().zgodne, przelicz: r.json().przelicz }, { zgodne: false, przelicz: true });
+  r = await policz(m, { twId: 5, ilosc: 4, lokalizacja: "B02-01-01" });
+  assert.equal(r.json().zgodne, true, "druga liczba z B02 zastępuje pierwszą");
+  const otwarte = db().prepare("SELECT COUNT(*) AS n FROM liczenie_czesc WHERE liczenie_id IS NULL").get() as { n: number };
+  assert.equal(otwarte.n, 0, "po wyniku części są zamknięte");
+});
+
+test("regał zamyka zlecenie przeliczenia od biura", async () => {
+  const m = login("magazynier", "Marek"), b = login("biuro", "Anna"), ola = login("magazynier", "Ola");
+  await policz(m, { twId: 1, ilosc: 8 });
+  const id = (await policz(m, { twId: 1, ilosc: 8 })).json().id;
+  const zadanieId = (await app.inject({ method: "POST", url: `/api/liczenie/${id}/przelicz`, headers: b })).json().zadanie.id;
+  db().prepare("UPDATE liczenie_cykliczne SET at = '2026-01-01T00:00:00.000Z'").run();
+  const r = await policz(ola, { twId: 1, ilosc: 10, lokalizacja: "B02-01-01" });
+  assert.equal(r.json().zgodne, true, r.body);
+  const z = db().prepare("SELECT status, przypisano_przez FROM zadanie_terenowe WHERE id=?").get(zadanieId) as Record<string, string>;
+  assert.deepEqual({ ...z }, { status: "wykonane", przypisano_przez: "Ola" });
+});
+
+test("regał: towar spoza kartoteki tego adresu wchodzi do sumy", async () => {
+  const m = login("magazynier", "Marek");
+  /* Jedna sztuka SEK-01 leżała na obcym regale C09. */
+  let r = await policz(m, { twId: 1, ilosc: 1, lokalizacja: "C09-01-01" });
+  assert.deepEqual(r.json().pozostaleAdresy, ["B02-01-01"]);
+  r = await policz(m, { twId: 1, ilosc: 9, lokalizacja: "B02-01-01" });
+  assert.equal(r.json().zgodne, true, r.body);
+});
+
+test("przy okazji: pyta o towar dawno nieliczony albo zlecony, nie o świeżo liczony", async () => {
+  const m = login("magazynier", "Marek");
+  const pytaj = async (twId: number, lok = "B02-01-01") =>
+    (await app.inject({ method: "GET", url: `/api/liczenie/przy-okazji?twId=${twId}&lokalizacja=${lok}`, headers: m })).json();
+  assert.deepEqual(await pytaj(1), { policz: true, powod: "cykl" }, "nigdy nie liczony");
+  assert.deepEqual(await pytaj(4), { policz: false, powod: null }, "zero w Subiekcie: poza cyklem");
+  await policz(m, { twId: 1, ilosc: 10 });
+  assert.deepEqual(await pytaj(1), { policz: false, powod: null }, "świeżo policzony");
+  db().prepare("UPDATE liczenie_cykliczne SET at = '2025-01-01T00:00:00.000Z'").run();
+  assert.equal((await pytaj(1)).policz, true, "pół roku minęło");
+  await policz(m, { twId: 1, ilosc: 1, lokalizacja: "B02-01-01" });
+  assert.equal((await pytaj(1)).policz, false, "ten adres policzono w tej zmianie");
+});
+
+test("bez Wi-Fi: wynik z bufora nie prosi o powtórkę, zbyt stary odpada, autor z chwili liczenia", async () => {
+  const marek = login("magazynier", "Marek"), ola = login("magazynier", "Ola");
+  const marekId = (db().prepare("SELECT user_id FROM app_user WHERE name='Marek'").get() as { user_id: number }).user_id;
+  const staro = new Date(Date.now() - 45 * 60_000).toISOString();
+  let r = await policz(ola, { twId: 1, ilosc: 8, liczonoAt: staro });
+  assert.equal(r.statusCode, 400);
+  assert.match(r.json().error, /bez sieci/);
+  r = await app.inject({ method: "POST", url: "/api/liczenie", headers: { ...ola, "x-buffered-user": String(marekId) },
+    payload: { twId: 1, ilosc: 8, liczonoAt: new Date(Date.now() - 5 * 60_000).toISOString() } });
+  assert.deepEqual({ zgodne: r.json().zgodne, przelicz: r.json().przelicz }, { zgodne: false, przelicz: false }, r.body);
+  const w = db().prepare("SELECT przez FROM liczenie_cykliczne").get() as { przez: string };
+  assert.equal(w.przez, "Marek", "liczył Marek, choć wysłał kolektor Oli");
+  void marek;
 });
 
 test("brak przy rezerwacji: biuro widzi rezerwację z chwili liczenia", async () => {
