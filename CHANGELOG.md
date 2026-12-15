@@ -10,6 +10,10 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.634.0 — 15 grudnia 2026
+
+**Towar, którego dostawca nie wysłał, można zgłosić jako brak.** Przy rozkładaniu dostawy arkusz „Zważ i zmierz" wyskakiwał za każdym otwarciem pozycji i zasłaniał zgłoszenie problemu, a towaru, którego nie ma w kartonie, nikt nie zważy. Arkusz ma teraz przycisk „Nie ma go w przesyłce — zgłoś brak", a po zamknięciu bez zapisu nie otwiera się drugi raz przy tej pozycji. Odłożenie na półkę nadal wymaga pomiaru.
+
 ## 0.633.0 — 15 grudnia 2026
 
 **Postęp inwentaryzacji w karcie Rekoncyliacji.** Biuro widzi, ile towarów
