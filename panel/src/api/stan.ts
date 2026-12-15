@@ -91,6 +91,8 @@ export interface RoznicaLiczenia {
   stanSgt: number;
   rezSgt: number;
   wKolejce: number;
+  /** Zebrane w Sellasist bez FS ani PA, już odjęte od oczekiwanego. */
+  zebraneNiewydane: number;
   /** Policzono minus oczekiwano: ujemna to brak na półce. */
   roznica: number;
   stanTeraz: number;

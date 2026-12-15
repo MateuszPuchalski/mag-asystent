@@ -3145,6 +3145,10 @@ CREATE TABLE IF NOT EXISTS liczenie_cykliczne (
   -- dokumentem, schodzi z półki przed stanem. Biuro porównuje brak z tą liczbą.
   rez_sgt        REAL NOT NULL DEFAULT 0,
   w_kolejce      REAL NOT NULL,
+  -- Sztuki zebrane w Sellasist do zamówień, które nie mają jeszcze FS ani PA
+  -- w Subiekcie. Leżą w strefie wydań, a stan dalej je liczy, więc schodzą
+  -- z oczekiwanego. Dochodzi migracją (`migrate()`), stąd domyślne zero.
+  zebrane_niewydane REAL NOT NULL DEFAULT 0,
   lokalizacja    TEXT NOT NULL DEFAULT '',
   zadanie_id     INTEGER REFERENCES zadanie_terenowe(id) ON DELETE SET NULL,
   at             TEXT NOT NULL,

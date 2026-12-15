@@ -168,6 +168,8 @@ export function migrate(database: DatabaseSync) {
   addColumn("delivery", "nr_oryg", "TEXT");
   /* Sygnatura oferty w chwili wskazania — patrz `oferta_kartoteka`. */
   addColumn("oferta_kartoteka", "sku_wtedy", "TEXT");
+  /* Zebrane, a niewydane w chwili liczenia — patrz `liczenie_cykliczne`. */
+  addColumn("liczenie_cykliczne", "zebrane_niewydane", "REAL NOT NULL DEFAULT 0");
   /* Twierdzenia szkicu ze źródłem i pewnością — patrz `szkic_copilota`. */
   addColumn("szkic_copilota", "twierdzenia", "TEXT NOT NULL DEFAULT '[]'");
   addColumn("szkic_copilota", "odczyt_zdjec", "TEXT NOT NULL DEFAULT '[]'");
