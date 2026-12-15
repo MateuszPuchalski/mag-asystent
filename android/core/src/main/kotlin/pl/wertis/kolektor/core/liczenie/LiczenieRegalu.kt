@@ -1,0 +1,178 @@
+package pl.wertis.kolektor.core.liczenie
+
+import pl.wertis.kolektor.core.net.LiczenieBody
+import pl.wertis.kolektor.core.net.ListaRegalu
+import pl.wertis.kolektor.core.net.PozycjaRegalu
+import pl.wertis.kolektor.core.net.ProductCard
+import pl.wertis.kolektor.core.net.WynikLiczenia
+
+/* ── Liczenie regałami: przebieg jednego regału ─────────────────────────────
+   Magazynier skanuje etykietę regału i liczy wszystko, co na nim stoi.
+   Subiekt zna ilość na towar, nie na adres. Liczba z regału to więc część,
+   a wynik przychodzi dopiero po policzeniu wszystkich adresów towaru.
+
+   KOLEJNOŚĆ JEST PODPOWIEDZIĄ, NIE NAKAZEM. Przy regale człowiek bierze to,
+   co ma przed sobą. Skan dowolnego towaru z tego regału czyni go bieżącym,
+   bo zmuszanie do kolejności listy kosztowałoby chodzenie wzdłuż półki.
+
+   PROŚBA O PRZELICZENIE BLOKUJE PRZEŁĄCZANIE. Serwer trzyma wtedy części
+   otwarte i czeka na ten towar. Skan innego towaru albo regału zostawiłby
+   go w zawieszeniu, a człowiek by o tym zapomniał. Wyjściem jest POMIŃ.
+
+   TOWAR SPOZA REGAŁU też się liczy. Leży tu, choć kartoteka go tu nie zna.
+   Serwer dolicza go do sumy, a ekran trzyma go osobno od licznika regału. */
+
+data class StanRegalu(
+    val kod: String = "",
+    /** Do policzenia na tym regale; pierwsza pozycja jest bieżąca. */
+    val kolejka: List<PozycjaRegalu> = emptyList(),
+    /** Policzone tutaj: przez serwer w tej zmianie albo na tym ekranie. */
+    val zrobione: List<PozycjaRegalu> = emptyList(),
+    /** Towary spoza kartoteki regału, już policzone tutaj. */
+    val spoza: List<PozycjaRegalu> = emptyList(),
+    /** Bieżący towar spoza regału; ma pierwszeństwo przed kolejką. */
+    val biezacaSpoza: PozycjaRegalu? = null,
+    val krok: KrokLiczenia = KrokLiczenia.SKANUJ,
+    val ostatni: OstatniWynik? = null,
+)
+
+/**
+ * Stan z odpowiedzi serwera. Policzone już tutaj idą na koniec: zostają
+ * widoczne, ale nie zabierają miejsca przed tym, co zostało do zrobienia.
+ */
+fun regalZListy(l: ListaRegalu): StanRegalu {
+    val (zrobione, kolejka) = l.pozycje.partition { it.policzonoTu }
+    return StanRegalu(kod = l.kod, kolejka = kolejka, zrobione = zrobione)
+}
+
+val StanRegalu.biezaca: PozycjaRegalu? get() = biezacaSpoza ?: kolejka.firstOrNull()
+
+val StanRegalu.biezacaSpozaRegalu: Boolean get() = biezacaSpoza != null
+
+/** Towary z kartoteki regału, bez tych spoza niego. */
+val StanRegalu.wszystkich: Int get() = kolejka.size + zrobione.size
+
+/** Regał bez ani jednego towaru w kartotece. Liczyć można tylko spoza. */
+val StanRegalu.pusty: Boolean get() = wszystkich == 0
+
+/** Nic nie zostało: „Regał policzony". */
+val StanRegalu.koniec: Boolean get() = biezaca == null
+
+/** Prośba o przeliczenie trzyma człowieka przy bieżącym towarze. */
+val StanRegalu.zablokowany: Boolean get() = krok == KrokLiczenia.PRZELICZ
+
+/** Licznik w nagłówku. Towar spoza regału nie podbija „z Y", bo go tu nie było. */
+fun StanRegalu.opisLicznika(): String {
+    val baza = "policzone ${zrobione.size} z $wszystkich"
+    return if (spoza.isEmpty()) baza else "$baza · spoza regału ${spoza.size}"
+}
+
+/**
+ * Towar z tego regału pasujący do kodu: najpierw niepoliczony, potem
+ * policzony, na końcu spoza. `null` znaczy „zapytaj serwer".
+ */
+fun StanRegalu.znajdz(kod: String): PozycjaRegalu? =
+    biezacaSpoza?.takeIf { kodPasuje(it, kod) }
+        ?: kolejka.firstOrNull { kodPasuje(it, kod) }
+        ?: zrobione.firstOrNull { kodPasuje(it, kod) }
+        ?: spoza.firstOrNull { kodPasuje(it, kod) }
+
+/** Czy ten towar stoi w kartotece regału albo był już tu liczony. */
+fun StanRegalu.zawiera(twId: Long): Boolean =
+    kolejka.any { it.twId == twId } || zrobione.any { it.twId == twId } ||
+        spoza.any { it.twId == twId } || biezacaSpoza?.twId == twId
+
+/**
+ * Skan potwierdził towar `twId`; ten towar staje się bieżący i czeka na liczbę.
+ *
+ * Policzony już tutaj wraca do liczenia. Serwer i tak zastępuje część
+ * z tego regału, więc druga liczba niczego nie dubluje.
+ *
+ * Zwraca `this`, gdy towaru tu nie ma albo stan jest zablokowany.
+ */
+fun StanRegalu.wybierz(twId: Long): StanRegalu {
+    if (zablokowany) return this
+    if (biezaca?.twId == twId) return copy(krok = KrokLiczenia.POLICZ)
+    kolejka.firstOrNull { it.twId == twId }?.let { p ->
+        return copy(kolejka = listOf(p) + kolejka.filter { it.twId != twId }, biezacaSpoza = null, krok = KrokLiczenia.POLICZ)
+    }
+    zrobione.firstOrNull { it.twId == twId }?.let { p ->
+        return copy(
+            kolejka = listOf(p) + kolejka,
+            zrobione = zrobione.filter { it.twId != twId },
+            biezacaSpoza = null,
+            krok = KrokLiczenia.POLICZ,
+        )
+    }
+    spoza.firstOrNull { it.twId == twId }?.let { p ->
+        return copy(spoza = spoza.filter { it.twId != twId }, biezacaSpoza = p, krok = KrokLiczenia.POLICZ)
+    }
+    return this
+}
+
+/**
+ * Towar spoza regału staje się bieżący, od razu na kroku liczby.
+ *
+ * Skan już go potwierdził, a ekran mówi wprost, że kartoteka go tu nie
+ * zna. Dodatkowe „czy na pewno" byłoby drugim potwierdzeniem tego samego.
+ */
+fun StanRegalu.spozaRegalu(p: PozycjaRegalu): StanRegalu {
+    if (zablokowany) return this
+    if (zawiera(p.twId)) return wybierz(p.twId)
+    return copy(biezacaSpoza = p, krok = KrokLiczenia.POLICZ)
+}
+
+/**
+ * Pozycja z karty towaru, tylko pola potrzebne do rozpoznania.
+ *
+ * Karta niesie stany, a liczenie jest ślepe. Dlatego kopiujemy symbol,
+ * nazwę i kody, a reszta karty nie wychodzi poza tę funkcję.
+ */
+fun pozycjaSpozaRegalu(kodRegalu: String, c: ProductCard): PozycjaRegalu = PozycjaRegalu(
+    twId = c.id,
+    symbol = c.sym,
+    nazwa = c.name,
+    ean = c.ean.ifBlank { null },
+    unit = c.unit,
+    inneAdresy = c.locs.filter { !it.equals(kodRegalu, ignoreCase = true) },
+    policzonoTu = false,
+)
+
+/**
+ * Bieżąca pozycja idzie na koniec kolejki. Towar spoza regału po prostu
+ * znika: nic o nim nie zapisano, a kolejka regału go nie zna.
+ */
+fun StanRegalu.pomin(): StanRegalu {
+    if (biezacaSpoza != null) return copy(biezacaSpoza = null, krok = KrokLiczenia.SKANUJ)
+    if (kolejka.isEmpty()) return this
+    return copy(kolejka = kolejka.drop(1) + kolejka.first(), krok = KrokLiczenia.SKANUJ)
+}
+
+/**
+ * Stan po odpowiedzi serwera.
+ *
+ * Przy przeliczeniu towar zostaje bieżący i nie wymaga skanu, jak w liście.
+ * Serwer podmieni część z tego regału, a części z innych zostawi.
+ *
+ * Część i wynik ostateczny zamykają pozycję tak samo. Dla tego regału
+ * praca jest skończona, a pozostałe adresy mówi linia „poprzednio".
+ */
+fun StanRegalu.poZapisie(w: WynikLiczenia): StanRegalu {
+    val p = biezaca ?: return this
+    if (p.twId != w.twId) return this
+    val ostatni = ostatniWynik(p.symbol, w)
+    if (ostatni.rodzaj == RodzajWyniku.PRZELICZ) return copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni)
+    val zamkniety = p.copy(policzonoTu = true)
+    return if (biezacaSpoza != null) {
+        copy(spoza = spoza + zamkniety, biezacaSpoza = null, krok = KrokLiczenia.SKANUJ, ostatni = ostatni)
+    } else {
+        copy(kolejka = kolejka.drop(1), zrobione = zrobione + zamkniety, krok = KrokLiczenia.SKANUJ, ostatni = ostatni)
+    }
+}
+
+/**
+ * Ciało zapisu z regału. Bez zadania biura: zlecenia przeliczenia idą
+ * listą na dziś, a lista regału ich nie niesie.
+ */
+fun cialoZapisuRegalu(kodRegalu: String, p: PozycjaRegalu, ilosc: Double): LiczenieBody =
+    LiczenieBody(twId = p.twId, ilosc = ilosc, zadanieId = null, lokalizacja = kodRegalu)

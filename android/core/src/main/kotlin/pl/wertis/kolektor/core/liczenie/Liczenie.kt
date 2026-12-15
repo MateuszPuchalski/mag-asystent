@@ -2,6 +2,7 @@ package pl.wertis.kolektor.core.liczenie
 
 import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.PozycjaDoLiczenia
+import pl.wertis.kolektor.core.net.PozycjaRegalu
 import pl.wertis.kolektor.core.net.WynikLiczenia
 import pl.wertis.kolektor.core.text.iloscZWpisu
 
@@ -29,10 +30,20 @@ enum class KrokLiczenia {
     PRZELICZ,
 }
 
-/** Jak skończyła się poprzednia pozycja — do sygnału i linii „poprzednio". */
-enum class RodzajWyniku { ZGODNE, PRZELICZ, ROZNICA }
+/**
+ * Jak skończyła się poprzednia pozycja — do sygnału i linii „poprzednio".
+ *
+ * CZESCIOWE to nie błąd: liczba z jednego regału czeka na pozostałe adresy
+ * towaru. Dlatego ma dźwięk zapisu, a nie dźwięk błędu.
+ */
+enum class RodzajWyniku { ZGODNE, PRZELICZ, ROZNICA, CZESCIOWE }
 
-data class OstatniWynik(val symbol: String, val rodzaj: RodzajWyniku)
+data class OstatniWynik(
+    val symbol: String,
+    val rodzaj: RodzajWyniku,
+    /** Adresy do obejścia przy wyniku częściowym; przy reszcie puste. */
+    val pozostaleAdresy: List<String> = emptyList(),
+)
 
 data class StanLiczenia(
     val kolejka: List<PozycjaDoLiczenia> = emptyList(),
@@ -67,10 +78,42 @@ fun StanLiczenia.pomin(): StanLiczenia {
 fun StanLiczenia.potwierdz(): StanLiczenia =
     if (krok == KrokLiczenia.SKANUJ && kolejka.isNotEmpty()) copy(krok = KrokLiczenia.POLICZ) else this
 
+/**
+ * Rodzaj wyniku z odpowiedzi serwera.
+ *
+ * Brak `zgodne` bez flagi części też jest częścią. Porównania nie było,
+ * więc „różnicę sprawdzi biuro" byłoby nieprawdą.
+ */
 fun rodzajWyniku(w: WynikLiczenia): RodzajWyniku = when {
-    w.zgodne -> RodzajWyniku.ZGODNE
     w.przelicz -> RodzajWyniku.PRZELICZ
+    w.czesciowe || w.zgodne == null -> RodzajWyniku.CZESCIOWE
+    w.zgodne == true -> RodzajWyniku.ZGODNE
     else -> RodzajWyniku.ROZNICA
+}
+
+fun ostatniWynik(symbol: String, w: WynikLiczenia): OstatniWynik {
+    val rodzaj = rodzajWyniku(w)
+    val adresy = if (rodzaj == RodzajWyniku.CZESCIOWE) w.pozostaleAdresy else emptyList()
+    return OstatniWynik(symbol, rodzaj, adresy)
+}
+
+/**
+ * Zdanie o wyniku, to samo w toaście i w linii „poprzednio".
+ *
+ * Przy części ekran mówi, DOKĄD iść. Bez adresów człowiek musiałby
+ * pamiętać, gdzie jeszcze ten towar stoi.
+ */
+fun opisWyniku(o: OstatniWynik): String = when (o.rodzaj) {
+    RodzajWyniku.ZGODNE -> "Zgadza się"
+    RodzajWyniku.ROZNICA -> "Zapisane, różnicę sprawdzi biuro"
+    RodzajWyniku.PRZELICZ -> "Do przeliczenia"
+    RodzajWyniku.CZESCIOWE ->
+        if (o.pozostaleAdresy.isEmpty()) {
+            "Zapisane"
+        } else {
+            "Zapisane. Ten towar stoi też na: ${o.pozostaleAdresy.joinToString(", ")} — " +
+                "policz go tam, wynik będzie po wszystkich adresach"
+        }
 }
 
 /**
@@ -85,9 +128,8 @@ fun rodzajWyniku(w: WynikLiczenia): RodzajWyniku = when {
 fun StanLiczenia.poZapisie(w: WynikLiczenia): StanLiczenia {
     val p = biezaca ?: return this
     if (p.twId != w.twId) return this
-    val rodzaj = rodzajWyniku(w)
-    val ostatni = OstatniWynik(p.symbol, rodzaj)
-    return if (rodzaj == RodzajWyniku.PRZELICZ) {
+    val ostatni = ostatniWynik(p.symbol, w)
+    return if (ostatni.rodzaj == RodzajWyniku.PRZELICZ) {
         copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni)
     } else {
         copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni)
@@ -115,11 +157,16 @@ fun adresy(p: PozycjaDoLiczenia): List<String> =
  * `false` nie znaczy jeszcze „zły towar". Serwer zna aliasy kodów, więc
  * ekran pyta go, zanim pokaże błąd.
  */
-fun kodPasuje(p: PozycjaDoLiczenia, kod: String): Boolean {
+fun kodPasuje(p: PozycjaDoLiczenia, kod: String): Boolean = kodPasujeDo(p.symbol, p.ean, kod)
+
+/** To samo dopasowanie dla towaru z kartoteki regału. */
+fun kodPasuje(p: PozycjaRegalu, kod: String): Boolean = kodPasujeDo(p.symbol, p.ean, kod)
+
+private fun kodPasujeDo(symbol: String, eanTowaru: String?, kod: String): Boolean {
     val k = kod.trim()
     if (k.isEmpty()) return false
-    if (k.equals(p.symbol.trim(), ignoreCase = true)) return true
-    val ean = p.ean?.trim().orEmpty()
+    if (k.equals(symbol.trim(), ignoreCase = true)) return true
+    val ean = eanTowaru?.trim().orEmpty()
     if (ean.isEmpty()) return false
     if (k == ean) return true
     val cyfry = { s: String -> s.all { it.isDigit() } }

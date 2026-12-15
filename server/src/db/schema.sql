@@ -3162,3 +3162,24 @@ CREATE TABLE IF NOT EXISTS liczenie_cykliczne (
 );
 CREATE INDEX IF NOT EXISTS ix_liczenie_towar ON liczenie_cykliczne(tw_id, mag_id, at);
 CREATE INDEX IF NOT EXISTS ix_liczenie_at ON liczenie_cykliczne(at);
+
+-- ── Liczenie regałami: część na jednym adresie ────────────────────────────
+-- Subiekt trzyma ilość na towar, nie na adres. Towar z trzech regałów da się
+-- więc porównać ze stanem dopiero po zliczeniu wszystkich trzech. Część czeka
+-- tu, aż komplet adresów się zbierze; wtedy suma idzie do
+-- `liczenie_cykliczne`, a części dostają jego numer.
+--
+-- Okno jednej zmiany: część starsza niż kilkanaście godzin nie wchodzi do
+-- sumy, bo towar mógł w tym czasie przejechać z regału na regał.
+CREATE TABLE IF NOT EXISTS liczenie_czesc (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  tw_id         INTEGER NOT NULL,
+  mag_id        INTEGER NOT NULL,
+  lokalizacja   TEXT NOT NULL,
+  ilosc         REAL NOT NULL,
+  at            TEXT NOT NULL,
+  przez         TEXT NOT NULL,
+  przez_user_id INTEGER REFERENCES app_user(user_id),
+  liczenie_id   INTEGER REFERENCES liczenie_cykliczne(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS ix_liczenie_czesc_towar ON liczenie_czesc(tw_id, mag_id, at);

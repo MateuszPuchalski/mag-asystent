@@ -512,6 +512,10 @@ interface ApiService {
     @GET("api/liczenie/lista")
     suspend fun listaDoLiczenia(@Query("limit") limit: Int = 20): pl.wertis.kolektor.core.net.ListaDoLiczenia
 
+    /** Towary na regale, bez stanów. Retrofit sam koduje kod regału w ścieżce. */
+    @GET("api/liczenie/regal/{kod}")
+    suspend fun listaRegalu(@Path("kod") kod: String): pl.wertis.kolektor.core.net.ListaRegalu
+
     @POST("api/liczenie")
     suspend fun zapiszLiczenie(@Body body: pl.wertis.kolektor.core.net.LiczenieBody): pl.wertis.kolektor.core.net.WynikLiczenia
 
