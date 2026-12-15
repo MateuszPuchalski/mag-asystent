@@ -5,6 +5,7 @@ import { Blad, Przycisk, czas, dataLokalna } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
 import { KartaZwinieta } from "./KartaZwinieta";
 import { LiczenieCykliczne } from "./Liczenie";
+import { pobierzCsv, poleCsv, zbudujCsv } from "./csv";
 
 /* ── Rekoncyliacja ──────────────────────────────────────────────────────
    Czy Subiekt ma to, co zapisaliśmy. Liczona NA ŻĄDANIE — powód przy
@@ -37,22 +38,10 @@ export const NAZWA_ROZJAZDU: Record<RodzajRozjazdu, string> = {
 /**
  * CSV składany na miejscu: rekoncyliacja nie ma trasy eksportu, a plik
  * z nocnego przebiegu leży na serwerze, do którego biuro nie ma dostępu.
- * BOM na początku — bez niego Excel PL rozjeżdża polskie znaki.
  */
 export function csvRozjazdow(r: Rekoncyliacja): string {
-  const pole = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const linie = [["rodzaj", "klucz", "opis", "od_kiedy"].join(";"),
-    ...r.rozjazdy.map((x) => [x.rodzaj, x.klucz, x.opis, x.odKiedy ?? ""].map(pole).join(";"))];
-  return "\uFEFF" + linie.join("\r\n") + "\r\n";
-}
-
-function pobierzCsv(r: Rekoncyliacja) {
-  const url = URL.createObjectURL(new Blob([csvRozjazdow(r)], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `wertis-rozjazdy-${dataLokalna(r.at)}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return zbudujCsv(["rodzaj", "klucz", "opis", "od_kiedy"],
+    r.rozjazdy.map((x) => [x.rodzaj, x.klucz, x.opis, x.odKiedy ?? ""].map(poleCsv)));
 }
 
 export function KartaRekoncyliacji({ otworz = false }: { otworz?: boolean }) {
@@ -63,7 +52,7 @@ export function KartaRekoncyliacji({ otworz = false }: { otworz?: boolean }) {
     akcje={<>
       <Przycisk disabled={rek.isFetching} onClick={() => void rek.refetch()}><SearchCheck size={16} />
         {rek.isFetching ? "Sprawdzam…" : "Sprawdź teraz"}</Przycisk>
-      {r && r.rozjazdy.length > 0 && <Przycisk onClick={() => pobierzCsv(r)}><Download size={16} />CSV</Przycisk>}
+      {r && r.rozjazdy.length > 0 && <Przycisk onClick={() => pobierzCsv(csvRozjazdow(r), `wertis-rozjazdy-${dataLokalna(r.at)}.csv`)}><Download size={16} />CSV</Przycisk>}
     </>}>
     <Blad>{rek.error?.message}</Blad>
     {!r
