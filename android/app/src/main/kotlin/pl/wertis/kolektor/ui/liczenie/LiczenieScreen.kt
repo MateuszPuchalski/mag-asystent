@@ -20,6 +20,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +63,7 @@ import pl.wertis.kolektor.core.liczenie.spozaRegalu
 import pl.wertis.kolektor.core.liczenie.wpisane
 import pl.wertis.kolektor.core.liczenie.wybierz
 import pl.wertis.kolektor.core.liczenie.zablokowany
+import pl.wertis.kolektor.core.liczenie.zapisDozwolony
 import pl.wertis.kolektor.core.liczenie.zawiera
 import pl.wertis.kolektor.core.liczenie.zListy
 import pl.wertis.kolektor.core.liczenie.znajdz
@@ -78,6 +81,7 @@ import pl.wertis.kolektor.ui.components.WIcons
 import pl.wertis.kolektor.ui.components.WertisTextField
 import pl.wertis.kolektor.ui.product.ZdjecieKartoteki
 import pl.wertis.kolektor.ui.product.ZdjecieSheet
+import pl.wertis.kolektor.ui.theme.Amber
 import pl.wertis.kolektor.ui.theme.AmberBg
 import pl.wertis.kolektor.ui.theme.AmberInk
 import pl.wertis.kolektor.ui.theme.AmberLine
@@ -139,11 +143,14 @@ fun LiczenieScreen(graph: AppGraph) {
     var mozeDodacZdjecie by remember { mutableStateOf<Boolean?>(null) }
     var zdjecieOdswiez by remember { mutableStateOf(0) }
     var zdjecieDla by remember { mutableStateOf<Triple<Long, String, String>?>(null) }
+    /** Pole kodu z ręki. Schowane, bo to droga awaryjna, a pole z fokusem ucisza skaner. */
+    var wpisKodu by remember { mutableStateOf(false) }
 
     /** Nowy towar albo nowy krok: pole i ostrzeżenie o zmianie zaczynają od zera. */
     fun czyscKrok() {
         pole = PoleIlosci()
         czekaNaZmiane = null
+        wpisKodu = false
     }
 
     suspend fun wczytaj() {
@@ -414,7 +421,7 @@ fun LiczenieScreen(graph: AppGraph) {
     fun zapisz(pusto: Boolean = false) {
         val r = regal
         val krok = r?.krok ?: stan.krok
-        if (zapisywanie || krok == KrokLiczenia.SKANUJ) return
+        if (zapisywanie || !zapisDozwolony(krok, pusto)) return
         val tekst = if (pusto) "0" else pole.tekst
         bladIlosci(tekst)?.let { zlySkan(it); return }
         val ilosc = iloscLiczenia(tekst) ?: return
@@ -512,6 +519,19 @@ fun LiczenieScreen(graph: AppGraph) {
         czekaNaZmiane = null
     }
 
+    val props = KrokProps(pole, blad, zapisywanie, sprawdzanieKodu)
+    val czynnosci = Czynnosci(
+        wpisKodu = wpisKodu,
+        onWpisKodu = { wpisKodu = !wpisKodu },
+        onIlosc = onIlosc,
+        onZapisz = { zapisz() },
+        onPusto = { zapisz(pusto = true) },
+        onPomin = ::pomin,
+    )
+
+    /* Ten sam porządek w obu trybach: gdzie jestem, co liczę, co teraz robię,
+       a na dole to, czego zwykle się nie dotyka. Jedna wyróżniona karta,
+       czyli czynność, żeby wzrok wracał w jedno miejsce (punkt 6). */
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -524,13 +544,10 @@ fun LiczenieScreen(graph: AppGraph) {
         if (r != null) {
             TrybRegalu(
                 r = r,
-                krokProps = KrokProps(pole, blad, zapisywanie, sprawdzanieKodu),
+                props = props,
+                czynnosci = czynnosci,
                 zdjecie = zdjecie,
                 onKod = { kodNaRegale(it, reczny = true) },
-                onIlosc = onIlosc,
-                onZapisz = { zapisz() },
-                onPusto = { zapisz(pusto = true) },
-                onPomin = ::pomin,
                 onWroc = ::wrocDoListy,
             )
         } else {
@@ -538,14 +555,11 @@ fun LiczenieScreen(graph: AppGraph) {
                 stan = stan,
                 ladowanie = ladowanie,
                 bladListy = bladListy,
-                krokProps = KrokProps(pole, blad, zapisywanie, sprawdzanieKodu),
+                props = props,
+                czynnosci = czynnosci,
                 zdjecie = zdjecie,
                 onOdswiez = { scope.launch { wczytaj() } },
                 onKod = { sprawdzKod(it, reczny = true) },
-                onIlosc = onIlosc,
-                onZapisz = { zapisz() },
-                onPusto = { zapisz(pusto = true) },
-                onPomin = ::pomin,
             )
         }
     }
@@ -566,19 +580,26 @@ fun LiczenieScreen(graph: AppGraph) {
     }
 }
 
+/** Czynności kroku, wspólne dla listy i regału. Jedna paczka zamiast sześciu parametrów. */
+private class Czynnosci(
+    val wpisKodu: Boolean,
+    val onWpisKodu: () -> Unit,
+    val onIlosc: (String) -> Unit,
+    val onZapisz: () -> Unit,
+    val onPusto: () -> Unit,
+    val onPomin: () -> Unit,
+)
+
 @Composable
 private fun TrybListy(
     stan: StanLiczenia,
     ladowanie: Boolean,
     bladListy: String?,
-    krokProps: KrokProps,
+    props: KrokProps,
+    czynnosci: Czynnosci,
     zdjecie: @Composable (Long, String, String) -> Unit,
     onOdswiez: () -> Unit,
     onKod: (String) -> Unit,
-    onIlosc: (String) -> Unit,
-    onZapisz: () -> Unit,
-    onPusto: () -> Unit,
-    onPomin: () -> Unit,
 ) {
     val p = stan.biezaca
     when {
@@ -589,38 +610,28 @@ private fun TrybListy(
             PodpowiedzRegalu()
         }
         p == null -> {
-            krokProps.blad?.let { KomunikatBledu(it) }
+            props.blad?.let { KomunikatBledu(it) }
             NaDzisKoniec(stan, ladowanie, onOdswiez)
             PodpowiedzRegalu()
         }
         else -> {
-            Text(
-                "Zostało ${stan.kolejka.size} · policzone ${stan.policzone}",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = InkSoft,
+            PasekKontekstu(
+                etykieta = "LISTA NA DZIŚ",
+                tytul = null,
+                licznik = "zostało ${stan.kolejka.size} · policzone ${stan.policzone}",
+                ostatni = stan.ostatni,
             )
-            stan.ostatni?.let { LiniaPoprzednio(it) }
             Pozycja(p, zdjecie)
-            when (stan.krok) {
-                KrokLiczenia.SKANUJ -> KrokSkanu(p.twId, krokProps.blad, krokProps.sprawdzanie, onKod)
-                KrokLiczenia.POLICZ, KrokLiczenia.PRZELICZ -> KrokIlosci(
-                    twId = p.twId,
-                    unit = p.unit,
-                    przelicz = stan.krok == KrokLiczenia.PRZELICZ,
-                    opisPrzeliczenia = "Liczba się nie zgadza. Policz od nowa, uważnie, każdy adres",
-                    props = krokProps,
-                    onIlosc = onIlosc,
-                    onZapisz = onZapisz,
-                    onPusto = onPusto,
-                )
-            }
-            OutlineButton(
-                "POMIŃ — WRÓCĘ PÓŹNIEJ",
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !krokProps.zapisywanie,
-                onClick = onPomin,
+            Czynnosc(
+                twId = p.twId,
+                unit = p.unit,
+                krok = stan.krok,
+                opisPrzeliczenia = "Liczba się nie zgadza. Policz od nowa, uważnie, każdy adres",
+                props = props,
+                czynnosci = czynnosci,
+                onKod = onKod,
             )
+            RzadPomocniczy("POMIŃ", stan.krok == KrokLiczenia.SKANUJ, props.zapisywanie, czynnosci)
             PodpowiedzRegalu()
         }
     }
@@ -628,70 +639,131 @@ private fun TrybListy(
 
 /**
  * Jedyna droga do trybu regału widoczna na ekranie listy. Zdanie, a nie
- * przycisk, bo czynnością jest skan. Stoi na dole: po półkę idzie się
- * z adresem z góry, a regał liczy się z wyboru, nie z listy.
+ * przycisk, bo czynnością jest skan. Stoi na dole i przygaszone: po półkę
+ * idzie się z adresem z góry, a regał liczy się z wyboru, nie z listy.
  */
 @Composable
 private fun PodpowiedzRegalu() {
-    Text("Liczysz cały regał? Zeskanuj jego etykietę", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkSoft)
+    Text("Liczysz cały regał? Zeskanuj jego etykietę", fontSize = 14.sp, color = InkMute)
+}
+
+/**
+ * Pasek „gdzie jestem": tryb, licznik i wynik poprzedniej pozycji. Bez karty,
+ * bo to stan, nie polecenie. Kartę dostają tylko towar i czynność.
+ * `akcja` stoi po prawej, gdzie kciuk sięga bez przekładania kolektora.
+ */
+@Composable
+private fun PasekKontekstu(
+    etykieta: String,
+    tytul: String?,
+    licznik: String,
+    ostatni: OstatniWynik?,
+    akcja: (@Composable () -> Unit)? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(etykieta, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkSoft)
+                tytul?.let {
+                    Text(it, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 34.sp, color = Ink)
+                }
+                Text(licznik, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkSoft)
+            }
+            akcja?.invoke()
+        }
+        ostatni?.let { LiniaPoprzednio(it) }
+    }
+}
+
+/** Jedyna wyróżniona karta ekranu: skan albo liczba, zależnie od kroku. */
+@Composable
+private fun Czynnosc(
+    twId: Long,
+    unit: String,
+    krok: KrokLiczenia,
+    opisPrzeliczenia: String,
+    props: KrokProps,
+    czynnosci: Czynnosci,
+    onKod: (String) -> Unit,
+) {
+    when (krok) {
+        KrokLiczenia.SKANUJ -> KrokSkanu(twId, props, czynnosci, onKod)
+        KrokLiczenia.POLICZ, KrokLiczenia.PRZELICZ -> KrokIlosci(
+            twId = twId,
+            unit = unit,
+            przelicz = krok == KrokLiczenia.PRZELICZ,
+            opisPrzeliczenia = opisPrzeliczenia,
+            props = props,
+            onIlosc = czynnosci.onIlosc,
+            onZapisz = czynnosci.onZapisz,
+            onPusto = czynnosci.onPusto,
+        )
+    }
+}
+
+/**
+ * Rząd rzadkich czynności pod kartą czynności. Jednakowe, obrysowane
+ * przyciski w jednym rzędzie, żeby żaden nie udawał głównego.
+ * WPISZ KOD jest tylko w kroku skanu, bo tylko tam kod coś znaczy.
+ */
+@Composable
+private fun RzadPomocniczy(pominTekst: String, krokSkanu: Boolean, zapisywanie: Boolean, czynnosci: Czynnosci) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlineButton(pominTekst, modifier = Modifier.weight(1f), enabled = !zapisywanie, onClick = czynnosci.onPomin)
+        if (krokSkanu) {
+            OutlineButton(
+                if (czynnosci.wpisKodu) "SCHOWAJ WPIS" else "WPISZ KOD",
+                modifier = Modifier.weight(1f),
+                onClick = czynnosci.onWpisKodu,
+            )
+        }
+    }
 }
 
 @Composable
 private fun TrybRegalu(
     r: StanRegalu,
-    krokProps: KrokProps,
+    props: KrokProps,
+    czynnosci: Czynnosci,
     zdjecie: @Composable (Long, String, String) -> Unit,
     onKod: (String) -> Unit,
-    onIlosc: (String) -> Unit,
-    onZapisz: () -> Unit,
-    onPusto: () -> Unit,
-    onPomin: () -> Unit,
     onWroc: () -> Unit,
 ) {
-    /* Kod regału największy, bo to on mówi, gdzie człowiek stoi. Licznik
-       obok, żeby było widać, ile jeszcze zostało bez przewijania listy. */
-    Column(
-        modifier = Modifier.fillMaxWidth().cardSurface().padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text("LICZYSZ REGAŁ", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkSoft)
-        Text(r.kod, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, lineHeight = 40.sp, color = Ink)
-        Text(r.opisLicznika(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-    }
-    r.ostatni?.let { LiniaPoprzednio(it) }
+    /* Kod regału największy, bo to on mówi, gdzie człowiek stoi. Wyjście
+       do listy siedzi obok niego, a nie pod spisem regału, gdzie trzeba
+       było przewijać. */
+    PasekKontekstu(
+        etykieta = "LICZYSZ REGAŁ",
+        tytul = r.kod,
+        licznik = r.opisLicznika(),
+        ostatni = r.ostatni,
+        akcja = {
+            OutlineButton("LISTA NA DZIŚ", enabled = !props.zapisywanie, onClick = onWroc)
+        },
+    )
     val p = r.biezaca
     if (p == null) {
-        krokProps.blad?.let { KomunikatBledu(it) }
+        props.blad?.let { KomunikatBledu(it) }
         RegalPoliczony(r)
     } else {
         PozycjaRegaluKarta(p, r.kod, r.biezacaSpozaRegalu, zdjecie)
-        when (r.krok) {
-            KrokLiczenia.SKANUJ -> KrokSkanu(p.twId, krokProps.blad, krokProps.sprawdzanie, onKod)
-            KrokLiczenia.POLICZ, KrokLiczenia.PRZELICZ -> KrokIlosci(
-                twId = p.twId,
-                unit = p.unit,
-                przelicz = r.krok == KrokLiczenia.PRZELICZ,
-                opisPrzeliczenia = "Liczba się nie zgadza. Policz od nowa sztuki z tego regału, ${r.kod}",
-                props = krokProps,
-                onIlosc = onIlosc,
-                onZapisz = onZapisz,
-                onPusto = onPusto,
-            )
-        }
-        OutlineButton(
-            if (r.biezacaSpozaRegalu) "NIE LICZĘ TEGO TOWARU" else "POMIŃ — WRÓCĘ PÓŹNIEJ",
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !krokProps.zapisywanie,
-            onClick = onPomin,
+        Czynnosc(
+            twId = p.twId,
+            unit = p.unit,
+            krok = r.krok,
+            opisPrzeliczenia = "Liczba się nie zgadza. Policz od nowa sztuki z tego regału, ${r.kod}",
+            props = props,
+            czynnosci = czynnosci,
+            onKod = onKod,
+        )
+        RzadPomocniczy(
+            if (r.biezacaSpozaRegalu) "NIE LICZĘ" else "POMIŃ",
+            r.krok == KrokLiczenia.SKANUJ,
+            props.zapisywanie,
+            czynnosci,
         )
     }
     ZawartoscRegalu(r)
-    OutlineButton(
-        "WRÓĆ DO LISTY NA DZIŚ",
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !krokProps.zapisywanie,
-        onClick = onWroc,
-    )
 }
 
 /**
@@ -843,41 +915,55 @@ private fun TowarZeZdjeciem(twId: Long, symbol: String, nazwa: String, zdjecie: 
 }
 
 /**
- * Krok skanu. Pole wpisu jest drogą awaryjną dla zdartej etykiety, dlatego
- * stoi niżej i nie dostaje fokusu sam: pole z fokusem ucisza skaner.
+ * Krok skanu: wyróżniona karta z poleceniem skanu i odpowiedzią „nie ma”. Pole wpisu to droga
+ * awaryjna dla zdartej etykiety. Pokazuje się dopiero na WPISZ KOD, bo
+ * pole z fokusem ucisza skaner, a stale widoczne kusi, by pisać zamiast skanować.
  */
 @Composable
-private fun KrokSkanu(twId: Long, blad: String?, sprawdzanie: Boolean, onKod: (String) -> Unit) {
+private fun KrokSkanu(twId: Long, props: KrokProps, czynnosci: Czynnosci, onKod: (String) -> Unit) {
+    val wpisKodu = czynnosci.wpisKodu
     var wpis by remember(twId) { mutableStateOf("") }
-    Row(
-        modifier = Modifier.fillMaxWidth().cardSurface().padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val fokus = remember { FocusRequester() }
+    LaunchedEffect(wpisKodu) { if (wpisKodu) runCatching { fokus.requestFocus() } }
+    Column(
+        modifier = Modifier.fillMaxWidth().cardSurface(borderColor = Amber).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(WIcons.Scan, contentDescription = null, tint = Ink, modifier = Modifier.size(32.dp))
-        Column {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(WIcons.Scan, contentDescription = null, tint = Ink, modifier = Modifier.size(32.dp))
             Text(
-                if (sprawdzanie) "SPRAWDZAM KOD…" else "ZESKANUJ TOWAR",
+                if (props.sprawdzanie) "SPRAWDZAM KOD…" else "ZESKANUJ TOWAR",
                 fontFamily = BarlowCond,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 22.sp,
+                fontSize = 26.sp,
                 color = Ink,
             )
-            Text("Skan potwierdza, że liczysz właściwy towar", fontSize = 12.sp, color = InkMute)
+        }
+        props.blad?.let { KomunikatBledu(it) }
+        /* Pusta półka to odpowiedź na ten krok, nie wyjątek. Towaru, którego
+           nie ma, nie da się zeskanować, więc zero wchodzi bez skanu. */
+        OutlineButton(
+            if (props.zapisywanie) "ZAPISUJĘ…" else "TOWARU TU NIE MA (0)",
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !props.zapisywanie,
+            tall = true,
+            onClick = czynnosci.onPusto,
+        )
+        if (wpisKodu) {
+            WertisTextField(
+                value = wpis,
+                onValueChange = { wpis = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(fokus),
+                placeholder = "Kod albo symbol z etykiety",
+                imeAction = ImeAction.Done,
+                onDone = {
+                    val kod = wpis.trim()
+                    wpis = ""
+                    if (kod.isNotEmpty()) onKod(kod)
+                },
+            )
         }
     }
-    blad?.let { KomunikatBledu(it) }
-    WertisTextField(
-        value = wpis,
-        onValueChange = { wpis = it },
-        placeholder = "Kod nieczytelny? Wpisz symbol",
-        imeAction = ImeAction.Done,
-        onDone = {
-            val kod = wpis.trim()
-            wpis = ""
-            if (kod.isNotEmpty()) onKod(kod)
-        },
-    )
 }
 
 /**

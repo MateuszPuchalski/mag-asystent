@@ -27,12 +27,13 @@ import pl.wertis.kolektor.ui.components.OutlineButton
 import pl.wertis.kolektor.ui.components.PrimaryButton
 import pl.wertis.kolektor.ui.components.WIcons
 import pl.wertis.kolektor.ui.components.WertisTextField
+import pl.wertis.kolektor.ui.theme.Amber
 import pl.wertis.kolektor.ui.theme.AmberBg
 import pl.wertis.kolektor.ui.theme.AmberInk
 import pl.wertis.kolektor.ui.theme.BarlowCond
+import pl.wertis.kolektor.ui.theme.CardWhite
 import pl.wertis.kolektor.ui.theme.Destructive
 import pl.wertis.kolektor.ui.theme.Ink
-import pl.wertis.kolektor.ui.theme.InkMute
 import pl.wertis.kolektor.ui.theme.InkSoft
 import pl.wertis.kolektor.ui.theme.cardSurface
 
@@ -53,6 +54,9 @@ internal data class KrokProps(
  * Pole dostaje fokus samo, z klawiaturą numeryczną, bo po skanie nie ma
  * już innej czynności. „Gotowe" na klawiaturze zapisuje tak samo jak
  * przycisk: jedno sięgnięcie mniej przy każdej pozycji.
+ *
+ * Cały krok to jedna karta z obwódką, ta sama co karta skanu. Wzrok szuka
+ * czynności zawsze w tym samym miejscu, a błąd stoi w środku, przy polu.
  */
 @Composable
 internal fun KrokIlosci(
@@ -64,61 +68,67 @@ internal fun KrokIlosci(
     onIlosc: (String) -> Unit,
     onZapisz: () -> Unit,
     onPusto: () -> Unit,
-    naglowek: String = "✓ Towar potwierdzony. Ile jest ${jednostka(unit)}?",
+    naglowek: String = "✓ Ile jest ${jednostka(unit)}?",
 ) {
     val fokus = remember { FocusRequester() }
     LaunchedEffect(twId, przelicz) { runCatching { fokus.requestFocus() } }
-    if (przelicz) {
-        /* Słowami i znakiem, nie samym kolorem (punkt 7). Bez liczby
-           z pierwszego liczenia: druga ma być od nowa, nie poprawką. */
-        Column(
-            modifier = Modifier.fillMaxWidth().cardSurface(background = AmberBg, borderColor = AmberInk).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .cardSurface(
+                background = if (przelicz) AmberBg else CardWhite,
+                borderColor = if (przelicz) AmberInk else Amber,
+            )
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (przelicz) {
+            /* Słowami i znakiem, nie samym kolorem (punkt 7). Bez liczby
+               z pierwszego liczenia: druga ma być od nowa, nie poprawką. */
             Text("⟳ POLICZ JESZCZE RAZ", fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = AmberInk)
             Text(opisPrzeliczenia, fontSize = 14.sp, color = Ink)
+        } else {
+            Text(naglowek, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Ink)
         }
-    } else {
-        Text(naglowek, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WertisTextField(
-            value = props.pole.tekst,
-            onValueChange = onIlosc,
-            modifier = Modifier.weight(1f).focusRequester(fokus),
-            placeholder = "Ilość",
-            keyboardType = KeyboardType.Decimal,
-            imeAction = ImeAction.Done,
-            onDone = onZapisz,
-        )
-        Text(jednostka(unit), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = InkSoft)
-    }
-    /* Licznik skanów słowami: człowiek ma słyszeć sygnał, ale też móc
-       sprawdzić wzrokiem, ile sztuk zliczył skaner, a ile wpisał palcem. */
-    Text(
-        if (props.pole.zeSkanow > 0) "Ze skanów: ${props.pole.zeSkanow}. Każdy skan tego towaru to +1" else "Każdy skan tego towaru to +1",
-        fontSize = 13.sp,
-        color = InkMute,
-    )
-    props.blad?.let { KomunikatBledu(it) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        /* PUSTO obok ZAPISZ, nie w menu: pusta półka to częsty wynik,
-           a zero z klawiatury to trzy sięgnięcia. Węższe od ZAPISZ, bo
-           rzadsze. Gaśnie, gdy w polu stoi liczba (`pustoDostepne`). */
-        OutlineButton(
-            "PUSTO (0)",
-            modifier = Modifier.weight(1f),
-            enabled = !props.zapisywanie && props.pole.pustoDostepne,
-            tall = true,
-            onClick = onPusto,
-        )
-        PrimaryButton(
-            if (props.zapisywanie) "ZAPISUJĘ…" else "ZAPISZ",
-            modifier = Modifier.weight(1.6f),
-            enabled = !props.zapisywanie && props.pole.tekst.isNotBlank(),
-            tall = true,
-            onClick = onZapisz,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            /* Podpowiedź skanowania w samym polu, a nie w osobnym zdaniu:
+               znika, gdy człowiek zacznie liczyć, i nie dokłada wiersza. */
+            WertisTextField(
+                value = props.pole.tekst,
+                onValueChange = onIlosc,
+                modifier = Modifier.weight(1f).focusRequester(fokus),
+                placeholder = "Wpisz albo skanuj sztuki",
+                keyboardType = KeyboardType.Decimal,
+                imeAction = ImeAction.Done,
+                onDone = onZapisz,
+            )
+            Text(jednostka(unit), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = InkSoft)
+        }
+        /* Licznik skanów słowami: człowiek słyszy sygnał, ale ma też móc
+           sprawdzić wzrokiem, ile sztuk zliczył skaner, a ile wpisał palcem. */
+        if (props.pole.zeSkanow > 0) {
+            Text("Ze skanów: ${props.pole.zeSkanow}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkSoft)
+        }
+        props.blad?.let { KomunikatBledu(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            /* PUSTO obok ZAPISZ, nie w menu: pusta półka to częsty wynik,
+               a zero z klawiatury to trzy sięgnięcia. Węższe i obrysowane,
+               bo rzadsze. Gaśnie, gdy w polu stoi liczba (`pustoDostepne`). */
+            OutlineButton(
+                "PUSTO (0)",
+                modifier = Modifier.weight(1f),
+                enabled = !props.zapisywanie && props.pole.pustoDostepne,
+                tall = true,
+                onClick = onPusto,
+            )
+            PrimaryButton(
+                if (props.zapisywanie) "ZAPISUJĘ…" else "ZAPISZ",
+                modifier = Modifier.weight(1.6f),
+                enabled = !props.zapisywanie && props.pole.tekst.isNotBlank(),
+                tall = true,
+                onClick = onZapisz,
+            )
+        }
     }
 }
 

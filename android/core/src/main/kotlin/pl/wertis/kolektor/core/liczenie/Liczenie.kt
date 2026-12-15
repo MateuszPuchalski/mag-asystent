@@ -215,3 +215,12 @@ fun bladIlosci(tekst: String): String? {
     }
     return "Ilość to liczba nieujemna, np. 12 albo 2,5. Popraw wpis"
 }
+
+/**
+ * Czy krok przyjmuje zapis. Liczba z pola wymaga potwierdzonego skanem
+ * towaru, bo inaczej trafiłaby pod towar z sąsiedniej półki. Zero nie:
+ * towaru, którego nie ma, nie da się zeskanować. Pomyłkę adresu łapie
+ * prośba o przeliczenie, bo zero przy stanie powyżej zera to różnica.
+ */
+fun zapisDozwolony(krok: KrokLiczenia, pusto: Boolean): Boolean =
+    pusto || krok != KrokLiczenia.SKANUJ
