@@ -29,7 +29,7 @@ enum class Screen {
     KOLEKTORY,
     // towary bez wagi albo wymiaru — korzeń zakładki WYMIARY, więc bez powrotu
     DO_ZMIERZENIA,
-    // liczenie cykliczne: lista na dziś, skan towaru, liczba na ślepo
+    // liczenie cykliczne: etykieta regału, skan towaru, liczba na ślepo
     LICZENIE,
 }
 

@@ -16,9 +16,11 @@ import pl.wertis.kolektor.core.net.WynikLiczenia
    co ma przed sobą. Skan dowolnego towaru z tego regału czyni go bieżącym,
    bo zmuszanie do kolejności listy kosztowałoby chodzenie wzdłuż półki.
 
-   PROŚBA O PRZELICZENIE BLOKUJE PRZEŁĄCZANIE. Serwer trzyma wtedy części
-   otwarte i czeka na ten towar. Skan innego towaru albo regału zostawiłby
-   go w zawieszeniu, a człowiek by o tym zapomniał. Wyjściem jest POMIŃ.
+   PROŚBA O PRZELICZENIE NIE BLOKUJE PRACY. Serwer trzyma wtedy części
+   otwarte i czeka na ten towar. Kto przejdzie do innego towaru albo regału,
+   zostawia go niepoliczonym: wraca do kolejki regału, a następne liczenie
+   tej półki zastąpi część i porówna sumę od nowa. Blokada kazała szukać
+   POMIŃ, zanim można było zrobić cokolwiek innego.
 
    TOWAR SPOZA REGAŁU też się liczy. Leży tu, choć kartoteka go tu nie zna.
    Serwer dolicza go do sumy, a ekran trzyma go osobno od licznika regału. */
@@ -63,9 +65,6 @@ val StanRegalu.pusty: Boolean get() = wszystkich == 0
 /** Nic nie zostało: „Regał policzony". */
 val StanRegalu.koniec: Boolean get() = biezaca == null
 
-/** Prośba o przeliczenie trzyma człowieka przy bieżącym towarze. */
-val StanRegalu.zablokowany: Boolean get() = krok == KrokLiczenia.PRZELICZ
-
 /** Licznik w nagłówku. Towar spoza regału nie podbija „z Y", bo go tu nie było. */
 fun StanRegalu.opisLicznika(): String {
     val baza = "policzone ${zrobione.size} z $wszystkich"
@@ -91,12 +90,12 @@ fun StanRegalu.zawiera(twId: Long): Boolean =
  * Skan potwierdził towar `twId`; ten towar staje się bieżący i czeka na liczbę.
  *
  * Policzony już tutaj wraca do liczenia. Serwer i tak zastępuje część
- * z tego regału, więc druga liczba niczego nie dubluje.
+ * z tego regału, więc druga liczba niczego nie dubluje. Towar porzucony
+ * w przeliczeniu zostaje w kolejce, tuż za nowym bieżącym.
  *
- * Zwraca `this`, gdy towaru tu nie ma albo stan jest zablokowany.
+ * Zwraca `this`, gdy towaru tu nie ma.
  */
 fun StanRegalu.wybierz(twId: Long): StanRegalu {
-    if (zablokowany) return this
     if (biezaca?.twId == twId) return copy(krok = KrokLiczenia.POLICZ)
     kolejka.firstOrNull { it.twId == twId }?.let { p ->
         return copy(kolejka = listOf(p) + kolejka.filter { it.twId != twId }, biezacaSpoza = null, krok = KrokLiczenia.POLICZ)
@@ -122,7 +121,6 @@ fun StanRegalu.wybierz(twId: Long): StanRegalu {
  * zna. Dodatkowe „czy na pewno" byłoby drugim potwierdzeniem tego samego.
  */
 fun StanRegalu.spozaRegalu(p: PozycjaRegalu): StanRegalu {
-    if (zablokowany) return this
     if (zawiera(p.twId)) return wybierz(p.twId)
     return copy(biezacaSpoza = p, krok = KrokLiczenia.POLICZ)
 }
@@ -196,8 +194,13 @@ private fun StanRegalu.zamknij(p: PozycjaRegalu, ostatni: OstatniWynik): StanReg
 fun cialoZapisuRegalu(kodRegalu: String, p: PozycjaRegalu, ilosc: Double): LiczenieBody =
     LiczenieBody(twId = p.twId, ilosc = ilosc, zadanieId = null, lokalizacja = kodRegalu)
 
-/* Cofnięcie przy regale. Serwer cofa część z TEGO regału albo całe liczenie,
-   gdy ta część domknęła sumę. Ekran wraca do towaru w kroku liczby. */
+/* ── Cofnięcie pomyłkowej liczby ────────────────────────────────────────────
+   Serwer cofa część z TEGO regału albo całe liczenie, gdy ta część domknęła
+   sumę (`cofnijLiczenie` w serwisie liczenia). Ekran wraca do towaru
+   w kroku liczby, bez skanu: człowiek stoi przy tej samej półce.
+
+   COFNIJ TYLKO W KROKU SKANU. W kroku liczby stoi już następny towar
+   i jego liczba, a przełączenie wyrzuciłoby ją po cichu.                 */
 
 val StanRegalu.mozeCofnac: Boolean get() = doCofniecia != null && krok == KrokLiczenia.SKANUJ && biezacaSpoza == null
 
