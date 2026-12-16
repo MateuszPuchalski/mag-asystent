@@ -10,6 +10,22 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.640.0 — 16 grudnia 2026
+
+**Kolektor mówi, że zdjął adres.** Po zerze przy regale toast i linia
+„Poprzednio” mówią, który regał zniknął z lokalizacji towaru. COFNIJ
+przywraca adres jak dotąd.
+
+**Panel pokazuje adresy zdjęte zerem.** W karcie rekoncyliacji jest lista
+z dwóch tygodni z przyciskiem „Przywróć adres”.
+
+**Powrót na regał pamięta pracę.** Ponowny skan etykiety mówi, ile już
+policzono. Towar z prośbą o przeliczenie wraca pierwszy, z napisem
+„Liczba się nie zgadzała”, zamiast udawać policzony.
+
+**Regały w cyklu.** Panel grupuje regały z kartoteki po dacie ostatniego
+liczenia: nigdy, ponad rok, w roku, w 30 dniach.
+
 ## 0.639.0 — 16 grudnia 2026
 
 **Zero przy regale usuwa ten adres z lokalizacji towaru.** Gdy magazynier
