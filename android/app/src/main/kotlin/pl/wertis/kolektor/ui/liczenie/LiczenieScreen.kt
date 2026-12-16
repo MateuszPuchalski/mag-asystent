@@ -670,9 +670,9 @@ private fun TrybListy(
         }
         else -> {
             PasekKontekstu(
-                etykieta = "LISTA NA DZIŚ",
+                etykieta = null,
                 tytul = null,
-                licznik = "zostało ${stan.kolejka.size} · policzone ${stan.policzone}",
+                licznik = "Lista na dziś · zostało ${stan.kolejka.size} · policzone ${stan.policzone}",
                 ostatni = stan.ostatni,
                 onCofnij = if (stan.mozeCofnac) czynnosci.onCofnij else null,
                 cofanie = czynnosci.cofanie,
@@ -688,7 +688,9 @@ private fun TrybListy(
                 onKod = onKod,
             )
             RzadPomocniczy("POMIŃ", stan.krok == KrokLiczenia.SKANUJ, props.zapisywanie, czynnosci)
-            PodpowiedzRegalu()
+            /* Podpowiedź uczy raz: do pierwszego zapisu w tej sesji ekranu.
+               Potem byłaby tylko kolejnym wierszem do przeczytania. */
+            if (stan.policzone == 0) PodpowiedzRegalu()
         }
     }
 }
@@ -710,7 +712,7 @@ private fun PodpowiedzRegalu() {
  */
 @Composable
 private fun PasekKontekstu(
-    etykieta: String,
+    etykieta: String?,
     tytul: String?,
     licznik: String,
     ostatni: OstatniWynik?,
@@ -721,7 +723,7 @@ private fun PasekKontekstu(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(etykieta, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkSoft)
+                etykieta?.let { Text(it, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkSoft) }
                 tytul?.let {
                     Text(it, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 34.sp, color = Ink)
                 }

@@ -39,8 +39,9 @@ import pl.wertis.kolektor.ui.theme.InkSoft
 import pl.wertis.kolektor.ui.theme.cardSurface
 
 /* ── Krok liczby, wspólny dla listy, regału i liczenia przy okazji ─────────
-   Trzy drogi do jednej liczby, od najtańszej w rękawicy:
-   PUSTO jednym dotknięciem, skan za skanem po sztuce, klawiatura.
+   Dwie drogi do liczby: skan za skanem po sztuce albo klawiatura.
+   Zero ma własny przycisk w kroku skanu, bo pusta półka nie ma czego skanować.
+   Tutaj PUSTO zostaje tylko przy przeliczeniu, które kroku skanu nie ma.
    Reguły pola stoją w `:core`, w `liczenie/IloscSkanami.kt`.             */
 
 /** Stan kroku wspólny dla wszystkich miejsc liczenia. */
@@ -69,7 +70,7 @@ internal fun KrokIlosci(
     onIlosc: (String) -> Unit,
     onZapisz: () -> Unit,
     onPusto: () -> Unit,
-    naglowek: String = "✓ Ile jest ${jednostka(unit)}?",
+    naglowek: String = "Ile jest ${jednostka(unit)}?",
     /** −1 dla sztuk ze skanów; `null` chowa przycisk. */
     onMinusJeden: (() -> Unit)? = null,
 ) {
@@ -127,16 +128,19 @@ internal fun KrokIlosci(
         }
         props.blad?.let { KomunikatBledu(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            /* PUSTO obok ZAPISZ, nie w menu: pusta półka to częsty wynik,
-               a zero z klawiatury to trzy sięgnięcia. Węższe i obrysowane,
-               bo rzadsze. Gaśnie, gdy w polu stoi liczba (`pustoDostepne`). */
-            OutlineButton(
-                "PUSTO (0)",
-                modifier = Modifier.weight(1f),
-                enabled = !props.zapisywanie && props.pole.pustoDostepne,
-                tall = true,
-                onClick = onPusto,
-            )
+            /* Po skanie towar leży w ręce, więc zero nie jest odpowiedzią
+               i PUSTO tylko zabierałoby miejsce ZAPISZ. Przy przeliczeniu
+               skanu nie było, a półka mogła się opróżnić. Gaśnie, gdy w polu
+               stoi liczba (`pustoDostepne`). */
+            if (przelicz) {
+                OutlineButton(
+                    "PUSTO (0)",
+                    modifier = Modifier.weight(1f),
+                    enabled = !props.zapisywanie && props.pole.pustoDostepne,
+                    tall = true,
+                    onClick = onPusto,
+                )
+            }
             PrimaryButton(
                 if (props.zapisywanie) "ZAPISUJĘ…" else "ZAPISZ",
                 modifier = Modifier.weight(1.6f),
