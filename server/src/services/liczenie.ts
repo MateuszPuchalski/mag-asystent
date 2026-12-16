@@ -284,8 +284,20 @@ function zapiszCzescWTx(
      jeden regał, a reszta wejdzie do sumy jeszcze raz. */
   if (!w.przelicz) {
     db().prepare(`UPDATE liczenie_czesc SET liczenie_id = ? WHERE ${otwarte}`).run(w.id, twId, mag(), granica);
+    return { ...w, czesciowe: false, pozostaleAdresy: [], adresUsuniety };
   }
-  return { ...w, czesciowe: false, pozostaleAdresy: [], adresUsuniety };
+  /* Prośba o przeliczenie mówi, że któraś liczba jest podejrzana, także
+     zero. Zdjęty adres ukryłby towar z listy regału i przeliczenie stałoby
+     się niemożliwe. Wracamy więc do adresów sprzed zer, a drugie zero
+     po przeliczeniu zdejmie adres już bez prośby. */
+  const zdjete = db().prepare(`SELECT id, lokalizacja, lok_queue_id FROM liczenie_czesc WHERE ${otwarte} AND lok_queue_id IS NOT NULL`)
+    .all(twId, mag(), granica) as Array<{ id: number; lokalizacja: string; lok_queue_id: number }>;
+  for (const c of zdjete) {
+    przywrocAdres(Number(c.lok_queue_id), twId, c.lokalizacja, autor.name);
+    db().prepare("UPDATE liczenie_czesc SET lok_queue_id = NULL WHERE id = ?").run(c.id);
+  }
+  if (zdjete.length) logEvent("liczenie_czesc", autor.name, twId, { lokalizacja: kod, adresyWstrzymane: zdjete.map((c) => c.lokalizacja) });
+  return { ...w, czesciowe: false, pozostaleAdresy: [], adresUsuniety: null };
 }
 
 /* ── COFNIĘCIE POMYŁKOWEJ LICZBY ─────────────────────────────────────────────
@@ -397,27 +409,31 @@ function adresWToku(twId: number): boolean {
  * później: wtedy jego zapis wygrywa, a ślad zostaje w dzienniku.
  */
 function przywrocAdres(queueId: number, twId: number, kod: string, kto: string): "anulowane" | "dopisane" | "bez_zmian" {
-  const z = db().prepare("SELECT status FROM sfera_queue WHERE id = ?").get(queueId) as { status: string } | undefined;
+  const z = db().prepare("SELECT status, payload FROM sfera_queue WHERE id = ?").get(queueId) as { status: string; payload: string } | undefined;
   if (!z || z.status === "cancelled") return "bez_zmian";
   if (z.status === "pending" || z.status === "error") {
     db().prepare("UPDATE sfera_queue SET status='cancelled', processed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").run(queueId);
     return "anulowane";
   }
-  if (z.status !== "done") throw new Error("Usunięcie adresu właśnie idzie do Subiekta. Spróbuj za kilka sekund");
+  /* Wykonane albo w trakcie: liczy się pole, które usunięcie zapisało.
+     Kartoteka z importu bywa starsza o minutę i jeszcze pokazuje regał,
+     więc porównanie z nią uznałoby, że nie ma czego przywracać. Zadanie
+     w trakcie nie blokuje liczby: dopisanie staje w kolejce za nim. */
   const pozniej = db().prepare(
     "SELECT 1 FROM sfera_queue WHERE type = 'set_location' AND tw_id = ? AND id > ? AND status != 'cancelled'",
   ).get(twId, queueId);
   if (pozniej) return "bez_zmian";
-  const t = db().prepare("SELECT symbol, lokalizacja FROM sgt_towar WHERE tw_id = ?").get(twId) as
-    { symbol: string; lokalizacja: string | null } | undefined;
-  if (!t) return "bez_zmian";
-  const obecne = parseLocs(t.lokalizacja ?? "");
+  const t = db().prepare("SELECT symbol FROM sgt_towar WHERE tw_id = ?").get(twId) as { symbol: string } | undefined;
+  const pole = (() => {
+    try { return (JSON.parse(z.payload) as { newValue?: string }).newValue ?? ""; } catch { return ""; }
+  })();
+  const obecne = parseLocs(pole);
   if (obecne.some((l) => l.toUpperCase() === kod)) return "bez_zmian";
   enqueueSetLocation(
     twId,
     [...obecne, kod].join(" ").slice(0, config.locFieldLimit),
-    { createdBy: kto, twId, label: "Lokalizacja · " + t.symbol, detail: `${kod} (cofnięte zero)` },
-    { locsPrzed: t.lokalizacja ?? "", zrodlo: "liczenie", akcja: "add", wartosc: kod },
+    { createdBy: kto, twId, label: "Lokalizacja · " + (t?.symbol ?? ""), detail: `${kod} (cofnięte zero)` },
+    { locsPrzed: pole, zrodlo: "liczenie", akcja: "add", wartosc: kod },
   );
   return "dopisane";
 }
