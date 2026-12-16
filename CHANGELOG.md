@@ -10,6 +10,24 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.641.0 — 16 grudnia 2026
+
+**Mapa regałów w cyklu liczenia.** Sekcja „Regały w cyklu" w Stanie zamiast
+ściany kodów pokazuje jeden pasek na strefę. Kolor mówi, jak dawno liczono
+półki, a obok stoi odsetek liczonych i liczba nigdy nieliczonych. Kliknięcie
+strefy rozwija jej regały, a kliknięcie regału jego półki. Kody spoza wzorca
+regałów, np. „0" czy „16,8", stoją osobno i zwinięte.
+
+## 0.640.1 — 16 grudnia 2026
+
+**Zero, które samo prosi o przeliczenie, nie zdejmuje adresu.** Dotąd
+towar znikał wtedy z listy regału i przeliczenia nie dało się zrobić.
+Adres schodzi dopiero po drugim zerze.
+
+**Przywrócenie adresu działa zaraz po zapisie w Subiekcie.** Dotąd
+przeliczenie z liczbą w minucie po usunięciu nie oddawało adresu,
+a usunięcie w trakcie zapisu blokowało zapis liczby.
+
 ## 0.640.0 — 16 grudnia 2026
 
 **Kolektor mówi, że zdjął adres.** Po zerze przy regale toast i linia
