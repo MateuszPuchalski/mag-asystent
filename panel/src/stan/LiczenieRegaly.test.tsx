@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { PokrycieRegalow, UsunieteAdresy, wiekRegalu } from "./LiczenieRegaly";
+import { PokrycieRegalow, UsunieteAdresy, ukladRegalow, wiekRegalu } from "./LiczenieRegaly";
 import type { UsunietyAdres } from "../api/stan";
 import { atrapaZapisow } from "../test/zapisy";
 
@@ -41,12 +41,30 @@ describe("Liczenie regałami w panelu", () => {
     expect(wiekRegalu({ kod: "X", ostatnio: "2026-12-10T09:00:00.000Z" }, TERAZ)).toBe("swiezy");
   });
 
-  it("regały w grupach po wieku, bez zapisu", async () => {
+  it("układ: regał → sekcja → półka, śmieciowe kody osobno, liczby wieku", () => {
+    const u = ukladRegalow([
+      { kod: "A01-02-01", ostatnio: null },
+      { kod: "A01-01-02", ostatnio: "2026-12-10T09:00:00.000Z" },
+      { kod: "A01-01-01", ostatnio: null },
+      { kod: "A10-01-01", ostatnio: "2025-01-01T09:00:00.000Z" },
+      { kod: "A2-01-01", ostatnio: null },
+      { kod: "PAL-042", ostatnio: null },
+      { kod: "16,8", ostatnio: null }, { kod: "0", ostatnio: null }, { kod: "A", ostatnio: null },
+    ], TERAZ);
+    expect(u.rzedy.map((r) => r.regal)).toEqual(["A01", "A2", "A10", "PAL"]);
+    expect(u.rzedy[0].sekcje.map((s) => [s.sekcja, s.polki.map((p) => p.kod)])).toEqual([
+      ["01", ["A01-01-01", "A01-01-02"]], ["02", ["A01-02-01"]]]);
+    expect([u.rzedy[0].policzone, u.rzedy[0].wszystkich]).toEqual([1, 3]);
+    expect(u.inne.map((r) => r.kod)).toEqual(["0", "16,8", "A"]);
+    expect(u.liczby).toEqual({ swiezy: 1, w_roku: 0, ponad_rok: 1, nigdy: 4 });
+  });
+
+  it("mapa regałów z podpisem każdej półki, bez zapisu", async () => {
     const stan = pokaz(<PokrycieRegalow />);
-    const nigdy = await screen.findByRole("list", { name: "Nigdy nie liczone" });
-    expect(within(nigdy).getByText("A01-01-01")).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "Liczone ponad rok temu" })).getByText("C03-01-01")).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "Liczone w ostatnich 30 dniach" })).getByText("B02-01-01")).toBeTruthy();
+    const mapa = await screen.findByRole("list", { name: "Mapa regałów" });
+    expect(within(mapa).getByRole("img", { name: "A01-01-01: nigdy nie liczona" })).toBeTruthy();
+    expect(within(mapa).getByRole("img", { name: /^B02-01-01: liczona / })).toBeTruthy();
+    expect(screen.getByText(/Liczone nigdy/).textContent).toContain("1");
     expect(stan.wyslane).toEqual([]);
     expect(stan.nieznane).toEqual([]);
   });
