@@ -10,6 +10,16 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.640.1 — 16 grudnia 2026
+
+**Zero, które samo prosi o przeliczenie, nie zdejmuje adresu.** Dotąd
+towar znikał wtedy z listy regału i przeliczenia nie dało się zrobić.
+Adres schodzi dopiero po drugim zerze.
+
+**Przywrócenie adresu działa zaraz po zapisie w Subiekcie.** Dotąd
+przeliczenie z liczbą w minucie po usunięciu nie oddawało adresu,
+a usunięcie w trakcie zapisu blokowało zapis liczby.
+
 ## 0.640.0 — 16 grudnia 2026
 
 **Kolektor mówi, że zdjął adres.** Po zerze przy regale toast i linia
