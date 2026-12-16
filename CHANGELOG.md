@@ -10,6 +10,20 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.638.0 — 16 grudnia 2026
+
+**Liczenie zaczyna się od regału.** Ekran Liczenie nie ma już listy na dziś.
+Skanujesz etykietę regału i liczysz to, co na nim stoi. Skan innej etykiety
+przenosi od razu na tamten regał, bez osobnego trybu i bez powrotu do listy.
+
+**Przeliczenie nie blokuje pracy.** Prośba „policz jeszcze raz tę półkę”
+nie zatrzymuje innych towarów ani regałów. Niedokończone przeliczenie
+czeka, aż ten towar zostanie znowu policzony.
+
+Przeliczenie zlecone przez biuro nadal przychodzi w Zadaniach. Karta mówi,
+żeby na miejscu zeskanować etykietę regału, potem ten towar. Zapis z regału
+zamyka zlecenie tak jak dotąd.
+
 ## 0.637.0 — 16 grudnia 2026
 
 **Cofnij pomyłkową liczbę.** Linia „Poprzednio” na ekranie liczenia pokazuje
