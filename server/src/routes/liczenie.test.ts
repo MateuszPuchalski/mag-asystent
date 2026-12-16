@@ -507,3 +507,44 @@ test("pokrycie regałów: nigdy liczone pierwsze, potem najdawniej liczone", asy
   assert.equal(reg.at(-1)?.kod, "B02-01-01", "policzony regał na końcu");
   assert.equal(reg.find((x) => x.kod === "A01-01-01")?.ostatnio, null);
 });
+
+/* ── Test adwersarialny: zero, które samo jest różnicą ─────────────────── */
+test("zero z różnicą nie zdejmuje adresu, dopóki przeliczenie go nie potwierdzi", async () => {
+  const m = login("magazynier", "Marek");
+  // SEK-01 stoi tylko na B02-01-01, Subiekt widzi 10 sztuk
+  let r = await policz(m, { twId: 1, ilosc: 0, lokalizacja: "B02-01-01" });
+  assert.equal(r.json().przelicz, true, r.body);
+  assert.equal(r.json().adresUsuniety ?? null, null, "prośba o przeliczenie, więc adresu jeszcze nie ruszamy");
+  assert.deepEqual(zadaniaAdresu(1).filter((z) => z.status !== "cancelled"), []);
+  const l = await app.inject({ method: "GET", url: "/api/liczenie/regal/B02-01-01", headers: m });
+  const sek = (l.json().pozycje as Array<{ twId: number; przeliczTu: boolean }>).find((p) => p.twId === 1);
+  assert.equal(sek?.przeliczTu, true, "towar zostaje na regale, żeby dało się go przeliczyć");
+  r = await policz(m, { twId: 1, ilosc: 0, lokalizacja: "B02-01-01" });
+  assert.equal(r.json().przelicz, false, r.body);
+  assert.equal(r.json().adresUsuniety, "B02-01-01", "drugie zero potwierdza, więc adres schodzi");
+});
+
+test("przeliczenie z liczbą po wykonanym usunięciu przywraca adres, zanim import odświeży kartotekę", async () => {
+  const m = login("magazynier", "Marek"), k = login("magazynier", "Kasia");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "B02-01-01" });
+  const [z] = zadaniaAdresu(5);
+  // Subiekt już zapisał, ale import kartoteki jeszcze nie przyszedł
+  db().prepare("UPDATE sfera_queue SET status = 'done' WHERE id = ?").run(z.id);
+  await policz(k, { twId: 5, ilosc: 2, lokalizacja: "B02-01-01" });
+  const po = zadaniaAdresu(5);
+  assert.equal(po.length, 2, "adres musi wrócić, choć sgt_towar jeszcze go pokazuje");
+  assert.equal(nowaWartosc(po[1]), "A01-01-01 B02-01-01");
+});
+
+test("usunięcie w trakcie zapisu do Subiekta nie blokuje liczby", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "B02-01-01" });
+  const [z] = zadaniaAdresu(5);
+  db().prepare("UPDATE sfera_queue SET status = 'processing' WHERE id = ?").run(z.id);
+  const r = await policz(m, { twId: 5, ilosc: 2, lokalizacja: "B02-01-01" });
+  assert.equal(r.statusCode, 200, r.body);
+  const po = zadaniaAdresu(5);
+  assert.equal(nowaWartosc(po.at(-1)!), "A01-01-01 B02-01-01", "dopisanie stoi w kolejce za usunięciem");
+});
