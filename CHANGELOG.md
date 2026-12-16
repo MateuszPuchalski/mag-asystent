@@ -10,6 +10,12 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.638.1 — 16 grudnia 2026
+
+**Regał bez etykiety da się wpisać z ręki także po skończonym regale.**
+Pod „REGAŁ POLICZONY” stoi teraz WPISZ KOD REGAŁU, tak jak na starcie.
+W trakcie regału pole WPISZ KOD przyjmuje kod towaru albo innego regału.
+
 ## 0.638.0 — 16 grudnia 2026
 
 **Liczenie zaczyna się od regału.** Ekran Liczenie nie ma już listy na dziś.
