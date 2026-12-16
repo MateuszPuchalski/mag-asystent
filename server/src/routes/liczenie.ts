@@ -9,6 +9,8 @@ const blad = (reply: FastifyReply, e: unknown) => reply.code(400).send({ error: 
 const odmowa = (reply: FastifyReply) => reply.code(403).send({ error: "Różnice z liczenia rozstrzyga biuro" });
 
 export async function liczenieRoutes(app: FastifyInstance) {
+  /* Nowy kolektor liczy regałami i tej listy nie woła. Trasa zostaje, bo
+     kolektory w hali biorą wydanie osobno i stary APK pyta o nią dalej. */
   app.get<{ Querystring: { limit?: string } }>("/api/liczenie/lista", async (req) => {
     const s = sesjaZadania()!;
     const limit = req.query.limit ? Number(req.query.limit) : undefined;

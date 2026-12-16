@@ -57,8 +57,6 @@ enum class ReakcjaNaTowar {
     WYBIERZ,
     /** Inny towar, a w polu stoi liczba: przełączenie wymaga drugiego skanu. */
     POTWIERDZ_ZMIANE,
-    /** Serwer czeka na przeliczenie bieżącego towaru. */
-    ZABLOKOWANY,
 }
 
 /**
@@ -78,7 +76,6 @@ enum class ReakcjaNaTowar {
 fun StanRegalu.reakcjaNaTowar(twId: Long, pole: PoleIlosci, czekaNaZmiane: Long?): ReakcjaNaTowar {
     val wKrokuIlosci = krok != KrokLiczenia.SKANUJ
     if (biezaca?.twId == twId) return if (wKrokuIlosci) ReakcjaNaTowar.PLUS_JEDEN else ReakcjaNaTowar.WYBIERZ
-    if (zablokowany) return ReakcjaNaTowar.ZABLOKOWANY
     if (wKrokuIlosci && pole.maLiczbe && czekaNaZmiane != twId) return ReakcjaNaTowar.POTWIERDZ_ZMIANE
     return ReakcjaNaTowar.WYBIERZ
 }

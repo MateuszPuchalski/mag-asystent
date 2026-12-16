@@ -1,27 +1,18 @@
 package pl.wertis.kolektor.core.liczenie
 
-import pl.wertis.kolektor.core.net.CofnijLiczenieBody
-import pl.wertis.kolektor.core.net.LiczenieBody
-import pl.wertis.kolektor.core.net.PozycjaDoLiczenia
 import pl.wertis.kolektor.core.net.PozycjaRegalu
 import pl.wertis.kolektor.core.net.WynikLiczenia
 import pl.wertis.kolektor.core.text.formatQty
 import pl.wertis.kolektor.core.text.iloscZWpisu
 import pl.wertis.kolektor.core.text.jednostka
 
-/* ── Liczenie cykliczne: przebieg jednej pozycji ────────────────────────────
-   Magazyn liczy w trakcie zwykłej pracy, kilkanaście towarów dziennie.
-   Ekran prowadzi po kolei: adres, skan towaru, ilość, zapis, następna.
+/* ── Liczenie cykliczne: wspólne reguły jednej liczby ───────────────────────
+   Magazyn liczy w trakcie zwykłej pracy, regał po regale. Przebieg regału
+   stoi w `LiczenieRegalu.kt`, a tu to, co dzieli z liczeniem przy okazji:
+   kroki, wynik, dopasowanie kodu i reguły pola liczby.
 
    Reguły mieszkają tutaj, bo tylko tu mają testy. Ekran rysuje stan
-   i woła te funkcje; sam niczego nie przestawia.
-
-   KOLEJNOŚĆ LISTY NALEŻY DO SERWERA. Zlecenia biura stoją pierwsze, reszta
-   idzie po adresie, czyli w kolejności chodzenia po hali. Kolektor jej
-   nie sortuje, bo drugi porządek rozjechałby się z pierwszym.
-
-   POMINIĘCIE ŻYJE TYLKO W PAMIĘCI EKRANU. Półka bywa akurat w użyciu
-   przy ruchu w magazynie. To stan chwili, nie decyzja dla biura.        */
+   i woła te funkcje; sam niczego nie przestawia.                         */
 
 /** Co ekran czeka od człowieka przy bieżącej pozycji. */
 enum class KrokLiczenia {
@@ -56,41 +47,6 @@ data class OstatniWynik(
     val ilosc: Double? = null,
     val unit: String = "",
 )
-
-data class StanLiczenia(
-    val kolejka: List<PozycjaDoLiczenia> = emptyList(),
-    val krok: KrokLiczenia = KrokLiczenia.SKANUJ,
-    /** Pozycje zamknięte w tej sesji ekranu: zgodne albo oddane biuru. */
-    val policzone: Int = 0,
-    val ostatni: OstatniWynik? = null,
-    /** Ostatnio zamknięta pozycja, póki da się ją cofnąć. Bufor jej nie daje. */
-    val doCofniecia: PozycjaDoLiczenia? = null,
-)
-
-/** Nowa lista z serwera, w jego kolejności. Licznik sesji zostaje. */
-fun StanLiczenia.zListy(pozycje: List<PozycjaDoLiczenia>): StanLiczenia =
-    copy(kolejka = pozycje, krok = KrokLiczenia.SKANUJ)
-
-val StanLiczenia.biezaca: PozycjaDoLiczenia? get() = kolejka.firstOrNull()
-
-/** Lista wyczerpana: „Na dziś koniec". */
-val StanLiczenia.koniec: Boolean get() = kolejka.isEmpty()
-
-/**
- * Bieżąca pozycja idzie na koniec kolejki.
- *
- * Krok wraca do SKANUJ także przy przeliczeniu. Do pominiętej pozycji
- * człowiek wraca później i może stać przy innej półce, więc skan ma ją
- * potwierdzić od nowa.
- */
-fun StanLiczenia.pomin(): StanLiczenia {
-    if (kolejka.isEmpty()) return this
-    return copy(kolejka = kolejka.drop(1) + kolejka.first(), krok = KrokLiczenia.SKANUJ)
-}
-
-/** Skan potwierdził towar. Przeliczenie zostaje przeliczeniem. */
-fun StanLiczenia.potwierdz(): StanLiczenia =
-    if (krok == KrokLiczenia.SKANUJ && kolejka.isNotEmpty()) copy(krok = KrokLiczenia.POLICZ) else this
 
 /**
  * Rodzaj wyniku z odpowiedzi serwera.
@@ -132,49 +88,6 @@ fun opisWyniku(o: OstatniWynik): String = when (o.rodzaj) {
 }
 
 /**
- * Stan po odpowiedzi serwera.
- *
- * Przy prośbie o przeliczenie pozycja ZOSTAJE i nie wymaga drugiego skanu:
- * człowiek nadal stoi przy tej samej półce, a skan niczego by nie dodał.
- *
- * Odpowiedź dla innego towaru niż bieżący nie zmienia nic. Taka może
- * przyjść tylko spóźniona, a przestawiłaby kolejkę pod palcem.
- */
-fun StanLiczenia.poZapisie(w: WynikLiczenia, ilosc: Double? = null): StanLiczenia {
-    val p = biezaca ?: return this
-    if (p.twId != w.twId) return this
-    val ostatni = ostatniWynik(p.symbol, w, ilosc, p.unit)
-    return if (ostatni.rodzaj == RodzajWyniku.PRZELICZ) {
-        copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni, doCofniecia = null)
-    } else {
-        copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni, doCofniecia = p)
-    }
-}
-
-/**
- * Stan po zapisie do bufora offline. Pozycja zamyka się jak po wyniku:
- * człowiek idzie dalej, a liczba dotrze z bufora. Prośby o przeliczenie
- * nie będzie, bo serwer nie prosi o nią przy wyniku z bufora.
- */
-fun StanLiczenia.poZapisieWKolektorze(twId: Long): StanLiczenia {
-    val p = biezaca ?: return this
-    if (p.twId != twId) return this
-    val ostatni = OstatniWynik(p.symbol, RodzajWyniku.W_KOLEKTORZE)
-    return copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni, doCofniecia = null)
-}
-
-/**
- * Ciało zapisu. Zadanie biura jedzie także przy drugim liczeniu, bo
- * dopiero liczenie ostateczne zamyka je po stronie serwera.
- */
-fun cialoZapisu(p: PozycjaDoLiczenia, ilosc: Double): LiczenieBody =
-    LiczenieBody(twId = p.twId, ilosc = ilosc, zadanieId = p.zadanieId)
-
-/** Adresy półek jako lista. Serwer rozdziela je spacją. */
-fun adresy(p: PozycjaDoLiczenia): List<String> =
-    p.lokalizacja.split(' ', '\t', '\n').map { it.trim() }.filter { it.isNotEmpty() }
-
-/**
  * Czy kod należy do tej pozycji: EAN albo symbol.
  *
  * Wielkość liter i spacje nie mają znaczenia, bo symbol bywa wpisany
@@ -184,9 +97,6 @@ fun adresy(p: PozycjaDoLiczenia): List<String> =
  * `false` nie znaczy jeszcze „zły towar". Serwer zna aliasy kodów, więc
  * ekran pyta go, zanim pokaże błąd.
  */
-fun kodPasuje(p: PozycjaDoLiczenia, kod: String): Boolean = kodPasujeDo(p.symbol, p.ean, kod)
-
-/** To samo dopasowanie dla towaru z kartoteki regału. */
 fun kodPasuje(p: PozycjaRegalu, kod: String): Boolean = kodPasujeDo(p.symbol, p.ean, kod)
 
 /** To samo dopasowanie dla liczenia przy okazji. */
@@ -235,31 +145,6 @@ fun bladIlosci(tekst: String): String? {
  */
 fun zapisDozwolony(krok: KrokLiczenia, pusto: Boolean): Boolean =
     pusto || krok != KrokLiczenia.SKANUJ
-
-/* ── Cofnięcie pomyłkowej liczby ────────────────────────────────────────────
-   Serwer cofa swoje świeże liczenie (`cofnijLiczenie` w serwisie liczenia).
-   Kolektor wraca wtedy do tej pozycji w kroku liczby, bez skanu: człowiek
-   stoi przy tej samej półce, bo pomyłkę widać od razu w linii „poprzednio".
-
-   COFNIJ TYLKO W KROKU SKANU. W kroku liczby stoi już następny towar
-   i jego liczba, a przełączenie wyrzuciłoby ją po cichu.                 */
-
-val StanLiczenia.mozeCofnac: Boolean get() = doCofniecia != null && krok == KrokLiczenia.SKANUJ
-
-/** Ciało cofnięcia z listy. Liczenie z listy nie ma regału. */
-fun cialoCofniecia(p: PozycjaDoLiczenia): CofnijLiczenieBody = CofnijLiczenieBody(twId = p.twId)
-
-/** Stan po cofnięciu na serwerze: pozycja wraca na początek, do liczby. */
-fun StanLiczenia.poCofnieciu(): StanLiczenia {
-    val p = doCofniecia ?: return this
-    return copy(
-        kolejka = listOf(p) + kolejka.filter { it.twId != p.twId },
-        krok = KrokLiczenia.POLICZ,
-        policzone = (policzone - 1).coerceAtLeast(0),
-        ostatni = null,
-        doCofniecia = null,
-    )
-}
 
 /** Linia „poprzednio" z zapisaną liczbą, żeby literówkę dało się zobaczyć. */
 fun opisPoprzednio(o: OstatniWynik): String {

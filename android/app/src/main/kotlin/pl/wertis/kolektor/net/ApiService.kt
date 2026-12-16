@@ -509,9 +509,6 @@ interface ApiService {
        Zapis idzie najpierw wprost, bo odpowiedź decyduje, co dalej: zgadza
        się, policz jeszcze raz albo różnica dla biura. Dopiero awaria sieci
        odkłada wynik do bufora, z chwilą liczenia (`ui/liczenie/ZapisLiczenia.kt`). */
-    @GET("api/liczenie/lista")
-    suspend fun listaDoLiczenia(@Query("limit") limit: Int = 20): pl.wertis.kolektor.core.net.ListaDoLiczenia
-
     /** Towary na regale, bez stanów. Retrofit sam koduje kod regału w ścieżce. */
     @GET("api/liczenie/regal/{kod}")
     suspend fun listaRegalu(@Path("kod") kod: String): pl.wertis.kolektor.core.net.ListaRegalu

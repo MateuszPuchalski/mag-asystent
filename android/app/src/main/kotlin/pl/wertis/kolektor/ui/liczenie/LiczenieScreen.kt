@@ -35,16 +35,12 @@ import pl.wertis.kolektor.core.liczenie.PoleIlosci
 import pl.wertis.kolektor.core.liczenie.ReakcjaNaTowar
 import pl.wertis.kolektor.core.liczenie.OstatniWynik
 import pl.wertis.kolektor.core.liczenie.RodzajWyniku
-import pl.wertis.kolektor.core.liczenie.StanLiczenia
 import pl.wertis.kolektor.core.liczenie.StanRegalu
-import pl.wertis.kolektor.core.liczenie.adresy
 import pl.wertis.kolektor.core.liczenie.biezaca
 import pl.wertis.kolektor.core.liczenie.biezacaSpozaRegalu
 import pl.wertis.kolektor.core.liczenie.bladIlosci
-import pl.wertis.kolektor.core.liczenie.cialoZapisu
 import pl.wertis.kolektor.core.liczenie.cialoZapisuRegalu
 import pl.wertis.kolektor.core.liczenie.iloscLiczenia
-import pl.wertis.kolektor.core.liczenie.kodPasuje
 import pl.wertis.kolektor.core.liczenie.maLiczbe
 import pl.wertis.kolektor.core.liczenie.opisPotwierdzeniaZmiany
 import pl.wertis.kolektor.core.liczenie.opisLicznika
@@ -56,7 +52,6 @@ import pl.wertis.kolektor.core.liczenie.poCofnieciu
 import pl.wertis.kolektor.core.liczenie.cialoCofniecia
 import pl.wertis.kolektor.core.liczenie.mozeCofnac
 import pl.wertis.kolektor.core.liczenie.pomin
-import pl.wertis.kolektor.core.liczenie.potwierdz
 import pl.wertis.kolektor.core.liczenie.poZapisie
 import pl.wertis.kolektor.core.liczenie.poZapisieWKolektorze
 import pl.wertis.kolektor.core.liczenie.plusJeden
@@ -67,13 +62,10 @@ import pl.wertis.kolektor.core.liczenie.regalZListy
 import pl.wertis.kolektor.core.liczenie.spozaRegalu
 import pl.wertis.kolektor.core.liczenie.wpisane
 import pl.wertis.kolektor.core.liczenie.wybierz
-import pl.wertis.kolektor.core.liczenie.zablokowany
 import pl.wertis.kolektor.core.liczenie.zapisDozwolony
 import pl.wertis.kolektor.core.liczenie.zawiera
-import pl.wertis.kolektor.core.liczenie.zListy
 import pl.wertis.kolektor.core.liczenie.znajdz
 import pl.wertis.kolektor.core.net.ApiError
-import pl.wertis.kolektor.core.net.PozycjaDoLiczenia
 import pl.wertis.kolektor.core.net.PozycjaRegalu
 import pl.wertis.kolektor.core.net.ScanResult
 import pl.wertis.kolektor.core.scan.ScanKind
@@ -81,7 +73,6 @@ import pl.wertis.kolektor.net.apiCall
 import pl.wertis.kolektor.scan.ScanHandlerEffect
 import pl.wertis.kolektor.ui.components.LoadingRow
 import pl.wertis.kolektor.ui.components.OutlineButton
-import pl.wertis.kolektor.ui.components.PrimaryButton
 import pl.wertis.kolektor.ui.components.WIcons
 import pl.wertis.kolektor.ui.components.WertisTextField
 import pl.wertis.kolektor.ui.product.ZdjecieKartoteki
@@ -93,34 +84,35 @@ import pl.wertis.kolektor.ui.theme.AmberLine
 import pl.wertis.kolektor.ui.theme.BarlowCond
 import pl.wertis.kolektor.ui.theme.CardBorder
 import pl.wertis.kolektor.ui.theme.CardWhite
-import pl.wertis.kolektor.ui.theme.Destructive
 import pl.wertis.kolektor.ui.theme.Ink
 import pl.wertis.kolektor.ui.theme.InkMute
 import pl.wertis.kolektor.ui.theme.InkSoft
 import pl.wertis.kolektor.ui.theme.cardSurface
 
 /* ── Liczenie cykliczne: inwentaryzacja bez zatrzymania magazynu ───────────
-   Hala liczy kilkanaście towarów dziennie, w przerwach zwykłej pracy.
-   Przebieg jednej pozycji idzie za ruchem człowieka (ergonomia, punkt 1):
-   adres, skan towaru, liczba, zapis, następna pozycja.
+   Hala liczy w przerwach zwykłej pracy, regał po regale.
+   Przebieg idzie za ruchem człowieka (ergonomia, punkt 1):
+   etykieta regału, skan towaru, liczba, zapis, następny towar.
 
    LICZENIE NA ŚLEPO. Ekran nigdy nie pokazuje stanu ani oczekiwanej liczby.
    Dlatego skan tutaj NIE otwiera karty towaru: karta pokazuje stan.
    Każdy skan zostaje na tym ekranie, także zły.
 
+   ZACZYNA SIĘ OD ETYKIETY REGAŁU, a nie od listy z adresami. Człowiek
+   i tak stoi przy jakimś regale; lista kazała mu iść tam, gdzie go nie ma.
+   Etykieta innego regału przenosi liczenie na niego, bez trybów
+   i przycisków (punkt 3), tak jak w `ScanRouter`.
+
    SKANER PRZED KLAWIATURĄ (punkt 5). Pole ilości pojawia się dopiero po
    skanie, który potwierdza właściwy towar. Bez tego liczba trafiłaby pod
    towar z sąsiedniej półki i nikt by tego nie zauważył.
 
-   TRYB REGAŁU WŁĄCZA SKAN ETYKIETY REGAŁU, nie przycisk na wejściu.
-   Dwa przyciski na starcie to pytanie „co chcesz robić" przy każdym
-   wejściu (punkt 5). Skan niesie zamiar sam, tak jak w `ScanRouter`
-   (punkt 3), i nie wymaga celowania kciukiem w rękawicy. Lista na dziś
-   czeka w pamięci i wraca jednym dotknięciem.
-
    W KROKU LICZBY SKAN LICZY SZTUKI. Każdy kolejny skan tego samego towaru
-   to +1, a PUSTO zapisuje zero bez klawiatury. Reguły: `IloscSkanami.kt`.
-   Bez sieci liczba idzie do bufora i ekran prowadzi dalej.
+   to +1. Reguły: `IloscSkanami.kt`. Bez sieci liczba idzie do bufora
+   i ekran prowadzi dalej.
+
+   PROŚBA O PRZELICZENIE NIE ZAMYKA EKRANU. Człowiek może przeliczyć od razu
+   albo zeskanować inny towar; pozycja wraca do kolejki regału.
 
    Po zapisie ekran sam przechodzi do następnej pozycji. Wynik zostaje
    w linii „poprzednio", bo toast znika, zanim człowiek zejdzie z drabiny
@@ -129,12 +121,9 @@ import pl.wertis.kolektor.ui.theme.cardSurface
 @Composable
 fun LiczenieScreen(graph: AppGraph) {
     val scope = rememberCoroutineScope()
-    var stan by remember { mutableStateOf(StanLiczenia()) }
-    /** Tryb regału; `null` znaczy listę na dziś. Lista zostaje nietknięta obok. */
+    /** Regał, przy którym człowiek stoi; `null` do pierwszego skanu etykiety. */
     var regal by remember { mutableStateOf<StanRegalu?>(null) }
-    var ladowanie by remember { mutableStateOf(true) }
     var ladowanieRegalu by remember { mutableStateOf(false) }
-    var bladListy by remember { mutableStateOf<String?>(null) }
     /** Błąd bieżącego kroku: zły skan albo odmowa zapisu. Zostaje do następnej czynności. */
     var blad by remember { mutableStateOf<String?>(null) }
     var pole by remember { mutableStateOf(PoleIlosci()) }
@@ -159,30 +148,10 @@ fun LiczenieScreen(graph: AppGraph) {
         wpisKodu = false
     }
 
-    suspend fun wczytaj() {
-        ladowanie = true
-        try {
-            stan = stan.zListy(apiCall { graph.api.listaDoLiczenia() }.pozycje)
-            bladListy = null
-            blad = null
-            czyscKrok()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ApiError) {
-            bladListy = e.message ?: "Serwer nie oddał listy do liczenia"
-        } catch (e: Exception) {
-            bladListy = "Brak połączenia z serwerem. Dotknij SPRÓBUJ JESZCZE RAZ"
-        } finally {
-            ladowanie = false
-        }
-    }
-
-    LaunchedEffect(Unit) { wczytaj() }
-
     /* Flaga zdjęć z karty bieżącego towaru. Z karty bierzemy WYŁĄCZNIE ją:
        karta niesie stany, a liczenie jest ślepe. Nic innego nie trafia
        do stanu ekranu. */
-    val twIdBiezacy = regal?.biezaca?.twId ?: stan.biezaca?.twId
+    val twIdBiezacy = regal?.biezaca?.twId
     LaunchedEffect(twIdBiezacy) {
         val id = twIdBiezacy ?: return@LaunchedEffect
         if (mozeDodacZdjecie != null) return@LaunchedEffect
@@ -200,13 +169,6 @@ fun LiczenieScreen(graph: AppGraph) {
         blad = tekst
     }
 
-    fun potwierdzony() {
-        graph.feedback.beep(true)
-        blad = null
-        czyscKrok()
-        stan = stan.potwierdz()
-    }
-
     /** Skan tego samego towaru w kroku liczby: jedna sztuka więcej, z krótkim sygnałem. */
     fun plusJeden() {
         val nowe = pole.plusJeden()
@@ -219,9 +181,6 @@ fun LiczenieScreen(graph: AppGraph) {
         czekaNaZmiane = null
         graph.feedback.beep(true)
     }
-
-    fun przeliczNajpierw(r: StanRegalu) =
-        zlySkan("Najpierw policz jeszcze raz ${r.biezaca?.symbol.orEmpty()} albo dotknij POMIŃ")
 
     suspend fun wczytajRegal(kod: String) {
         ladowanieRegalu = true
@@ -243,7 +202,6 @@ fun LiczenieScreen(graph: AppGraph) {
 
     /**
      * Etykieta regału: wejście w tryb regału albo przejście na następny.
-     * Przy prośbie o przeliczenie skan nie przełącza, patrz `LiczenieRegalu.kt`.
      * Liczba w polu też nie przepada po cichu: chroni ją ostrzeżenie.
      */
     fun naRegal(kod: String) {
@@ -252,10 +210,6 @@ fun LiczenieScreen(graph: AppGraph) {
             return
         }
         regal?.let { r ->
-            if (r.zablokowany) {
-                przeliczNajpierw(r)
-                return
-            }
             if (r.krok != KrokLiczenia.SKANUJ && pole.maLiczbe) {
                 zlySkan("W polu stoi ${pole.tekst} dla ${r.biezaca?.symbol.orEmpty()}. Zapisz albo wyczyść pole, potem zeskanuj regał")
                 return
@@ -273,7 +227,6 @@ fun LiczenieScreen(graph: AppGraph) {
         val r = regal ?: return
         when (r.reakcjaNaTowar(twId, pole, czekaNaZmiane)) {
             ReakcjaNaTowar.PLUS_JEDEN -> plusJeden()
-            ReakcjaNaTowar.ZABLOKOWANY -> przeliczNajpierw(r)
             ReakcjaNaTowar.POTWIERDZ_ZMIANE -> {
                 czekaNaZmiane = twId
                 zlySkan(opisPotwierdzeniaZmiany(r.biezaca?.symbol.orEmpty(), pole, symbol))
@@ -333,76 +286,9 @@ fun LiczenieScreen(graph: AppGraph) {
         }
     }
 
-    /**
-     * Kod przy pozycji listy. Najpierw porównanie lokalne, bo jest natychmiast.
-     * Dopiero gdy nie pasuje, pytamy serwer: zna aliasy kodów, których
-     * pozycja listy nie niesie.
-     *
-     * W kroku SKANUJ skan potwierdza towar. W kroku liczby ten sam towar
-     * dodaje sztukę, a inny jest pomyłką ręki i niczego nie zmienia.
-     */
-    fun sprawdzKod(kod: String, reczny: Boolean) {
-        val p = stan.biezaca ?: return
-        val wKrokuIlosci = stan.krok != KrokLiczenia.SKANUJ
-        if (kodPasuje(p, kod)) {
-            if (wKrokuIlosci) plusJeden() else potwierdzony()
-            return
-        }
-        if (sprawdzanieKodu) {
-            graph.feedback.beep(false)
-            return
-        }
-        sprawdzanieKodu = true
-        val krokPrzed = stan.krok
-        scope.launch {
-            try {
-                val r = apiCall { graph.api.scan(kod, if (reczny) "1" else null, "liczenie") }
-                // człowiek mógł w tym czasie pominąć pozycję albo ją zapisać
-                if (regal != null || stan.biezaca?.twId != p.twId || stan.krok != krokPrzed) return@launch
-                when (r) {
-                    is ScanResult.Product ->
-                        when {
-                            r.card.id != p.twId && wKrokuIlosci ->
-                                zlySkan("To inny towar: ${r.card.sym}. Liczba ${p.symbol} się nie zmieniła. Liczysz dalej albo dotknij POMIŃ")
-                            r.card.id != p.twId ->
-                                zlySkan("To inny towar: ${r.card.sym}. Tu liczysz ${p.symbol}. Zeskanuj go albo dotknij POMIŃ")
-                            wKrokuIlosci -> plusJeden()
-                            else -> potwierdzony()
-                        }
-                    // wpisany z ręki kod regału przełącza tak samo jak zeskanowany
-                    is ScanResult.Location -> naRegal(r.code)
-                    is ScanResult.Search ->
-                        zlySkan("Kod pasuje do kilku towarów. Zeskanuj kod kreskowy z opakowania")
-                    is ScanResult.NotFound ->
-                        zlySkan("Nieznany kod: ${r.code}. Zeskanuj kod na towarze ${p.symbol}")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                zlySkan("Brak połączenia z serwerem. Zeskanuj towar jeszcze raz")
-            } finally {
-                sprawdzanieKodu = false
-            }
-        }
-    }
-
     fun pomin() {
         if (zapisywanie) return
-        val r = regal
-        if (r != null) regal = r.pomin() else stan = stan.pomin()
-        blad = null
-        czyscKrok()
-    }
-
-    fun wrocDoListy() {
-        if (zapisywanie) return
-        regal?.let { r ->
-            if (r.zablokowany) {
-                przeliczNajpierw(r)
-                return
-            }
-        }
-        regal = null
+        regal = regal?.pomin() ?: return
         blad = null
         czyscKrok()
     }
@@ -425,25 +311,15 @@ fun LiczenieScreen(graph: AppGraph) {
 
     /** @param pusto przycisk PUSTO: zero bez klawiatury, bez czytania pola. */
     fun zapisz(pusto: Boolean = false) {
-        val r = regal
-        val krok = r?.krok ?: stan.krok
-        if (zapisywanie || !zapisDozwolony(krok, pusto)) return
+        val r = regal ?: return
+        if (zapisywanie || !zapisDozwolony(r.krok, pusto)) return
         val tekst = if (pusto) "0" else pole.tekst
         bladIlosci(tekst)?.let { zlySkan(it); return }
         val ilosc = iloscLiczenia(tekst) ?: return
-        val twId: Long
-        val symbol: String
-        val cialo = if (r != null) {
-            val p = r.biezaca ?: return
-            twId = p.twId
-            symbol = p.symbol
-            cialoZapisuRegalu(r.kod, p, ilosc)
-        } else {
-            val p = stan.biezaca ?: return
-            twId = p.twId
-            symbol = p.symbol
-            cialoZapisu(p, ilosc)
-        }
+        val p = r.biezaca ?: return
+        val twId = p.twId
+        val symbol = p.symbol
+        val cialo = cialoZapisuRegalu(r.kod, p, ilosc)
         val liczonoAt = System.currentTimeMillis()
         zapisywanie = true
         blad = null
@@ -452,22 +328,14 @@ fun LiczenieScreen(graph: AppGraph) {
                 when (val z = zapiszLubZbuforuj(graph, cialo, liczonoAt)) {
                     is ZapisLiczenia.Serwer -> {
                         val w = z.wynik
-                        if (r != null) {
-                            // odpowiedź dla regału, z którego człowiek już zszedł, nie rusza nowego
-                            regal = regal?.let { if (it.kod == r.kod) it.poZapisie(w, ilosc) else it }
-                        } else {
-                            stan = stan.poZapisie(w, ilosc)
-                        }
+                        // odpowiedź dla regału, z którego człowiek już zszedł, nie rusza nowego
+                        regal = regal?.let { if (it.kod == r.kod) it.poZapisie(w, ilosc) else it }
                         sygnal(ostatniWynik(symbol, w))
                     }
                     ZapisLiczenia.WKolektorze -> {
                         /* Bez sieci człowiek idzie dalej. Liczba czeka w buforze,
                            a ekran mówi to wprost, żeby nikt nie liczył drugi raz. */
-                        if (r != null) {
-                            regal = regal?.let { if (it.kod == r.kod) it.poZapisieWKolektorze(twId) else it }
-                        } else {
-                            stan = stan.poZapisieWKolektorze(twId)
-                        }
+                        regal = regal?.let { if (it.kod == r.kod) it.poZapisieWKolektorze(twId) else it }
                         sygnal(OstatniWynik(symbol, RodzajWyniku.W_KOLEKTORZE))
                     }
                 }
@@ -489,23 +357,14 @@ fun LiczenieScreen(graph: AppGraph) {
      */
     fun cofnij() {
         if (zapisywanie || cofanie) return
-        val r = regal
-        val cialo = if (r != null) {
-            if (!r.mozeCofnac) return
-            r.cialoCofniecia(r.doCofniecia ?: return)
-        } else {
-            if (!stan.mozeCofnac) return
-            cialoCofniecia(stan.doCofniecia ?: return)
-        }
+        val r = regal ?: return
+        if (!r.mozeCofnac) return
+        val cialo = r.cialoCofniecia(r.doCofniecia ?: return)
         cofanie = true
         scope.launch {
             try {
                 apiCall { graph.api.cofnijLiczenie(cialo) }
-                if (r != null) {
-                    regal = regal?.let { if (it.kod == r.kod) it.poCofnieciu() else it }
-                } else {
-                    stan = stan.poCofnieciu()
-                }
+                regal = regal?.let { if (it.kod == r.kod) it.poCofnieciu() else it }
                 graph.feedback.beep(true)
                 blad = null
                 czyscKrok()
@@ -538,12 +397,9 @@ fun LiczenieScreen(graph: AppGraph) {
             kodNaRegale(scan.code, reczny = false)
             return@ScanHandlerEffect true
         }
-        if (stan.biezaca == null) {
-            graph.feedback.beep(false)
-            graph.effects.toast("Lista na dziś jest pusta. Zeskanuj etykietę regału, żeby policzyć regał")
-            return@ScanHandlerEffect true
-        }
-        if (zapisywanie) graph.feedback.beep(false) else sprawdzKod(scan.code, reczny = false)
+        /* Bez regału towar nie ma adresu, pod którym liczba by się zapisała.
+           Wpisany z ręki kod regału też przechodzi przez `naRegal`. */
+        zlySkan("To kod towaru. Najpierw zeskanuj etykietę regału, przy którym stoisz")
         true
     }
 
@@ -580,7 +436,7 @@ fun LiczenieScreen(graph: AppGraph) {
         },
     )
 
-    /* Ten sam porządek w obu trybach: gdzie jestem, co liczę, co teraz robię,
+    /* Stały porządek: gdzie jestem, co liczę, co teraz robię,
        a na dole to, czego zwykle się nie dotyka. Jedna wyróżniona karta,
        czyli czynność, żeby wzrok wracał w jedno miejsce (punkt 6). */
     Column(
@@ -599,18 +455,13 @@ fun LiczenieScreen(graph: AppGraph) {
                 czynnosci = czynnosci,
                 zdjecie = zdjecie,
                 onKod = { kodNaRegale(it, reczny = true) },
-                onWroc = ::wrocDoListy,
             )
         } else {
-            TrybListy(
-                stan = stan,
-                ladowanie = ladowanie,
-                bladListy = bladListy,
-                props = props,
-                czynnosci = czynnosci,
-                zdjecie = zdjecie,
-                onOdswiez = { scope.launch { wczytaj() } },
-                onKod = { sprawdzKod(it, reczny = true) },
+            StartRegalu(
+                blad = blad,
+                wpisKodu = wpisKodu,
+                onWpisKodu = { wpisKodu = !wpisKodu },
+                onKod = ::naRegal,
             )
         }
     }
@@ -631,7 +482,7 @@ fun LiczenieScreen(graph: AppGraph) {
     }
 }
 
-/** Czynności kroku, wspólne dla listy i regału. Jedna paczka zamiast sześciu parametrów. */
+/** Czynności kroku. Jedna paczka zamiast dziewięciu parametrów. */
 private class Czynnosci(
     val wpisKodu: Boolean,
     val onWpisKodu: () -> Unit,
@@ -644,92 +495,71 @@ private class Czynnosci(
     val onMinusJeden: () -> Unit,
 )
 
-@Composable
-private fun TrybListy(
-    stan: StanLiczenia,
-    ladowanie: Boolean,
-    bladListy: String?,
-    props: KrokProps,
-    czynnosci: Czynnosci,
-    zdjecie: @Composable (Long, String, String) -> Unit,
-    onOdswiez: () -> Unit,
-    onKod: (String) -> Unit,
-) {
-    val p = stan.biezaca
-    when {
-        ladowanie && p == null -> LoadingRow("Wczytuję listę do liczenia…")
-        bladListy != null && p == null -> {
-            Text(bladListy, color = Destructive, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            OutlineButton("SPRÓBUJ JESZCZE RAZ", modifier = Modifier.fillMaxWidth(), onClick = onOdswiez)
-            PodpowiedzRegalu()
-        }
-        p == null -> {
-            props.blad?.let { KomunikatBledu(it) }
-            NaDzisKoniec(stan, ladowanie, onOdswiez)
-            PodpowiedzRegalu()
-        }
-        else -> {
-            PasekKontekstu(
-                etykieta = null,
-                tytul = null,
-                licznik = "Lista na dziś · zostało ${stan.kolejka.size} · policzone ${stan.policzone}",
-                ostatni = stan.ostatni,
-                onCofnij = if (stan.mozeCofnac) czynnosci.onCofnij else null,
-                cofanie = czynnosci.cofanie,
-            )
-            Pozycja(p, zdjecie)
-            Czynnosc(
-                twId = p.twId,
-                unit = p.unit,
-                krok = stan.krok,
-                opisPrzeliczenia = "Liczba się nie zgadza. Policz od nowa, uważnie, każdy adres",
-                props = props,
-                czynnosci = czynnosci,
-                onKod = onKod,
-            )
-            RzadPomocniczy("POMIŃ", stan.krok == KrokLiczenia.SKANUJ, props.zapisywanie, czynnosci)
-            /* Podpowiedź uczy raz: do pierwszego zapisu w tej sesji ekranu.
-               Potem byłaby tylko kolejnym wierszem do przeczytania. */
-            if (stan.policzone == 0) PodpowiedzRegalu()
-        }
-    }
-}
-
 /**
- * Jedyna droga do trybu regału widoczna na ekranie listy. Zdanie, a nie
- * przycisk, bo czynnością jest skan. Stoi na dole i przygaszone: po półkę
- * idzie się z adresem z góry, a regał liczy się z wyboru, nie z listy.
+ * Ekran przed pierwszym regałem. Jedno polecenie, bo jest jedna czynność:
+ * skan etykiety. Wpis kodu z ręki to droga awaryjna dla zdartej etykiety.
  */
 @Composable
-private fun PodpowiedzRegalu() {
-    Text("Liczysz cały regał? Zeskanuj jego etykietę", fontSize = 14.sp, color = InkMute)
+private fun StartRegalu(blad: String?, wpisKodu: Boolean, onWpisKodu: () -> Unit, onKod: (String) -> Unit) {
+    var wpis by remember { mutableStateOf("") }
+    val fokus = remember { FocusRequester() }
+    LaunchedEffect(wpisKodu) { if (wpisKodu) runCatching { fokus.requestFocus() } }
+    Column(
+        modifier = Modifier.fillMaxWidth().cardSurface(borderColor = Amber).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(WIcons.Scan, contentDescription = null, tint = Ink, modifier = Modifier.size(32.dp))
+            Text(
+                "ZESKANUJ ETYKIETĘ REGAŁU",
+                fontFamily = BarlowCond,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 26.sp,
+                color = Ink,
+            )
+        }
+        Text("Liczysz regał, przy którym stoisz. Etykieta następnego przenosi liczenie na niego", fontSize = 14.sp, color = InkSoft)
+        blad?.let { KomunikatBledu(it) }
+        if (wpisKodu) {
+            WertisTextField(
+                value = wpis,
+                onValueChange = { wpis = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(fokus),
+                placeholder = "Kod regału z etykiety",
+                imeAction = ImeAction.Done,
+                onDone = {
+                    val kod = wpis.trim()
+                    wpis = ""
+                    if (kod.isNotEmpty()) onKod(kod)
+                },
+            )
+        }
+    }
+    OutlineButton(
+        if (wpisKodu) "SCHOWAJ WPIS" else "WPISZ KOD REGAŁU",
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onWpisKodu,
+    )
 }
 
 /**
  * Pasek „gdzie jestem": tryb, licznik i wynik poprzedniej pozycji. Bez karty,
  * bo to stan, nie polecenie. Kartę dostają tylko towar i czynność.
- * `akcja` stoi po prawej, gdzie kciuk sięga bez przekładania kolektora.
  */
 @Composable
 private fun PasekKontekstu(
-    etykieta: String?,
-    tytul: String?,
+    etykieta: String,
+    tytul: String,
     licznik: String,
     ostatni: OstatniWynik?,
     onCofnij: (() -> Unit)? = null,
     cofanie: Boolean = false,
-    akcja: (@Composable () -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(modifier = Modifier.weight(1f)) {
-                etykieta?.let { Text(it, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkSoft) }
-                tytul?.let {
-                    Text(it, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 34.sp, color = Ink)
-                }
-                Text(licznik, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkSoft)
-            }
-            akcja?.invoke()
+        Column {
+            Text(etykieta, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkSoft)
+            Text(tytul, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 34.sp, color = Ink)
+            Text(licznik, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkSoft)
         }
         ostatni?.let { LiniaPoprzednio(it, onCofnij, cofanie) }
     }
@@ -788,11 +618,8 @@ private fun TrybRegalu(
     czynnosci: Czynnosci,
     zdjecie: @Composable (Long, String, String) -> Unit,
     onKod: (String) -> Unit,
-    onWroc: () -> Unit,
 ) {
-    /* Kod regału największy, bo to on mówi, gdzie człowiek stoi. Wyjście
-       do listy siedzi obok niego, a nie pod spisem regału, gdzie trzeba
-       było przewijać. */
+    // kod regału największy, bo to on mówi, gdzie człowiek stoi
     PasekKontekstu(
         etykieta = "LICZYSZ REGAŁ",
         tytul = r.kod,
@@ -800,9 +627,6 @@ private fun TrybRegalu(
         ostatni = r.ostatni,
         onCofnij = if (r.mozeCofnac) czynnosci.onCofnij else null,
         cofanie = czynnosci.cofanie,
-        akcja = {
-            OutlineButton("LISTA NA DZIŚ", enabled = !props.zapisywanie, onClick = onWroc)
-        },
     )
     val p = r.biezaca
     if (p == null) {
@@ -814,7 +638,7 @@ private fun TrybRegalu(
             twId = p.twId,
             unit = p.unit,
             krok = r.krok,
-            opisPrzeliczenia = "Liczba się nie zgadza. Policz od nowa sztuki z tego regału, ${r.kod}",
+            opisPrzeliczenia = "Liczba się nie zgadza. Policz jeszcze raz tę półkę",
             props = props,
             czynnosci = czynnosci,
             onKod = onKod,
@@ -920,47 +744,6 @@ private fun RegalPoliczony(r: StanRegalu) {
 }
 
 /**
- * Adres pierwszy i największy: po niego człowiek idzie (punkt 2). Symbol
- * i nazwa rozstrzygają dopiero przy półce. Zlecenie biura ma własny pasek,
- * bo zmienia znaczenie pracy: ktoś czeka na tę liczbę.
- */
-@Composable
-private fun Pozycja(p: PozycjaDoLiczenia, zdjecie: @Composable (Long, String, String) -> Unit) {
-    val lista = adresy(p)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .cardSurface(
-                background = if (p.zadanieId != null) AmberBg else CardWhite,
-                borderColor = if (p.zadanieId != null) AmberLine else CardBorder,
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (p.zadanieId != null) {
-            Text("BIURO PROSI O PRZELICZENIE", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AmberInk)
-        }
-        Text(
-            if (lista.isEmpty()) "BEZ ADRESU" else lista.joinToString("  ·  "),
-            fontFamily = BarlowCond,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 36.sp,
-            lineHeight = 40.sp,
-            color = Ink,
-        )
-        /* Serwer porównuje liczbę z całym stanem na MAG, więc liczy się
-           każdy adres. Bez tego zdania druga półka wyszłaby jako brak. */
-        if (lista.size > 1) {
-            Text("Policz sztuki ze wszystkich adresów razem", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AmberInk)
-        }
-        if (lista.isEmpty()) {
-            Text("Towar nie ma adresu w kartotece. Szukaj po symbolu", fontSize = 13.sp, color = InkSoft)
-        }
-        TowarZeZdjeciem(p.twId, p.symbol, p.nazwa, zdjecie)
-    }
-}
-
-/**
  * Zdjęcie obok symbolu, bo rozpoznaje się towar wzrokiem, zanim sięgnie
  * się po skaner. Slot kartoteki ma stały rozmiar, więc tekst nie skacze.
  */
@@ -1051,27 +834,4 @@ private fun LiniaPoprzednio(o: OstatniWynik, onCofnij: (() -> Unit)? = null, cof
             OutlineButton(if (cofanie) "COFAM…" else "COFNIJ", enabled = !cofanie, onClick = onCofnij)
         }
     }
-}
-
-@Composable
-private fun NaDzisKoniec(stan: StanLiczenia, ladowanie: Boolean, onOdswiez: () -> Unit) {
-    stan.ostatni?.let { LiniaPoprzednio(it) }
-    Column(
-        modifier = Modifier.fillMaxWidth().cardSurface().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text("NA DZIŚ KONIEC", fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, color = Ink)
-        Text(
-            if (stan.policzone > 0) "Policzone na tym kolektorze: ${stan.policzone}" else "Lista do liczenia jest pusta",
-            fontSize = 14.sp,
-            color = InkSoft,
-        )
-    }
-    PrimaryButton(
-        if (ladowanie) "WCZYTUJĘ…" else "ODŚWIEŻ LISTĘ",
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !ladowanie,
-        tall = true,
-        onClick = onOdswiez,
-    )
 }

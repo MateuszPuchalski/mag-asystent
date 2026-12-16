@@ -72,9 +72,9 @@ class IloscSkanamiTest {
         assertEquals(ReakcjaNaTowar.POTWIERDZ_ZMIANE, s.reakcjaNaTowar(2, PoleIlosci().wpisane("7"), null))
     }
 
-    @Test fun `regal - przeliczenie blokuje inny towar, a biezacy dolicza`() {
+    @Test fun `regal - w przeliczeniu inny towar przelacza, a biezacy dolicza`() {
         val s = regal.wybierz(1).poZapisie(WynikLiczenia(id = 1, twId = 1, zgodne = false, przelicz = true))
-        assertEquals(ReakcjaNaTowar.ZABLOKOWANY, s.reakcjaNaTowar(2, PoleIlosci(), 2))
+        assertEquals(ReakcjaNaTowar.WYBIERZ, s.reakcjaNaTowar(2, PoleIlosci(), null))
         assertEquals(ReakcjaNaTowar.PLUS_JEDEN, s.reakcjaNaTowar(1, PoleIlosci(), null))
     }
 

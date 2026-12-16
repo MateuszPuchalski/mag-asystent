@@ -8,25 +8,6 @@ import kotlinx.serialization.Serializable
    kiedyś na ekran, a magazynier, który widzi „powinno być 12", liczy do
    dwunastu i przestaje.                                                    */
 
-/** Pozycja listy na dziś. */
-@Serializable
-data class PozycjaDoLiczenia(
-    val twId: Long,
-    val symbol: String,
-    val nazwa: String = "",
-    val ean: String? = null,
-    val unit: String = "",
-    /** Adresy półek rozdzielone spacją; pusty = towar bez adresu. */
-    val lokalizacja: String = "",
-    /** Ostatnie liczenie; `null` = nie liczony nigdy. */
-    val ostatnioAt: String? = null,
-    /** Przeliczenie zlecone przez biuro; takie stoją na początku listy. */
-    val zadanieId: Long? = null,
-)
-
-@Serializable
-data class ListaDoLiczenia(val pozycje: List<PozycjaDoLiczenia> = emptyList())
-
 /**
  * Zapis liczenia. Pola `null` nie jadą wcale (`explicitNulls = false`),
  * a serwer czyta brak i `null` tak samo.

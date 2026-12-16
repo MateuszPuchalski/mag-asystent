@@ -109,6 +109,8 @@ private fun PrzeliczenieZBiura(task: ZadanieTerenowe, onLiczenie: () -> Unit) {
         Text(task.symbol ?: "Przelicz towar", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink)
         task.nazwaTowaru?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = InkSoft) }
         task.lokalizacja?.takeIf { it.isNotBlank() }?.let { Text("Półka: $it", color = AmberInk, fontWeight = FontWeight.Bold) }
+        // liczenie startuje od etykiety regału, więc karta mówi, od czego zacząć
+        Text("Na miejscu zeskanuj etykietę regału, potem ten towar", fontSize = 13.sp, color = Ink)
         PrimaryButton("POLICZ W EKRANIE LICZENIE", modifier = Modifier.fillMaxWidth(), onClick = onLiczenie)
     }
 }

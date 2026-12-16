@@ -26,8 +26,8 @@ class LiczenieRegaluTest {
 
     private val regal = regalZListy(ListaRegalu("A01-02", listOf(poz(1, tu = true), poz(2), poz(3, inne = listOf("B01-01")))))
 
-    private fun czesc(id: Long, vararg adresy: String) =
-        WynikLiczenia(id = null, twId = id, zgodne = null, czesciowe = true, pozostaleAdresy = adresy.toList())
+    private fun czesc(id: Long, vararg pozostale: String) =
+        WynikLiczenia(id = null, twId = id, zgodne = null, czesciowe = true, pozostaleAdresy = pozostale.toList())
 
     @Test fun `policzone juz tutaj ida na koniec, licznik je liczy`() {
         assertEquals(listOf(2L, 3L), regal.kolejka.map { it.twId })
@@ -67,14 +67,16 @@ class LiczenieRegaluTest {
         assertEquals(KrokLiczenia.SKANUJ, s.krok)
     }
 
-    @Test fun `przeliczenie zostawia towar i blokuje przelaczanie`() {
+    @Test fun `przeliczenie zostawia towar, ale nie blokuje innego`() {
         val s = regal.wybierz(2).poZapisie(WynikLiczenia(id = 5, twId = 2, zgodne = false, przelicz = true))
         assertEquals(KrokLiczenia.PRZELICZ, s.krok)
         assertEquals(2L, s.biezaca?.twId)
-        assertTrue(s.zablokowany)
-        assertSame(s, s.wybierz(3))
-        assertSame(s, s.spozaRegalu(poz(9)))
-        // POMIŃ jest wyjściem i wymaga ponownego skanu
+        // skan innego towaru przełącza, a porzucony czeka w kolejce zaraz za nim
+        val inny = s.wybierz(3)
+        assertEquals(listOf(3L, 2L), inny.kolejka.map { it.twId })
+        assertEquals(KrokLiczenia.POLICZ, inny.krok)
+        assertTrue(s.spozaRegalu(poz(9)).biezacaSpozaRegalu)
+        // POMIŃ wymaga ponownego skanu
         val p = s.pomin()
         assertEquals(KrokLiczenia.SKANUJ, p.krok)
         assertEquals(3L, p.biezaca?.twId)

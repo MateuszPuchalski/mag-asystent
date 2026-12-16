@@ -10,7 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.ListaRegalu
-import pl.wertis.kolektor.core.net.PozycjaDoLiczenia
 import pl.wertis.kolektor.core.net.PozycjaRegalu
 import pl.wertis.kolektor.core.net.PrzyOkazjiOdp
 import pl.wertis.kolektor.core.net.WertisJson
@@ -67,17 +66,6 @@ class PrzyOkazjiTest {
         val json = Json { ignoreUnknownKeys = true }
         assertEquals(PrzyOkazjiOdp(true, "zlecenie"), json.decodeFromString(PrzyOkazjiOdp.serializer(), """{"policz":true,"powod":"zlecenie"}"""))
         assertEquals(PrzyOkazjiOdp(false, null), json.decodeFromString(PrzyOkazjiOdp.serializer(), """{"policz":false,"powod":null}"""))
-    }
-
-    @Test fun `lista - zapis w kolektorze zamyka pozycje bez przeliczenia`() {
-        val s = StanLiczenia().zListy(listOf(PozycjaDoLiczenia(1, "S1"), PozycjaDoLiczenia(2, "S2"))).potwierdz()
-        val z = s.poZapisieWKolektorze(1)
-        assertEquals(listOf(2L), z.kolejka.map { it.twId })
-        assertEquals(1, z.policzone)
-        assertEquals(RodzajWyniku.W_KOLEKTORZE, z.ostatni?.rodzaj)
-        assertEquals(ZAPISANE_W_KOLEKTORZE, opisWyniku(z.ostatni!!))
-        // spóźnione zamknięcie innego towaru nic nie rusza
-        assertEquals(s, s.poZapisieWKolektorze(9))
     }
 
     @Test fun `regal - zapis w kolektorze zamyka pozycje na tym regale`() {
