@@ -84,4 +84,12 @@ class IloscSkanamiTest {
         assertTrue(t.contains("4"))
         assertTrue(t.contains("Zeskanuj S2 jeszcze raz"))
     }
+
+    @Test fun `minus jeden cofa podwojny skan, a liczby z klawiatury nie rusza`() {
+        val trzy = PoleIlosci().plusJeden().plusJeden().plusJeden()
+        assertEquals(PoleIlosci("2", 2), trzy.minusJeden())
+        assertEquals(PoleIlosci(), PoleIlosci().plusJeden().minusJeden())
+        val wpisane = PoleIlosci().wpisane("7")
+        assertSame(wpisane, wpisane.minusJeden())
+    }
 }

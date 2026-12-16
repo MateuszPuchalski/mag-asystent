@@ -524,6 +524,12 @@ interface ApiService {
         @Header("x-buffered-user") bufferedUser: String? = null,
     ): pl.wertis.kolektor.core.net.WynikLiczenia
 
+    /** Cofnięcie własnej, świeżej liczby. Bez bufora: kto cofa, ten jest w sieci teraz. */
+    @POST("api/liczenie/cofnij")
+    suspend fun cofnijLiczenie(
+        @Body body: pl.wertis.kolektor.core.net.CofnijLiczenieBody,
+    ): pl.wertis.kolektor.core.net.CofniecieLiczenia
+
     /** Czy policzyć towar przy okazji odłożenia na ten adres. Czysty odczyt. */
     @GET("api/liczenie/przy-okazji")
     suspend fun przyOkazji(

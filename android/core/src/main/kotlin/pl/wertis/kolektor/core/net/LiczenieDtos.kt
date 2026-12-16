@@ -95,3 +95,14 @@ data class ListaRegalu(val kod: String = "", val pozycje: List<PozycjaRegalu> = 
  */
 @Serializable
 data class PrzyOkazjiOdp(val policz: Boolean = false, val powod: String? = null)
+
+/** Cofnięcie własnego, świeżego liczenia. `lokalizacja` tylko przy regale. */
+@Serializable
+data class CofnijLiczenieBody(
+    val twId: Long,
+    val lokalizacja: String? = null,
+)
+
+/** Co cofnął serwer: całe liczenie albo część z jednego regału. */
+@Serializable
+data class CofniecieLiczenia(val cofnieto: String = "")

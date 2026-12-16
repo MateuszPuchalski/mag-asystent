@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.wertis.kolektor.core.net.CofnijLiczenieBody
 import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.ListaDoLiczenia
 import pl.wertis.kolektor.core.net.PozycjaDoLiczenia
@@ -156,5 +157,35 @@ class LiczenieTest {
         assertFalse(zapisDozwolony(KrokLiczenia.SKANUJ, pusto = false))
         assertTrue(zapisDozwolony(KrokLiczenia.POLICZ, pusto = false))
         assertTrue(zapisDozwolony(KrokLiczenia.PRZELICZ, pusto = true))
+    }
+
+    @Test fun `cofniecie wraca do zamknietej pozycji w kroku liczby, bez skanu`() {
+        val s = StanLiczenia().zListy(lista).potwierdz().potwierdz()
+            .poZapisie(WynikLiczenia(id = 9, twId = 1, zgodne = false), ilosc = 40.0)
+        assertTrue(s.mozeCofnac)
+        assertEquals(CofnijLiczenieBody(twId = 1), cialoCofniecia(s.doCofniecia!!))
+        val c = s.poCofnieciu()
+        assertEquals(listOf(1L, 2L, 3L), c.kolejka.map { it.twId })
+        assertEquals(KrokLiczenia.POLICZ, c.krok)
+        assertEquals(0, c.policzone)
+        assertFalse(c.mozeCofnac)
+    }
+
+    @Test fun `cofnac nie mozna z bufora, po przeliczeniu ani w kroku liczby nastepnej`() {
+        val bufor = StanLiczenia().zListy(lista).potwierdz().poZapisieWKolektorze(1)
+        assertFalse(bufor.mozeCofnac)
+        val przelicz = StanLiczenia().zListy(lista).potwierdz()
+            .poZapisie(WynikLiczenia(id = 9, twId = 1, zgodne = false, przelicz = true))
+        assertFalse(przelicz.mozeCofnac)
+        val dalej = StanLiczenia().zListy(lista).potwierdz()
+            .poZapisie(WynikLiczenia(id = 9, twId = 1, zgodne = true)).potwierdz()
+        assertFalse("następny towar ma już swoją liczbę", dalej.mozeCofnac)
+    }
+
+    @Test fun `linia poprzednio pokazuje zapisana liczbe`() {
+        val s = StanLiczenia().zListy(lista).potwierdz()
+            .poZapisie(WynikLiczenia(id = 9, twId = 1, zgodne = true), ilosc = 12.0)
+        assertEquals("Poprzednio: S1 — 12 szt. · ✓ zgadza się", opisPoprzednio(s.ostatni!!))
+        assertEquals("Poprzednio: S2 — zapisane w kolektorze, czeka na sieć", opisPoprzednio(OstatniWynik("S2", RodzajWyniku.W_KOLEKTORZE)))
     }
 }

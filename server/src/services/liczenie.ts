@@ -271,6 +271,65 @@ function zapiszCzesc(
   return { ...w, czesciowe: false, pozostaleAdresy: [] };
 }
 
+/* ── COFNIĘCIE POMYŁKOWEJ LICZBY ─────────────────────────────────────────────
+   Klawisz „Gotowe" zapisuje od razu, więc literówka trafia na serwer, zanim
+   człowiek ją zobaczy. Kolektor pokazuje zapisaną liczbę i daje COFNIJ.
+
+   TYLKO SWOJE, ŚWIEŻE I NAJNOWSZE. Dziesięć minut wystarcza, żeby zauważyć
+   pomyłkę przy tej samej półce, a nie pozwala przepisywać historii. Cudzego
+   liczenia nie cofa nikt z hali: to robota biura, z uwagą przy różnicy.
+
+   Wiersz liczenia znika, ale ślad zostaje w dzienniku ze starą liczbą.
+   Części z innych regałów wracają do otwartych, bo suma była dobra poza
+   tą jedną liczbą. Część z regału, przy którym stoi człowiek, znika.
+
+   Zlecenia biura, które ta liczba zamknęła, nie otwieramy z powrotem. Biuro
+   mogło już przeczytać wynik, więc poprawka idzie przez biuro.          */
+const OKNO_COFNIECIA_MIN = 10;
+
+export function cofnijLiczenie(
+  input: { twId: number; lokalizacja?: string | null },
+  autor: { id: number; name: string },
+): { cofnieto: "liczenie" | "czesc" } {
+  const twId = Number(input.twId);
+  if (!Number.isFinite(twId)) throw new Error("Brak towaru do cofnięcia");
+  const kod = (input.lokalizacja ?? "").trim().toUpperCase();
+  const granica = new Date(Date.now() - OKNO_COFNIECIA_MIN * 60_000).toISOString();
+  const nie = `Nie ma tu Twojego liczenia z ostatnich ${OKNO_COFNIECIA_MIN} minut. Poprawkę zrobi biuro`;
+
+  const w = db().prepare(
+    `SELECT id, policzono, oczekiwano, zadanie_id, at, przez_user_id, rozliczono_at FROM liczenie_cykliczne
+     WHERE tw_id = ? AND mag_id = ? ORDER BY id DESC LIMIT 1`,
+  ).get(twId, mag()) as { id: number; policzono: number; oczekiwano: number; zadanie_id: number | null; at: string;
+    przez_user_id: number | null; rozliczono_at: string | null } | undefined;
+  if (w && w.przez_user_id === autor.id && w.at >= granica && !w.rozliczono_at) {
+    if (w.zadanie_id != null && zadanie(Number(w.zadanie_id))?.status === "wykonane") {
+      throw new Error("Ta liczba zamknęła zlecenie biura. Powiedz biuru, że liczba jest zła");
+    }
+    const zlecone = db().prepare("SELECT 1 FROM zadanie_terenowe WHERE zrodlo = ? AND zrodlo_ref = ?").get(ZRODLO, String(w.id));
+    if (zlecone) throw new Error("Biuro zleciło już przeliczenie tej liczby. Poprawkę zrobi biuro");
+    db().prepare("UPDATE liczenie_czesc SET liczenie_id = NULL WHERE liczenie_id = ?").run(w.id);
+    if (kod) usunCzesc(twId, kod, autor.id, granica);
+    db().prepare("DELETE FROM liczenie_cykliczne WHERE id = ?").run(w.id);
+    logEvent("liczenie_cofniete", autor.name, twId,
+      { liczenieId: Number(w.id), policzono: w.policzono, oczekiwano: w.oczekiwano, lokalizacja: kod || null });
+    return { cofnieto: "liczenie" };
+  }
+  if (kod && usunCzesc(twId, kod, autor.id, granica)) {
+    logEvent("liczenie_cofniete", autor.name, twId, { liczenieId: null, lokalizacja: kod });
+    return { cofnieto: "czesc" };
+  }
+  throw new Error(nie);
+}
+
+/** Otwarta część tego regału, liczona przez tę osobę po `granica`. */
+function usunCzesc(twId: number, kod: string, userId: number, granica: string): boolean {
+  return Number(db().prepare(
+    `DELETE FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND przez_user_id = ?
+       AND at >= ? AND liczenie_id IS NULL`,
+  ).run(twId, mag(), kod, userId, granica).changes) > 0;
+}
+
 /**
  * Otwarte zlecenie przeliczenia od biura, które to liczenie może zamknąć.
  * Regał liczy towar w całości, więc zlecenie nie musi czekać na listę.

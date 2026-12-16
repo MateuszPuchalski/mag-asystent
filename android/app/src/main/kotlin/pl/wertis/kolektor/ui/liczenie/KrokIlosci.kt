@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +70,8 @@ internal fun KrokIlosci(
     onZapisz: () -> Unit,
     onPusto: () -> Unit,
     naglowek: String = "✓ Ile jest ${jednostka(unit)}?",
+    /** −1 dla sztuk ze skanów; `null` chowa przycisk. */
+    onMinusJeden: (() -> Unit)? = null,
 ) {
     val fokus = remember { FocusRequester() }
     LaunchedEffect(twId, przelicz) { runCatching { fokus.requestFocus() } }
@@ -107,7 +110,20 @@ internal fun KrokIlosci(
         /* Licznik skanów słowami: człowiek słyszy sygnał, ale ma też móc
            sprawdzić wzrokiem, ile sztuk zliczył skaner, a ile wpisał palcem. */
         if (props.pole.zeSkanow > 0) {
-            Text("Ze skanów: ${props.pole.zeSkanow}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkSoft)
+            /* −1 obok licznika, nie przy ZAPISZ: podwójny skan widać właśnie
+               tutaj, a odjęcie sztuki nie może trafić w zapis. */
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Ze skanów: ${props.pole.zeSkanow}",
+                    modifier = Modifier.weight(1f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = InkSoft,
+                )
+                if (onMinusJeden != null) {
+                    OutlineButton("−1", modifier = Modifier.widthIn(min = 72.dp), enabled = !props.zapisywanie, onClick = onMinusJeden)
+                }
+            }
         }
         props.blad?.let { KomunikatBledu(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
