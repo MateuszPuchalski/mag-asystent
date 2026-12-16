@@ -331,3 +331,64 @@ test("przeliczenie zlecone przez biuro staje na początku listy i zamyka się li
   r = await app.inject({ method: "GET", url: "/api/liczenie/roznice", headers: b });
   assert.equal(r.json().roznice.length, 0, "zgodne przeliczenie zamyka różnicę bez kliknięcia biura");
 });
+
+const cofnij = (h: Record<string, string>, payload: object) => app.inject({ method: "POST", url: "/api/liczenie/cofnij", headers: h, payload });
+
+test("cofnięcie: swoja świeża liczba znika, ślad zostaje, a druga liczba liczy się od nowa", async () => {
+  const m = login("magazynier", "Marek");
+  /* Literówka: 40 zamiast 4. Pierwsza różnica prosiłaby o powtórkę, więc
+     symulujemy drugą z rzędu, która idzie już do biura. */
+  await policz(m, { twId: 2, ilosc: 40 });
+  await policz(m, { twId: 2, ilosc: 40 });
+  let r = await cofnij(m, { twId: 2 });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.deepEqual(r.json(), { cofnieto: "liczenie" });
+  const n = db().prepare("SELECT COUNT(*) AS n FROM liczenie_cykliczne").get() as { n: number };
+  assert.equal(n.n, 1, "cofa tylko najnowsze liczenie");
+  const e = db().prepare("SELECT payload FROM events WHERE type='liczenie_cofniete'").all() as Array<{ payload: string }>;
+  assert.equal(e.length, 1);
+  assert.equal(JSON.parse(e[0].payload).policzono, 40, "dziennik pamięta cofniętą liczbę");
+  r = await policz(m, { twId: 2, ilosc: 4 });
+  assert.equal(r.json().zgodne, true, r.body);
+});
+
+test("cofnięcie: nie cudze, nie stare i nie po zamkniętym zleceniu biura", async () => {
+  const m = login("magazynier", "Marek"), ola = login("magazynier", "Ola"), b = login("biuro", "Anna");
+  await policz(m, { twId: 2, ilosc: 4 });
+  let r = await cofnij(ola, { twId: 2 });
+  assert.equal(r.statusCode, 400, r.body);
+  assert.match(r.json().error, /Twojego liczenia/);
+  db().prepare("UPDATE liczenie_cykliczne SET at = '2026-01-01T00:00:00.000Z'").run();
+  r = await cofnij(m, { twId: 2 });
+  assert.equal(r.statusCode, 400, "po dziesięciu minutach poprawkę robi biuro");
+
+  await policz(m, { twId: 1, ilosc: 8 });
+  const id = (await policz(m, { twId: 1, ilosc: 8 })).json().id;
+  const zadanieId = (await app.inject({ method: "POST", url: `/api/liczenie/${id}/przelicz`, headers: b })).json().zadanie.id;
+  r = await cofnij(m, { twId: 1 });
+  assert.equal(r.statusCode, 400);
+  assert.match(r.json().error, /zleciło już przeliczenie/);
+  db().prepare("UPDATE liczenie_cykliczne SET at = '2026-01-01T00:00:00.000Z'").run();
+  r = await policz(ola, { twId: 1, ilosc: 10, zadanieId });
+  assert.equal(r.json().zgodne, true, r.body);
+  r = await cofnij(ola, { twId: 1 });
+  assert.match(r.json().error, /zamknęła zlecenie biura/);
+});
+
+test("cofnięcie przy regale: część znika, a po wyniku inne regały wracają do sumy", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 9, lokalizacja: "B02-01-01" });
+  let r = await cofnij(m, { twId: 5, lokalizacja: "b02-01-01" });
+  assert.deepEqual(r.json(), { cofnieto: "czesc" }, r.body);
+  assert.equal((db().prepare("SELECT COUNT(*) AS n FROM liczenie_czesc").get() as { n: number }).n, 0);
+
+  await policz(m, { twId: 5, ilosc: 4, lokalizacja: "B02-01-01" });
+  await policz(m, { twId: 5, ilosc: 2, lokalizacja: "A01-01-01" });
+  r = await cofnij(m, { twId: 5, lokalizacja: "A01-01-01" });
+  assert.deepEqual(r.json(), { cofnieto: "liczenie" }, r.body);
+  const czesci = db().prepare("SELECT lokalizacja, liczenie_id FROM liczenie_czesc").all() as Array<{ lokalizacja: string; liczenie_id: number | null }>;
+  assert.deepEqual(czesci.map((c) => ({ ...c })), [{ lokalizacja: "B02-01-01", liczenie_id: null }], "B02 znów otwarta, A01 do policzenia");
+  r = await policz(m, { twId: 5, ilosc: 2, lokalizacja: "A01-01-01" });
+  assert.equal(r.json().zgodne, true, r.body);
+});

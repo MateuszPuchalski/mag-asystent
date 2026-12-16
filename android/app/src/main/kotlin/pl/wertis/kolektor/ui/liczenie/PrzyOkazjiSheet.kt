@@ -32,6 +32,7 @@ import pl.wertis.kolektor.core.liczenie.bladIlosci
 import pl.wertis.kolektor.core.liczenie.cialoPrzyOkazji
 import pl.wertis.kolektor.core.liczenie.iloscLiczenia
 import pl.wertis.kolektor.core.liczenie.kodPasuje
+import pl.wertis.kolektor.core.liczenie.minusJeden
 import pl.wertis.kolektor.core.liczenie.opisPrzyOkazji
 import pl.wertis.kolektor.core.liczenie.ostatniWynik
 import pl.wertis.kolektor.core.liczenie.plusJeden
@@ -238,6 +239,10 @@ fun PrzyOkazjiSheet(graph: AppGraph, p: PozycjaPrzyOkazji, onZamknij: () -> Unit
                     onZapisz = { zapisz() },
                     onPusto = { zapisz(pusto = true) },
                     naglowek = "Ile sztuk stoi na ${p.lokalizacja}? Tylko z tej półki",
+                    onMinusJeden = {
+                        pole = pole.minusJeden()
+                        blad = null
+                    },
                 )
                 OutlineButton(
                     "NIE TERAZ",

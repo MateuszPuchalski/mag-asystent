@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { autorOperacji, sesjaZadania } from "../context.js";
 import { ROLE_BIUROWE } from "../services/users.js";
-import { listaDoLiczenia, listaRegalu, przyOkazji, rozliczRoznice, rozniceLiczenia, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
+import { cofnijLiczenie, listaDoLiczenia, listaRegalu, przyOkazji, rozliczRoznice, rozniceLiczenia, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
 
 /* Liczenie cykliczne. Liczy hala i biuro (kierownik też bywa przy półce),
    więc lista i zapis nie bramkują roli. Rozstrzyga wyłącznie biuro. */
@@ -34,6 +34,16 @@ export async function liczenieRoutes(app: FastifyInstance) {
       return zapiszLiczenie({ twId: Number(req.body?.twId), ilosc: req.body?.ilosc as number, zadanieId: req.body?.zadanieId ?? null,
         lokalizacja: req.body?.lokalizacja ?? null, liczonoAt: req.body?.liczonoAt ?? null },
         { id: a.ref ?? s.user.userId, name: a.nazwa });
+    } catch (e) { return blad(reply, e); }
+  });
+
+  /* Cofnięcie tylko z tej samej sesji, bez bufora: kto cofa, stoi przy
+     półce teraz, więc autorem jest zalogowany człowiek. */
+  app.post<{ Body: { twId?: number; lokalizacja?: string | null } }>("/api/liczenie/cofnij", async (req, reply) => {
+    const s = sesjaZadania()!;
+    try {
+      return cofnijLiczenie({ twId: Number(req.body?.twId), lokalizacja: req.body?.lokalizacja ?? null },
+        { id: s.user.userId, name: s.user.name });
     } catch (e) { return blad(reply, e); }
   });
 

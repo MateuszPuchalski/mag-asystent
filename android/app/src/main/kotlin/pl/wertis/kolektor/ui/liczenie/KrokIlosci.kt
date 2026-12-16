@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +39,9 @@ import pl.wertis.kolektor.ui.theme.InkSoft
 import pl.wertis.kolektor.ui.theme.cardSurface
 
 /* ── Krok liczby, wspólny dla listy, regału i liczenia przy okazji ─────────
-   Trzy drogi do jednej liczby, od najtańszej w rękawicy:
-   PUSTO jednym dotknięciem, skan za skanem po sztuce, klawiatura.
+   Dwie drogi do liczby: skan za skanem po sztuce albo klawiatura.
+   Zero ma własny przycisk w kroku skanu, bo pusta półka nie ma czego skanować.
+   Tutaj PUSTO zostaje tylko przy przeliczeniu, które kroku skanu nie ma.
    Reguły pola stoją w `:core`, w `liczenie/IloscSkanami.kt`.             */
 
 /** Stan kroku wspólny dla wszystkich miejsc liczenia. */
@@ -68,7 +70,9 @@ internal fun KrokIlosci(
     onIlosc: (String) -> Unit,
     onZapisz: () -> Unit,
     onPusto: () -> Unit,
-    naglowek: String = "✓ Ile jest ${jednostka(unit)}?",
+    naglowek: String = "Ile jest ${jednostka(unit)}?",
+    /** −1 dla sztuk ze skanów; `null` chowa przycisk. */
+    onMinusJeden: (() -> Unit)? = null,
 ) {
     val fokus = remember { FocusRequester() }
     LaunchedEffect(twId, przelicz) { runCatching { fokus.requestFocus() } }
@@ -107,20 +111,36 @@ internal fun KrokIlosci(
         /* Licznik skanów słowami: człowiek słyszy sygnał, ale ma też móc
            sprawdzić wzrokiem, ile sztuk zliczył skaner, a ile wpisał palcem. */
         if (props.pole.zeSkanow > 0) {
-            Text("Ze skanów: ${props.pole.zeSkanow}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkSoft)
+            /* −1 obok licznika, nie przy ZAPISZ: podwójny skan widać właśnie
+               tutaj, a odjęcie sztuki nie może trafić w zapis. */
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Ze skanów: ${props.pole.zeSkanow}",
+                    modifier = Modifier.weight(1f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = InkSoft,
+                )
+                if (onMinusJeden != null) {
+                    OutlineButton("−1", modifier = Modifier.widthIn(min = 72.dp), enabled = !props.zapisywanie, onClick = onMinusJeden)
+                }
+            }
         }
         props.blad?.let { KomunikatBledu(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            /* PUSTO obok ZAPISZ, nie w menu: pusta półka to częsty wynik,
-               a zero z klawiatury to trzy sięgnięcia. Węższe i obrysowane,
-               bo rzadsze. Gaśnie, gdy w polu stoi liczba (`pustoDostepne`). */
-            OutlineButton(
-                "PUSTO (0)",
-                modifier = Modifier.weight(1f),
-                enabled = !props.zapisywanie && props.pole.pustoDostepne,
-                tall = true,
-                onClick = onPusto,
-            )
+            /* Po skanie towar leży w ręce, więc zero nie jest odpowiedzią
+               i PUSTO tylko zabierałoby miejsce ZAPISZ. Przy przeliczeniu
+               skanu nie było, a półka mogła się opróżnić. Gaśnie, gdy w polu
+               stoi liczba (`pustoDostepne`). */
+            if (przelicz) {
+                OutlineButton(
+                    "PUSTO (0)",
+                    modifier = Modifier.weight(1f),
+                    enabled = !props.zapisywanie && props.pole.pustoDostepne,
+                    tall = true,
+                    onClick = onPusto,
+                )
+            }
             PrimaryButton(
                 if (props.zapisywanie) "ZAPISUJĘ…" else "ZAPISZ",
                 modifier = Modifier.weight(1.6f),

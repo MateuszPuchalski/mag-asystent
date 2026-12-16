@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.wertis.kolektor.core.net.CofnijLiczenieBody
 import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.ListaRegalu
 import pl.wertis.kolektor.core.net.PozycjaRegalu
@@ -161,5 +162,26 @@ class LiczenieRegaluTest {
         // stary serwer: bez nowych pól
         val stary = json.decodeFromString(WynikLiczenia.serializer(), """{"id":3,"twId":1,"zgodne":true}""")
         assertEquals(RodzajWyniku.ZGODNE, rodzajWyniku(stary))
+    }
+
+    @Test fun `cofniecie przy regale wraca do towaru i wysyla kod regalu`() {
+        val s = regal.wybierz(3).poZapisie(czesc(3, "B01-01"), ilosc = 5.0)
+        assertTrue(s.mozeCofnac)
+        assertEquals(CofnijLiczenieBody(twId = 3, lokalizacja = "A01-02"), s.cialoCofniecia(s.doCofniecia!!))
+        val c = s.poCofnieciu()
+        assertEquals(3L, c.biezaca?.twId)
+        assertEquals(KrokLiczenia.POLICZ, c.krok)
+        assertFalse(c.zrobione.any { it.twId == 3L })
+        assertFalse(c.kolejka.first().policzonoTu)
+    }
+
+    @Test fun `cofniecie towaru spoza regalu wraca do niego jako spoza`() {
+        val obcy = poz(9)
+        val s = regal.spozaRegalu(obcy).poZapisie(WynikLiczenia(id = 7, twId = 9, zgodne = true), ilosc = 1.0)
+        assertTrue(s.spoza.any { it.twId == 9L })
+        val c = s.poCofnieciu()
+        assertTrue(c.biezacaSpozaRegalu)
+        assertEquals(9L, c.biezaca?.twId)
+        assertTrue(c.spoza.isEmpty())
     }
 }

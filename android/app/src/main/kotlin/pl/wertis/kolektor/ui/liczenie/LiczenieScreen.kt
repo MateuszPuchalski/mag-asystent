@@ -50,6 +50,11 @@ import pl.wertis.kolektor.core.liczenie.opisPotwierdzeniaZmiany
 import pl.wertis.kolektor.core.liczenie.opisLicznika
 import pl.wertis.kolektor.core.liczenie.opisWyniku
 import pl.wertis.kolektor.core.liczenie.ostatniWynik
+import pl.wertis.kolektor.core.liczenie.minusJeden
+import pl.wertis.kolektor.core.liczenie.opisPoprzednio
+import pl.wertis.kolektor.core.liczenie.poCofnieciu
+import pl.wertis.kolektor.core.liczenie.cialoCofniecia
+import pl.wertis.kolektor.core.liczenie.mozeCofnac
 import pl.wertis.kolektor.core.liczenie.pomin
 import pl.wertis.kolektor.core.liczenie.potwierdz
 import pl.wertis.kolektor.core.liczenie.poZapisie
@@ -143,6 +148,7 @@ fun LiczenieScreen(graph: AppGraph) {
     var mozeDodacZdjecie by remember { mutableStateOf<Boolean?>(null) }
     var zdjecieOdswiez by remember { mutableStateOf(0) }
     var zdjecieDla by remember { mutableStateOf<Triple<Long, String, String>?>(null) }
+    var cofanie by remember { mutableStateOf(false) }
     /** Pole kodu z ręki. Schowane, bo to droga awaryjna, a pole z fokusem ucisza skaner. */
     var wpisKodu by remember { mutableStateOf(false) }
 
@@ -448,9 +454,9 @@ fun LiczenieScreen(graph: AppGraph) {
                         val w = z.wynik
                         if (r != null) {
                             // odpowiedź dla regału, z którego człowiek już zszedł, nie rusza nowego
-                            regal = regal?.let { if (it.kod == r.kod) it.poZapisie(w) else it }
+                            regal = regal?.let { if (it.kod == r.kod) it.poZapisie(w, ilosc) else it }
                         } else {
-                            stan = stan.poZapisie(w)
+                            stan = stan.poZapisie(w, ilosc)
                         }
                         sygnal(ostatniWynik(symbol, w))
                     }
@@ -473,6 +479,45 @@ fun LiczenieScreen(graph: AppGraph) {
                 zlySkan(e.message ?: "Serwer nie przyjął liczby. Dotknij POMIŃ i zgłoś to biuru")
             } finally {
                 zapisywanie = false
+            }
+        }
+    }
+
+    /**
+     * Cofnięcie ostatniej liczby. Serwer pilnuje, że to świeże liczenie tej
+     * osoby; ekran tylko wraca do pozycji w kroku liczby.
+     */
+    fun cofnij() {
+        if (zapisywanie || cofanie) return
+        val r = regal
+        val cialo = if (r != null) {
+            if (!r.mozeCofnac) return
+            r.cialoCofniecia(r.doCofniecia ?: return)
+        } else {
+            if (!stan.mozeCofnac) return
+            cialoCofniecia(stan.doCofniecia ?: return)
+        }
+        cofanie = true
+        scope.launch {
+            try {
+                apiCall { graph.api.cofnijLiczenie(cialo) }
+                if (r != null) {
+                    regal = regal?.let { if (it.kod == r.kod) it.poCofnieciu() else it }
+                } else {
+                    stan = stan.poCofnieciu()
+                }
+                graph.feedback.beep(true)
+                blad = null
+                czyscKrok()
+                graph.effects.toast("Cofnięte. Wpisz właściwą liczbę")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError) {
+                zlySkan(e.message ?: "Serwer nie cofnął liczby. Powiedz biuru, że liczba jest zła")
+            } catch (e: Exception) {
+                zlySkan("Brak sieci, nie cofnę liczby. Spróbuj, gdy wróci zasięg")
+            } finally {
+                cofanie = false
             }
         }
     }
@@ -527,6 +572,12 @@ fun LiczenieScreen(graph: AppGraph) {
         onZapisz = { zapisz() },
         onPusto = { zapisz(pusto = true) },
         onPomin = ::pomin,
+        onCofnij = ::cofnij,
+        cofanie = cofanie,
+        onMinusJeden = {
+            pole = pole.minusJeden()
+            blad = null
+        },
     )
 
     /* Ten sam porządek w obu trybach: gdzie jestem, co liczę, co teraz robię,
@@ -588,6 +639,9 @@ private class Czynnosci(
     val onZapisz: () -> Unit,
     val onPusto: () -> Unit,
     val onPomin: () -> Unit,
+    val onCofnij: () -> Unit,
+    val cofanie: Boolean,
+    val onMinusJeden: () -> Unit,
 )
 
 @Composable
@@ -616,10 +670,12 @@ private fun TrybListy(
         }
         else -> {
             PasekKontekstu(
-                etykieta = "LISTA NA DZIŚ",
+                etykieta = null,
                 tytul = null,
-                licznik = "zostało ${stan.kolejka.size} · policzone ${stan.policzone}",
+                licznik = "Lista na dziś · zostało ${stan.kolejka.size} · policzone ${stan.policzone}",
                 ostatni = stan.ostatni,
+                onCofnij = if (stan.mozeCofnac) czynnosci.onCofnij else null,
+                cofanie = czynnosci.cofanie,
             )
             Pozycja(p, zdjecie)
             Czynnosc(
@@ -632,7 +688,9 @@ private fun TrybListy(
                 onKod = onKod,
             )
             RzadPomocniczy("POMIŃ", stan.krok == KrokLiczenia.SKANUJ, props.zapisywanie, czynnosci)
-            PodpowiedzRegalu()
+            /* Podpowiedź uczy raz: do pierwszego zapisu w tej sesji ekranu.
+               Potem byłaby tylko kolejnym wierszem do przeczytania. */
+            if (stan.policzone == 0) PodpowiedzRegalu()
         }
     }
 }
@@ -654,16 +712,18 @@ private fun PodpowiedzRegalu() {
  */
 @Composable
 private fun PasekKontekstu(
-    etykieta: String,
+    etykieta: String?,
     tytul: String?,
     licznik: String,
     ostatni: OstatniWynik?,
+    onCofnij: (() -> Unit)? = null,
+    cofanie: Boolean = false,
     akcja: (@Composable () -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(etykieta, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkSoft)
+                etykieta?.let { Text(it, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkSoft) }
                 tytul?.let {
                     Text(it, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 34.sp, color = Ink)
                 }
@@ -671,7 +731,7 @@ private fun PasekKontekstu(
             }
             akcja?.invoke()
         }
-        ostatni?.let { LiniaPoprzednio(it) }
+        ostatni?.let { LiniaPoprzednio(it, onCofnij, cofanie) }
     }
 }
 
@@ -697,6 +757,7 @@ private fun Czynnosc(
             onIlosc = czynnosci.onIlosc,
             onZapisz = czynnosci.onZapisz,
             onPusto = czynnosci.onPusto,
+            onMinusJeden = czynnosci.onMinusJeden,
         )
     }
 }
@@ -737,6 +798,8 @@ private fun TrybRegalu(
         tytul = r.kod,
         licznik = r.opisLicznika(),
         ostatni = r.ostatni,
+        onCofnij = if (r.mozeCofnac) czynnosci.onCofnij else null,
+        cofanie = czynnosci.cofanie,
         akcja = {
             OutlineButton("LISTA NA DZIŚ", enabled = !props.zapisywanie, onClick = onWroc)
         },
@@ -967,30 +1030,27 @@ private fun KrokSkanu(twId: Long, props: KrokProps, czynnosci: Czynnosci, onKod:
 }
 
 /**
- * Wynik poprzedniej pozycji. Zostaje na ekranie, bo toast znika zbyt szybko.
- * Część z regału dostaje spokojną kartę z adresami: to polecenie, dokąd
- * iść dalej, a nie przypis. Bez czerwieni, bo to nie błąd.
+ * Wynik poprzedniej pozycji z zapisaną liczbą. Zostaje na ekranie, bo toast
+ * znika zbyt szybko, a literówkę po „Gotowe" widać dopiero tutaj. Obok stoi
+ * COFNIJ, póki serwer pozwala cofnąć. Część z regału dostaje spokojną kartę
+ * z adresami: to polecenie, dokąd iść dalej. Bez czerwieni, bo to nie błąd.
  */
 @Composable
-private fun LiniaPoprzednio(o: OstatniWynik) {
-    if (o.rodzaj == RodzajWyniku.CZESCIOWE && o.pozostaleAdresy.isNotEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().cardSurface().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text("Poprzednio: ${o.symbol}", fontSize = 13.sp, color = InkMute)
-            Text(opisWyniku(o), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+private fun LiniaPoprzednio(o: OstatniWynik, onCofnij: (() -> Unit)? = null, cofanie: Boolean = false) {
+    val czesc = o.rodzaj == RodzajWyniku.CZESCIOWE && o.pozostaleAdresy.isNotEmpty()
+    Row(
+        modifier = if (czesc) Modifier.fillMaxWidth().cardSurface().padding(12.dp) else Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(opisPoprzednio(o), fontSize = 13.sp, color = InkMute)
+            if (czesc) Text(opisWyniku(o), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         }
-        return
+        if (onCofnij != null) {
+            OutlineButton(if (cofanie) "COFAM…" else "COFNIJ", enabled = !cofanie, onClick = onCofnij)
+        }
     }
-    val opis = when (o.rodzaj) {
-        RodzajWyniku.ZGODNE -> "✓ zgadza się"
-        RodzajWyniku.ROZNICA -> "zapisane, różnicę sprawdzi biuro"
-        RodzajWyniku.PRZELICZ -> "⟳ do przeliczenia"
-        RodzajWyniku.CZESCIOWE -> "zapisane"
-        RodzajWyniku.W_KOLEKTORZE -> "zapisane w kolektorze, czeka na sieć"
-    }
-    Text("Poprzednio: ${o.symbol} — $opis", fontSize = 13.sp, color = InkMute)
 }
 
 @Composable

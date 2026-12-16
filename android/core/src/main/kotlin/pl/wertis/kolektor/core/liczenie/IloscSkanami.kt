@@ -86,3 +86,16 @@ fun StanRegalu.reakcjaNaTowar(twId: Long, pole: PoleIlosci, czekaNaZmiane: Long?
 /** Zdanie przy pierwszym skanie innego towaru, gdy w polu stoi liczba. */
 fun opisPotwierdzeniaZmiany(biezacy: String, pole: PoleIlosci, nowy: String): String =
     "Liczysz $biezacy, w polu ${pole.tekst}. Zapisz najpierw. Zeskanuj $nowy jeszcze raz, żeby porzucić tę liczbę"
+
+/**
+ * Jedna sztuka mniej: podwójny skan tej samej sztuki to najczęstsza pomyłka
+ * przy liczeniu skanami. Działa tylko na sztuki ze skanów, bo liczbę
+ * z klawiatury człowiek poprawia klawiaturą.
+ */
+fun PoleIlosci.minusJeden(): PoleIlosci {
+    if (zeSkanow <= 0) return this
+    val baza = iloscLiczenia(tekst) ?: return this
+    val nowa = (baza - 1.0).coerceAtLeast(0.0)
+    val skany = zeSkanow - 1
+    return PoleIlosci(tekst = if (nowa == 0.0 && skany == 0) "" else formatQty(nowa), zeSkanow = skany)
+}

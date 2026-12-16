@@ -1,10 +1,13 @@
 package pl.wertis.kolektor.core.liczenie
 
+import pl.wertis.kolektor.core.net.CofnijLiczenieBody
 import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.PozycjaDoLiczenia
 import pl.wertis.kolektor.core.net.PozycjaRegalu
 import pl.wertis.kolektor.core.net.WynikLiczenia
+import pl.wertis.kolektor.core.text.formatQty
 import pl.wertis.kolektor.core.text.iloscZWpisu
+import pl.wertis.kolektor.core.text.jednostka
 
 /* ── Liczenie cykliczne: przebieg jednej pozycji ────────────────────────────
    Magazyn liczy w trakcie zwykłej pracy, kilkanaście towarów dziennie.
@@ -46,6 +49,12 @@ data class OstatniWynik(
     val rodzaj: RodzajWyniku,
     /** Adresy do obejścia przy wyniku częściowym; przy reszcie puste. */
     val pozostaleAdresy: List<String> = emptyList(),
+    /**
+     * Liczba, którą człowiek zapisał. Jego własna, więc nie psuje liczenia
+     * na ślepo, a literówka po „Gotowe" widać dopiero tutaj.
+     */
+    val ilosc: Double? = null,
+    val unit: String = "",
 )
 
 data class StanLiczenia(
@@ -54,6 +63,8 @@ data class StanLiczenia(
     /** Pozycje zamknięte w tej sesji ekranu: zgodne albo oddane biuru. */
     val policzone: Int = 0,
     val ostatni: OstatniWynik? = null,
+    /** Ostatnio zamknięta pozycja, póki da się ją cofnąć. Bufor jej nie daje. */
+    val doCofniecia: PozycjaDoLiczenia? = null,
 )
 
 /** Nowa lista z serwera, w jego kolejności. Licznik sesji zostaje. */
@@ -94,10 +105,10 @@ fun rodzajWyniku(w: WynikLiczenia): RodzajWyniku = when {
     else -> RodzajWyniku.ROZNICA
 }
 
-fun ostatniWynik(symbol: String, w: WynikLiczenia): OstatniWynik {
+fun ostatniWynik(symbol: String, w: WynikLiczenia, ilosc: Double? = null, unit: String = ""): OstatniWynik {
     val rodzaj = rodzajWyniku(w)
     val adresy = if (rodzaj == RodzajWyniku.CZESCIOWE) w.pozostaleAdresy else emptyList()
-    return OstatniWynik(symbol, rodzaj, adresy)
+    return OstatniWynik(symbol, rodzaj, adresy, ilosc, unit)
 }
 
 /**
@@ -129,14 +140,14 @@ fun opisWyniku(o: OstatniWynik): String = when (o.rodzaj) {
  * Odpowiedź dla innego towaru niż bieżący nie zmienia nic. Taka może
  * przyjść tylko spóźniona, a przestawiłaby kolejkę pod palcem.
  */
-fun StanLiczenia.poZapisie(w: WynikLiczenia): StanLiczenia {
+fun StanLiczenia.poZapisie(w: WynikLiczenia, ilosc: Double? = null): StanLiczenia {
     val p = biezaca ?: return this
     if (p.twId != w.twId) return this
-    val ostatni = ostatniWynik(p.symbol, w)
+    val ostatni = ostatniWynik(p.symbol, w, ilosc, p.unit)
     return if (ostatni.rodzaj == RodzajWyniku.PRZELICZ) {
-        copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni)
+        copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni, doCofniecia = null)
     } else {
-        copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni)
+        copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni, doCofniecia = p)
     }
 }
 
@@ -149,7 +160,7 @@ fun StanLiczenia.poZapisieWKolektorze(twId: Long): StanLiczenia {
     val p = biezaca ?: return this
     if (p.twId != twId) return this
     val ostatni = OstatniWynik(p.symbol, RodzajWyniku.W_KOLEKTORZE)
-    return copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni)
+    return copy(kolejka = kolejka.drop(1), krok = KrokLiczenia.SKANUJ, policzone = policzone + 1, ostatni = ostatni, doCofniecia = null)
 }
 
 /**
@@ -224,3 +235,41 @@ fun bladIlosci(tekst: String): String? {
  */
 fun zapisDozwolony(krok: KrokLiczenia, pusto: Boolean): Boolean =
     pusto || krok != KrokLiczenia.SKANUJ
+
+/* ── Cofnięcie pomyłkowej liczby ────────────────────────────────────────────
+   Serwer cofa swoje świeże liczenie (`cofnijLiczenie` w serwisie liczenia).
+   Kolektor wraca wtedy do tej pozycji w kroku liczby, bez skanu: człowiek
+   stoi przy tej samej półce, bo pomyłkę widać od razu w linii „poprzednio".
+
+   COFNIJ TYLKO W KROKU SKANU. W kroku liczby stoi już następny towar
+   i jego liczba, a przełączenie wyrzuciłoby ją po cichu.                 */
+
+val StanLiczenia.mozeCofnac: Boolean get() = doCofniecia != null && krok == KrokLiczenia.SKANUJ
+
+/** Ciało cofnięcia z listy. Liczenie z listy nie ma regału. */
+fun cialoCofniecia(p: PozycjaDoLiczenia): CofnijLiczenieBody = CofnijLiczenieBody(twId = p.twId)
+
+/** Stan po cofnięciu na serwerze: pozycja wraca na początek, do liczby. */
+fun StanLiczenia.poCofnieciu(): StanLiczenia {
+    val p = doCofniecia ?: return this
+    return copy(
+        kolejka = listOf(p) + kolejka.filter { it.twId != p.twId },
+        krok = KrokLiczenia.POLICZ,
+        policzone = (policzone - 1).coerceAtLeast(0),
+        ostatni = null,
+        doCofniecia = null,
+    )
+}
+
+/** Linia „poprzednio" z zapisaną liczbą, żeby literówkę dało się zobaczyć. */
+fun opisPoprzednio(o: OstatniWynik): String {
+    val liczba = o.ilosc?.let { " ${formatQty(it)} ${jednostka(o.unit)} ·" }.orEmpty()
+    val opis = when (o.rodzaj) {
+        RodzajWyniku.ZGODNE -> "✓ zgadza się"
+        RodzajWyniku.ROZNICA -> "zapisane, różnicę sprawdzi biuro"
+        RodzajWyniku.PRZELICZ -> "⟳ do przeliczenia"
+        RodzajWyniku.CZESCIOWE -> "zapisane"
+        RodzajWyniku.W_KOLEKTORZE -> "zapisane w kolektorze, czeka na sieć"
+    }
+    return "Poprzednio: ${o.symbol} —$liczba $opis"
+}

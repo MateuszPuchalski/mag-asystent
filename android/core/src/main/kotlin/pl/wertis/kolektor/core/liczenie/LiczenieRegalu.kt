@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.core.liczenie
 
+import pl.wertis.kolektor.core.net.CofnijLiczenieBody
 import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.ListaRegalu
 import pl.wertis.kolektor.core.net.PozycjaRegalu
@@ -34,6 +35,10 @@ data class StanRegalu(
     val biezacaSpoza: PozycjaRegalu? = null,
     val krok: KrokLiczenia = KrokLiczenia.SKANUJ,
     val ostatni: OstatniWynik? = null,
+    /** Ostatnio zamknięty towar tego regału, póki da się go cofnąć. */
+    val doCofniecia: PozycjaRegalu? = null,
+    /** Czy cofany towar był spoza regału: wraca wtedy na swoje miejsce. */
+    val doCofnieciaSpoza: Boolean = false,
 )
 
 /**
@@ -157,12 +162,12 @@ fun StanRegalu.pomin(): StanRegalu {
  * Część i wynik ostateczny zamykają pozycję tak samo. Dla tego regału
  * praca jest skończona, a pozostałe adresy mówi linia „poprzednio".
  */
-fun StanRegalu.poZapisie(w: WynikLiczenia): StanRegalu {
+fun StanRegalu.poZapisie(w: WynikLiczenia, ilosc: Double? = null): StanRegalu {
     val p = biezaca ?: return this
     if (p.twId != w.twId) return this
-    val ostatni = ostatniWynik(p.symbol, w)
-    if (ostatni.rodzaj == RodzajWyniku.PRZELICZ) return copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni)
-    return zamknij(p, ostatni)
+    val ostatni = ostatniWynik(p.symbol, w, ilosc, p.unit)
+    if (ostatni.rodzaj == RodzajWyniku.PRZELICZ) return copy(krok = KrokLiczenia.PRZELICZ, ostatni = ostatni, doCofniecia = null)
+    return zamknij(p, ostatni).copy(doCofniecia = p, doCofnieciaSpoza = biezacaSpoza != null)
 }
 
 /**
@@ -172,7 +177,7 @@ fun StanRegalu.poZapisie(w: WynikLiczenia): StanRegalu {
 fun StanRegalu.poZapisieWKolektorze(twId: Long): StanRegalu {
     val p = biezaca ?: return this
     if (p.twId != twId) return this
-    return zamknij(p, OstatniWynik(p.symbol, RodzajWyniku.W_KOLEKTORZE))
+    return zamknij(p, OstatniWynik(p.symbol, RodzajWyniku.W_KOLEKTORZE)).copy(doCofniecia = null, doCofnieciaSpoza = false)
 }
 
 private fun StanRegalu.zamknij(p: PozycjaRegalu, ostatni: OstatniWynik): StanRegalu {
@@ -190,3 +195,28 @@ private fun StanRegalu.zamknij(p: PozycjaRegalu, ostatni: OstatniWynik): StanReg
  */
 fun cialoZapisuRegalu(kodRegalu: String, p: PozycjaRegalu, ilosc: Double): LiczenieBody =
     LiczenieBody(twId = p.twId, ilosc = ilosc, zadanieId = null, lokalizacja = kodRegalu)
+
+/* Cofnięcie przy regale. Serwer cofa część z TEGO regału albo całe liczenie,
+   gdy ta część domknęła sumę. Ekran wraca do towaru w kroku liczby. */
+
+val StanRegalu.mozeCofnac: Boolean get() = doCofniecia != null && krok == KrokLiczenia.SKANUJ && biezacaSpoza == null
+
+fun StanRegalu.cialoCofniecia(p: PozycjaRegalu): CofnijLiczenieBody = CofnijLiczenieBody(twId = p.twId, lokalizacja = kod)
+
+fun StanRegalu.poCofnieciu(): StanRegalu {
+    val p = doCofniecia ?: return this
+    val otwarty = p.copy(policzonoTu = false)
+    val bez = copy(
+        zrobione = zrobione.filter { it.twId != p.twId },
+        spoza = spoza.filter { it.twId != p.twId },
+        krok = KrokLiczenia.POLICZ,
+        ostatni = null,
+        doCofniecia = null,
+        doCofnieciaSpoza = false,
+    )
+    return if (doCofnieciaSpoza) {
+        bez.copy(biezacaSpoza = otwarty)
+    } else {
+        bez.copy(kolejka = listOf(otwarty) + kolejka.filter { it.twId != p.twId })
+    }
+}
