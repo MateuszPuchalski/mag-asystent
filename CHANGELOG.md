@@ -10,6 +10,17 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.639.0 — 16 grudnia 2026
+
+**Zero przy regale usuwa ten adres z lokalizacji towaru.** Gdy magazynier
+liczy regał i zapisze zero, serwer kolejkuje usunięcie tego regału z pola
+lokalizacji w Subiekcie. Inne adresy towaru zostają.
+
+COFNIJ i przeliczenie tego regału z liczbą większą od zera odwołują
+usunięcie. Czekające zadanie znika, a wykonane wraca dopisaniem adresu.
+Usunięcie nie rusza adresu, który już czeka na inną zmianę.
+Ślad zostaje w historii towaru jako zmiana lokalizacji ze źródłem „liczenie”.
+
 ## 0.638.1 — 16 grudnia 2026
 
 **Regał bez etykiety da się wpisać z ręki także po skończonym regale.**
