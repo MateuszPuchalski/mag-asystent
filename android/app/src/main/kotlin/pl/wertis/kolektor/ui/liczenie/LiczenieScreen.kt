@@ -710,6 +710,15 @@ private fun PozycjaRegaluKarta(
             Text("LICZBA SIĘ NIE ZGADZAŁA. POLICZ JESZCZE RAZ", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AmberInk)
         }
         TowarZeZdjeciem(p.twId, p.symbol, p.nazwa, zdjecie)
+        if (p.wDostawie) {
+            // kartony z dostawy stoją przy rampie albo w alejce; doliczone dałyby różnicę, której nie ma
+            Text(
+                "Część tego towaru jest w dostawie, jeszcze nierozłożona. Policz tylko sztuki stojące na regale",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AmberInk,
+            )
+        }
         if (p.inneAdresy.isNotEmpty()) {
             Text(
                 "Stoi też na: ${p.inneAdresy.joinToString(", ")}. Tutaj policz tylko sztuki z tego regału",

@@ -47,6 +47,13 @@ class LiczenieRegaluTest {
         assertFalse(po.zrobione.first { it.twId == 3L }.przeliczTu)
     }
 
+    @Test fun `kolejnosc serwera zostaje, tylko przeliczenie idzie przed nia`() {
+        val l = ListaRegalu("A01-02", listOf(poz(7), poz(8).copy(wDostawie = true), poz(9).copy(przeliczTu = true)))
+        assertEquals(listOf(9L, 7L, 8L), regalZListy(l).kolejka.map { it.twId })
+        val json = WertisJson.decodeFromString(ListaRegalu.serializer(), """{"kod":"A","pozycje":[{"twId":1,"symbol":"S","wDostawie":true}]}""")
+        assertTrue(json.pozycje[0].wDostawie)
+    }
+
     @Test fun `zdjety adres widac w toascie i w linii poprzednio`() {
         val w = WynikLiczenia(id = null, twId = 2, zgodne = null, czesciowe = true, adresUsuniety = "A01-02")
         val o = ostatniWynik("S2", w, ilosc = 0.0, unit = "szt.")

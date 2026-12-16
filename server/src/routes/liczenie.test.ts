@@ -34,7 +34,7 @@ function towar(twId: number, symbol: string, lokalizacja: string, stan: number, 
 
 beforeEach(() => {
   const d = db();
-  for (const t of ["liczenie_czesc", "sellasist_pozycja", "sellasist_zamowienie", "sgt_faktura", "liczenie_cykliczne", "zadanie_terenowe", "sfera_queue", "events", "device_session", "app_user", "sgt_stan", "sgt_towar"]) {
+  for (const t of ["delivery_line", "delivery", "liczenie_czesc", "sellasist_pozycja", "sellasist_zamowienie", "sgt_faktura", "liczenie_cykliczne", "zadanie_terenowe", "sfera_queue", "events", "device_session", "app_user", "sgt_stan", "sgt_towar"]) {
     d.prepare(`DELETE FROM ${t}`).run();
   }
   towar(1, "SEK-01", "B02-01-01", 10);
@@ -506,6 +506,39 @@ test("pokrycie regałów: nigdy liczone pierwsze, potem najdawniej liczone", asy
   assert.ok(kody.includes("A01-01-01") && kody.includes("B02-01-01"), r.body);
   assert.equal(reg.at(-1)?.kod, "B02-01-01", "policzony regał na końcu");
   assert.equal(reg.find((x) => x.kod === "A01-01-01")?.ostatnio, null);
+});
+
+/* ── Pierwszeństwo bez rezerwacji i dostawa nierozłożona ──────────────── */
+function dostawa(twId: number, dok: number, odlozona: number, status = "todo") {
+  const id = Number(db().prepare(
+    `INSERT INTO delivery(sgt_dok_id, sgt_dok_numer, status, opened_at, source_mag_id) VALUES (?, ?, 'open', ?, 1)`,
+  ).run(9000 + twId, `FZ ${twId}`, new Date().toISOString()).lastInsertRowid);
+  db().prepare(`INSERT INTO delivery_line(delivery_id, tw_id, tw_symbol, tw_nazwa, ilosc_dok, ilosc_odlozona, status)
+    VALUES (?, ?, 'X', 'X', ?, ?, ?)`).run(id, twId, dok, odlozona, status);
+}
+
+test("regał: najpierw towary bez rezerwacji i dostawy, dostawa oznaczona bez ilości", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "AAA-REZ", "C01-01-01", 6, 2);
+  towar(6, "BBB-DOST", "C01-01-01", 6);
+  towar(7, "CCC-CZYSTY", "C01-01-01", 6);
+  dostawa(6, 10, 4, "partial");
+  const r = await app.inject({ method: "GET", url: "/api/liczenie/regal/C01-01-01", headers: m });
+  const p = r.json().pozycje as Array<Record<string, unknown>>;
+  assert.equal(p[0].symbol, "CCC-CZYSTY", r.body);
+  assert.deepEqual(p.map((x) => x.wDostawie), [false, ...p.slice(1).map((x) => x.symbol === "BBB-DOST")]);
+  for (const x of p) for (const k of Object.keys(x)) assert.doesNotMatch(k, /stan|oczek|rez|^mag|^mgp/i, `regał nie zdradza stanu: ${k}`);
+});
+
+test("przy okazji pomija towar z rezerwacją i z dostawą nierozłożoną", async () => {
+  const m = login("magazynier", "Marek");
+  const pyta = async (twId: number) => (await app.inject({ method: "GET", url: `/api/liczenie/przy-okazji?twId=${twId}`, headers: m })).json().policz;
+  assert.equal(await pyta(1), true, "SEK-01 bez rezerwacji, nigdy liczony");
+  assert.equal(await pyta(2), false, "WAZ-15 ma rezerwację");
+  dostawa(1, 5, 0);
+  assert.equal(await pyta(1), false, "część czeka w dostawie");
+  db().prepare("UPDATE delivery_line SET ilosc_odlozona = 5, status = 'done'").run();
+  assert.equal(await pyta(1), true, "rozłożona dostawa już nie przeszkadza");
 });
 
 /* ── Test adwersarialny: zero, które samo jest różnicą ─────────────────── */

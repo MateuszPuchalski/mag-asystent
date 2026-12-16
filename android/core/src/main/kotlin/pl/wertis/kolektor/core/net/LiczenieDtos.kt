@@ -67,6 +67,8 @@ data class PozycjaRegalu(
     val policzonoTu: Boolean = false,
     /** Serwer czeka na drugie liczenie tego towaru z tego regału. */
     val przeliczTu: Boolean = false,
+    /** Część towaru czeka nierozłożona w dostawie; tych sztuk nie ma na regale. */
+    val wDostawie: Boolean = false,
 )
 
 @Serializable

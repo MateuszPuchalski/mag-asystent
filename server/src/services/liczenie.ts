@@ -466,6 +466,11 @@ export function przyOkazji(twId: number, lokalizacja: string | null, userId: num
   if (zlecenieDlaRegalu(twId, userId) != null) return { policz: true, powod: "zlecenie" };
   const stan = db().prepare("SELECT stan FROM sgt_stan WHERE tw_id = ? AND mag_id = ?").get(twId, mag()) as { stan: number } | undefined;
   if (!stan || Number(stan.stan) === 0) return { policz: false, powod: null };
+  /* Towar z rezerwacją bywa w trakcie kompletacji, a z dostawą częściowo
+     jeszcze poza regałem. Liczba „przy okazji” dałaby wtedy pozorną różnicę
+     i przeliczenie bez powodu. Cykl weźmie je przy liczeniu regału. */
+  if (db().prepare("SELECT 1 FROM sgt_stan WHERE tw_id = ? AND mag_id = ? AND stan_rez > 0").get(twId, mag())
+    || wDostawie(twId)) return { policz: false, powod: null };
   const kod = (lokalizacja ?? "").trim().toUpperCase();
   const granicaCzesci = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
   if (kod && db().prepare("SELECT 1 FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND at >= ?")
@@ -485,6 +490,10 @@ export interface PozycjaRegalu {
   inneAdresy: string[];
   /** Ten regał policzono już w tej zmianie (część albo całe liczenie). */
   policzonoTu: boolean;
+  /** Serwer czeka na drugie liczenie tego towaru z tego regału. */
+  przeliczTu: boolean;
+  /** Część towaru czeka nierozłożona w otwartej dostawie. */
+  wDostawie: boolean;
 }
 
 /**
@@ -508,6 +517,7 @@ export function listaRegalu(kodRegalu: string): { kod: string; pozycje: PozycjaR
        AND l.at >= c.at AND l.at >= ? AND ABS(l.policzono - l.oczekiwano) >= ?
        AND l.id = (SELECT MAX(id) FROM liczenie_cykliczne WHERE tw_id = c.tw_id AND mag_id = c.mag_id)`);
   const granicaPowtorki = new Date(Date.now() - OKNO_POWTORKI_MIN * 60_000).toISOString();
+  const rezerwacja = db().prepare("SELECT 1 FROM sgt_stan WHERE tw_id = ? AND mag_id = ? AND stan_rez > 0");
   /* Towar, który właśnie z tego regału schodzi, już tu nie stoi. */
   const pozycje = getProductsByLocation(kod).filter((p) => p.pendingHere !== "remove").map((p) => ({
     twId: Number(p.id),
@@ -518,7 +528,14 @@ export function listaRegalu(kodRegalu: string): { kod: string; pozycje: PozycjaR
     inneAdresy: p.locs.map((l) => l.toUpperCase()).filter((l) => l !== kod),
     policzonoTu: !!czescTu.get(p.id, mag(), kod, granica) || !!caly.get(p.id, mag(), granica),
     przeliczTu: !!przeliczTu.get(p.id, mag(), kod, granica, granicaPowtorki, TOLERANCJA),
+    // znacznik bez ilości, więc liczenie zostaje ślepe
+    wDostawie: wDostawie(Number(p.id)),
   })).map((p) => (p.przeliczTu ? { ...p, policzonoTu: false } : p));
+  /* Najpierw towary bez rezerwacji i bez dostawy: ich liczba porównuje się
+     czysto. Z rezerwacją bywa w trakcie kompletacji, więc idzie na koniec.
+     Sama kolejność niczego nie zdradza, kolektor nie dostaje flagi rezerwacji. */
+  const pozniej = new Map(pozycje.map((p) => [p.twId, rezerwacja.get(p.twId, mag()) || p.wDostawie ? 1 : 0]));
+  pozycje.sort((a, b) => pozniej.get(a.twId)! - pozniej.get(b.twId)!);
   return { kod, pozycje };
 }
 
@@ -775,4 +792,16 @@ export function pokrycieRegalow(): PokrycieRegalu[] {
   const kody = new Set(listLocations().map((k) => k.toUpperCase()));
   return [...kody].map((kod) => ({ kod, ostatnio: ostatnie.get(kod) ?? null }))
     .sort((a, b) => (a.ostatnio ?? "").localeCompare(b.ostatnio ?? "") || a.kod.localeCompare(b.kod, "pl"));
+}
+
+/**
+ * Czy część towaru czeka w otwartej dostawie, nierozłożona. Te sztuki stoją
+ * przy rampie albo w alejce, nie na regale, więc kolektor mówi, żeby ich
+ * nie doliczać. Bez ilości: liczenie zostaje ślepe.
+ */
+function wDostawie(twId: number): boolean {
+  return !!db().prepare(
+    `SELECT 1 FROM delivery_line l JOIN delivery d ON d.id = l.delivery_id
+     WHERE l.tw_id = ? AND d.status = 'open' AND l.status NOT IN ('done', 'skipped') AND l.ilosc_odlozona < l.ilosc_dok`,
+  ).get(twId);
 }
