@@ -1,4 +1,4 @@
-import { db } from "../db/db.js";
+import { db, transaction } from "../db/db.js";
 import { config } from "../config.js";
 import { subiekt } from "../context.js";
 import { logEvent } from "./events.js";
@@ -6,6 +6,7 @@ import { pendingMmByTw } from "./stock.js";
 import { dokumentySprzedazyZId } from "./faktury.js";
 import { parseLocs } from "../locs.js";
 import { getProductsByLocation } from "./locations.js";
+import { enqueueSetLocation } from "./queue.js";
 import { utworzZadanie, wezZadanie, wykonajZadanie, zadanie } from "./zadania-terenowe.js";
 
 /* ── LICZENIE CYKLICZNE (inwentaryzacja ciągła) ─────────────────────────────
@@ -244,21 +245,34 @@ function ostateczne(
    a części z pozostałych zostają.                                         */
 const OKNO_CZESCI_H = 12;
 
-function zapiszCzesc(
+const zapiszCzesc = (...a: Parameters<typeof zapiszCzescWTx>) => transaction(db(), zapiszCzescWTx)(...a);
+
+function zapiszCzescWTx(
   twId: number, ilosc: number, kod: string, lokalizacjaTowaru: string, zad: number | null,
   autor: { id: number; name: string }, zBufora = false,
 ): WynikLiczenia {
   if (kod.length > 40) throw new Error("Kod regału jest za długi");
   const granica = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
   const otwarte = `tw_id = ? AND mag_id = ? AND at >= ? AND liczenie_id IS NULL`;
+  const poprzednia = db().prepare(`SELECT lok_queue_id FROM liczenie_czesc WHERE ${otwarte} AND lokalizacja = ?`)
+    .all(twId, mag(), granica, kod) as Array<{ lok_queue_id: number | null }>;
+  // przeliczenie z liczbą większą od zera odwołuje usunięcie adresu po wcześniejszym zerze
+  const adresPrzywrocony = poprzednia.some((c) => c.lok_queue_id != null && ilosc > 0
+    && przywrocAdres(Number(c.lok_queue_id), twId, kod, autor.name) !== "bez_zmian");
   db().prepare(`DELETE FROM liczenie_czesc WHERE ${otwarte} AND lokalizacja = ?`).run(twId, mag(), granica, kod);
-  db().prepare(`INSERT INTO liczenie_czesc(tw_id, mag_id, lokalizacja, ilosc, at, przez, przez_user_id) VALUES (?,?,?,?,?,?,?)`)
-    .run(twId, mag(), kod, ilosc, teraz(), autor.name, autor.id);
+  const zZera = poprzednia.find((c) => c.lok_queue_id != null)?.lok_queue_id ?? null;
+  const lokQueueId = ilosc === 0 ? (zZera ?? usunAdresPoZerze(twId, kod, lokalizacjaTowaru, autor.name)) : null;
+  db().prepare(`INSERT INTO liczenie_czesc(tw_id, mag_id, lokalizacja, ilosc, at, przez, przez_user_id, lok_queue_id) VALUES (?,?,?,?,?,?,?,?)`)
+    .run(twId, mag(), kod, ilosc, teraz(), autor.name, autor.id, lokQueueId);
   const czesci = db().prepare(`SELECT lokalizacja, ilosc FROM liczenie_czesc WHERE ${otwarte}`)
     .all(twId, mag(), granica) as Array<{ lokalizacja: string; ilosc: number }>;
   const policzone = new Set(czesci.map((c) => c.lokalizacja));
   const pozostaleAdresy = parseLocs(lokalizacjaTowaru).map((l) => l.toUpperCase()).filter((l) => !policzone.has(l));
-  logEvent("liczenie_czesc", autor.name, twId, { lokalizacja: kod, ilosc, pozostaleAdresy });
+  logEvent("liczenie_czesc", autor.name, twId, {
+    lokalizacja: kod, ilosc, pozostaleAdresy,
+    ...(lokQueueId != null ? { adresUsuniety: lokQueueId } : {}),
+    ...(adresPrzywrocony ? { adresPrzywrocony: true } : {}),
+  });
   if (pozostaleAdresy.length) return { id: null, twId, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy };
 
   const suma = czesci.reduce((a, c) => a + Number(c.ilosc), 0);
@@ -291,6 +305,14 @@ export function cofnijLiczenie(
   input: { twId: number; lokalizacja?: string | null },
   autor: { id: number; name: string },
 ): { cofnieto: "liczenie" | "czesc" } {
+  // cofnięcie części może też odwołać usunięcie adresu, więc wszystko albo nic
+  return transaction(db(), cofnijWTx)(input, autor);
+}
+
+function cofnijWTx(
+  input: { twId: number; lokalizacja?: string | null },
+  autor: { id: number; name: string },
+): { cofnieto: "liczenie" | "czesc" } {
   const twId = Number(input.twId);
   if (!Number.isFinite(twId)) throw new Error("Brak towaru do cofnięcia");
   const kod = (input.lokalizacja ?? "").trim().toUpperCase();
@@ -309,25 +331,92 @@ export function cofnijLiczenie(
     const zlecone = db().prepare("SELECT 1 FROM zadanie_terenowe WHERE zrodlo = ? AND zrodlo_ref = ?").get(ZRODLO, String(w.id));
     if (zlecone) throw new Error("Biuro zleciło już przeliczenie tej liczby. Poprawkę zrobi biuro");
     db().prepare("UPDATE liczenie_czesc SET liczenie_id = NULL WHERE liczenie_id = ?").run(w.id);
-    if (kod) usunCzesc(twId, kod, autor.id, granica);
+    if (kod) usunCzesc(twId, kod, autor, granica);
     db().prepare("DELETE FROM liczenie_cykliczne WHERE id = ?").run(w.id);
     logEvent("liczenie_cofniete", autor.name, twId,
       { liczenieId: Number(w.id), policzono: w.policzono, oczekiwano: w.oczekiwano, lokalizacja: kod || null });
     return { cofnieto: "liczenie" };
   }
-  if (kod && usunCzesc(twId, kod, autor.id, granica)) {
+  if (kod && usunCzesc(twId, kod, autor, granica)) {
     logEvent("liczenie_cofniete", autor.name, twId, { liczenieId: null, lokalizacja: kod });
     return { cofnieto: "czesc" };
   }
   throw new Error(nie);
 }
 
-/** Otwarta część tego regału, liczona przez tę osobę po `granica`. */
-function usunCzesc(twId: number, kod: string, userId: number, granica: string): boolean {
-  return Number(db().prepare(
-    `DELETE FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND przez_user_id = ?
+/** Otwarta część tego regału, liczona przez tę osobę po `granica`. Zero oddaje też adres. */
+function usunCzesc(twId: number, kod: string, autor: { id: number; name: string }, granica: string): boolean {
+  const czesci = db().prepare(
+    `SELECT id, lok_queue_id FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND przez_user_id = ?
        AND at >= ? AND liczenie_id IS NULL`,
-  ).run(twId, mag(), kod, userId, granica).changes) > 0;
+  ).all(twId, mag(), kod, autor.id, granica) as Array<{ id: number; lok_queue_id: number | null }>;
+  for (const c of czesci) {
+    if (c.lok_queue_id != null) przywrocAdres(Number(c.lok_queue_id), twId, kod, autor.name);
+    db().prepare("DELETE FROM liczenie_czesc WHERE id = ?").run(c.id);
+  }
+  return czesci.length > 0;
+}
+
+/* ── ZERO NA REGALE USUWA ADRES ──────────────────────────────────────────────
+   Decyzja właściciela: towaru, którego nie ma na regale, nie trzymamy pod tym
+   adresem. Inaczej kartoteka dalej posyła zbieracza w puste miejsce.
+   Usuwamy od razu, bo przycisk zera jest celowy, a COFNIJ i przeliczenie
+   z liczbą odwracają usunięcie.
+
+   Ten sam zapis lokalizacji co na karcie towaru: zadanie `set_location`
+   w kolejce, ze śladem w dzienniku. Pomijamy, gdy adres tego towaru już
+   czeka na zmianę: pole po sklejeniu nadpisałoby cudzy zapis. */
+function usunAdresPoZerze(twId: number, kod: string, lokalizacjaTowaru: string, kto: string): number | null {
+  const obecne = parseLocs(lokalizacjaTowaru);
+  const nowe = obecne.filter((l) => l.toUpperCase() !== kod);
+  if (nowe.length === obecne.length) return null;
+  if (adresWToku(twId)) return null;
+  const symbol = (db().prepare("SELECT symbol FROM sgt_towar WHERE tw_id = ?").get(twId) as { symbol: string } | undefined)?.symbol ?? "";
+  return enqueueSetLocation(
+    twId,
+    nowe.join(" "),
+    { createdBy: kto, twId, label: "Lokalizacja · " + symbol, detail: `${kod} (zero przy liczeniu)` },
+    { locsPrzed: lokalizacjaTowaru, zrodlo: "liczenie", akcja: "remove", wartosc: kod },
+  );
+}
+
+/** Czy jakaś zmiana adresu tego towaru czeka w kolejce albo stoi w błędzie. */
+function adresWToku(twId: number): boolean {
+  return !!db().prepare(
+    `SELECT 1 FROM sfera_queue WHERE type = 'set_location' AND tw_id = ?
+       AND status IN ('pending','processing','waiting_for_doc','error')`,
+  ).get(twId);
+}
+
+/**
+ * Odwołanie usunięcia adresu. Zadanie, które jeszcze czeka, anulujemy.
+ * Po wykonanym dopisujemy adres z powrotem, chyba że ktoś zmienił adres
+ * później: wtedy jego zapis wygrywa, a ślad zostaje w dzienniku.
+ */
+function przywrocAdres(queueId: number, twId: number, kod: string, kto: string): "anulowane" | "dopisane" | "bez_zmian" {
+  const z = db().prepare("SELECT status FROM sfera_queue WHERE id = ?").get(queueId) as { status: string } | undefined;
+  if (!z || z.status === "cancelled") return "bez_zmian";
+  if (z.status === "pending" || z.status === "error") {
+    db().prepare("UPDATE sfera_queue SET status='cancelled', processed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").run(queueId);
+    return "anulowane";
+  }
+  if (z.status !== "done") throw new Error("Usunięcie adresu właśnie idzie do Subiekta. Spróbuj za kilka sekund");
+  const pozniej = db().prepare(
+    "SELECT 1 FROM sfera_queue WHERE type = 'set_location' AND tw_id = ? AND id > ? AND status != 'cancelled'",
+  ).get(twId, queueId);
+  if (pozniej) return "bez_zmian";
+  const t = db().prepare("SELECT symbol, lokalizacja FROM sgt_towar WHERE tw_id = ?").get(twId) as
+    { symbol: string; lokalizacja: string | null } | undefined;
+  if (!t) return "bez_zmian";
+  const obecne = parseLocs(t.lokalizacja ?? "");
+  if (obecne.some((l) => l.toUpperCase() === kod)) return "bez_zmian";
+  enqueueSetLocation(
+    twId,
+    [...obecne, kod].join(" ").slice(0, config.locFieldLimit),
+    { createdBy: kto, twId, label: "Lokalizacja · " + t.symbol, detail: `${kod} (cofnięte zero)` },
+    { locsPrzed: t.lokalizacja ?? "", zrodlo: "liczenie", akcja: "add", wartosc: kod },
+  );
+  return "dopisane";
 }
 
 /**
