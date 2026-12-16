@@ -10,6 +10,17 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.642.0 — 16 grudnia 2026
+
+**Najpierw towary bez rezerwacji.** Na regale kolektor podsuwa najpierw
+towary bez rezerwacji i bez dostawy w toku. „Przy okazji” o towary
+z rezerwacją albo z dostawą nierozłożoną już nie pyta. Ich liczba bywa
+pozorną różnicą, bo część sztuk jest w kompletacji albo przy rampie.
+
+**Dostawa w toku jest widoczna.** Karta towaru przy regale mówi, że część
+towaru czeka w dostawie, i prosi o liczenie tylko sztuk z regału.
+Bez ilości, więc liczenie zostaje ślepe.
+
 ## 0.641.0 — 16 grudnia 2026
 
 **Mapa regałów w cyklu liczenia.** Sekcja „Regały w cyklu" w Stanie zamiast
