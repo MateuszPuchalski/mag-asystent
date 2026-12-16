@@ -49,7 +49,7 @@ data class StanRegalu(
  */
 fun regalZListy(l: ListaRegalu): StanRegalu {
     val (zrobione, kolejka) = l.pozycje.partition { it.policzonoTu && !it.przeliczTu }
-    // czekające przeliczenie pierwsze: serwer trzyma dla niego otwarte części
+    // czekające przeliczenie pierwsze, potem kolejność serwera (bez rezerwacji przodem)
     return StanRegalu(kod = l.kod, kolejka = kolejka.sortedByDescending { it.przeliczTu }, zrobione = zrobione)
 }
 
