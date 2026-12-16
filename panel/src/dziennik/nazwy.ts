@@ -21,6 +21,7 @@ export const NAZWA_ZDARZENIA: Record<string, string> = {
   location_set: "Lokalizacja ustawiona",
   location_removed: "Lokalizacja zdjęta",
   location_mismatch: "Inna półka niż w kartotece",
+  liczenie_adres_przywrocony: "Biuro przywróciło adres zdjęty zerem z liczenia",
   liczenie_cofniete: "Liczenie cofnięte przez liczącego",
   liczenie_cykliczne: "Towar policzony (liczenie cykliczne)",
   liczenie_czesc: "Regał policzony (część towaru)",

@@ -5,6 +5,7 @@ import { Blad, Przycisk, czas, dataLokalna } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
 import { KartaZwinieta } from "./KartaZwinieta";
 import { LiczenieCykliczne } from "./Liczenie";
+import { PokrycieRegalow, UsunieteAdresy } from "./LiczenieRegaly";
 import { pobierzCsv, poleCsv, zbudujCsv } from "./csv";
 
 /* ── Rekoncyliacja ──────────────────────────────────────────────────────
@@ -70,5 +71,7 @@ export function KartaRekoncyliacji({ otworz = false }: { otworz?: boolean }) {
         </Tabela>
       </>}
     <LiczenieCykliczne />
+    <PokrycieRegalow />
+    <UsunieteAdresy />
   </KartaZwinieta>;
 }

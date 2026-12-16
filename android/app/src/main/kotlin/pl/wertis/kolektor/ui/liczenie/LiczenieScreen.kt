@@ -48,6 +48,7 @@ import pl.wertis.kolektor.core.liczenie.opisWyniku
 import pl.wertis.kolektor.core.liczenie.ostatniWynik
 import pl.wertis.kolektor.core.liczenie.minusJeden
 import pl.wertis.kolektor.core.liczenie.opisPoprzednio
+import pl.wertis.kolektor.core.liczenie.opisPowrotu
 import pl.wertis.kolektor.core.liczenie.poCofnieciu
 import pl.wertis.kolektor.core.liczenie.cialoCofniecia
 import pl.wertis.kolektor.core.liczenie.mozeCofnac
@@ -185,8 +186,11 @@ fun LiczenieScreen(graph: AppGraph) {
     suspend fun wczytajRegal(kod: String) {
         ladowanieRegalu = true
         try {
-            regal = regalZListy(apiCall { graph.api.listaRegalu(kod) })
+            val r = regalZListy(apiCall { graph.api.listaRegalu(kod) })
+            regal = r
             graph.feedback.beep(true)
+            // licznik „policzone 3 z 7” bez słowa wyjaśnienia wyglądałby jak błąd ekranu
+            r.opisPowrotu()?.let { graph.effects.toast(it) }
             blad = null
             czyscKrok()
         } catch (e: CancellationException) {
@@ -700,6 +704,10 @@ private fun PozycjaRegaluKarta(
                 fontSize = 13.sp,
                 color = Ink,
             )
+        }
+        if (p.przeliczTu) {
+            // prośba z wcześniejszego wejścia na regał; bez tego zdania liczyłby jak zwykle, bez uwagi
+            Text("LICZBA SIĘ NIE ZGADZAŁA. POLICZ JESZCZE RAZ", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AmberInk)
         }
         TowarZeZdjeciem(p.twId, p.symbol, p.nazwa, zdjecie)
         if (p.inneAdresy.isNotEmpty()) {

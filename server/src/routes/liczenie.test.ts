@@ -126,7 +126,7 @@ test("regał: lista bez stanów, towar z dwóch adresów porównany dopiero po o
   for (const x of p) for (const k of Object.keys(x)) assert.doesNotMatch(k, /stan|oczek|rez|^mag|^mgp/i, `regał nie zdradza stanu: ${k}`);
 
   r = await policz(m, { twId: 5, ilosc: 4, lokalizacja: "B02-01-01" });
-  assert.deepEqual(r.json(), { id: null, twId: 5, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy: ["A01-01-01"] });
+  assert.deepEqual(r.json(), { id: null, twId: 5, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy: ["A01-01-01"], adresUsuniety: null });
   assert.equal((await app.inject({ method: "GET", url: "/api/liczenie/roznice", headers: b })).json().podsumowanie.policzone30d, 0,
     "część z jednego regału to jeszcze nie liczenie");
   r = await policz(m, { twId: 5, ilosc: 2, lokalizacja: "a01-01-01" });
@@ -452,4 +452,58 @@ test("COFNIJ po wykonanym usunięciu dopisuje adres z powrotem", async () => {
   const po = zadaniaAdresu(5);
   assert.equal(po.length, 2);
   assert.equal(nowaWartosc(po[1]), "A01-01-01 B02-01-01");
+});
+
+test("odpowiedź na zero mówi, który adres zdjęto", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  let r = await policz(m, { twId: 5, ilosc: 0, lokalizacja: "B02-01-01" });
+  assert.equal(r.json().adresUsuniety, "B02-01-01", r.body);
+  r = await policz(m, { twId: 1, ilosc: 3, lokalizacja: "B02-01-01" });
+  assert.equal(r.json().adresUsuniety ?? null, null, "liczba większa od zera niczego nie zdejmuje");
+});
+
+test("powrót na regał: policzone zostają policzone, a prośba o przeliczenie czeka", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 3, lokalizacja: "B02-01-01" });
+  const r = await policz(m, { twId: 5, ilosc: 2, lokalizacja: "A01-01-01" });
+  assert.equal(r.json().przelicz, true, r.body);
+  await policz(m, { twId: 2, ilosc: 4, lokalizacja: "A01-01-01" });
+  const l = await app.inject({ method: "GET", url: "/api/liczenie/regal/A01-01-01", headers: m });
+  const poz = l.json().pozycje as Array<{ symbol: string; policzonoTu: boolean; przeliczTu: boolean }>;
+  const po = Object.fromEntries(poz.map((p) => [p.symbol, { policzonoTu: p.policzonoTu, przeliczTu: p.przeliczTu }]));
+  assert.deepEqual(po["DON-30"], { policzonoTu: false, przeliczTu: true }, "przeliczenie nie przepada po powrocie");
+  assert.deepEqual(po["WAZ-15"], { policzonoTu: true, przeliczTu: false });
+});
+
+test("biuro widzi adresy zdjęte zerem i przywraca je; hala nie", async () => {
+  const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "B02-01-01" });
+  assert.equal((await app.inject({ method: "GET", url: "/api/liczenie/usuniete-adresy", headers: m })).statusCode, 403);
+  let r = await app.inject({ method: "GET", url: "/api/liczenie/usuniete-adresy", headers: b });
+  const a = r.json().adresy as Array<{ czescId: number; symbol: string; lokalizacja: string; status: string; przez: string }>;
+  assert.deepEqual(a.map((x) => ({ symbol: x.symbol, lokalizacja: x.lokalizacja, status: x.status, przez: x.przez })),
+    [{ symbol: "DON-30", lokalizacja: "B02-01-01", status: "pending", przez: "Marek" }]);
+  const url = `/api/liczenie/usuniete-adresy/${a[0].czescId}/przywroc`;
+  assert.equal((await app.inject({ method: "POST", url, headers: m })).statusCode, 403);
+  r = await app.inject({ method: "POST", url, headers: b });
+  assert.deepEqual(r.json(), { skutek: "anulowane" }, r.body);
+  assert.deepEqual(zadaniaAdresu(5).map((z) => z.status), ["cancelled"]);
+  assert.equal((await app.inject({ method: "GET", url: "/api/liczenie/usuniete-adresy", headers: b })).json().adresy.length, 0);
+  assert.equal((await app.inject({ method: "POST", url, headers: b })).statusCode, 400, "drugi raz nie ma czego przywracać");
+  assert.ok(db().prepare("SELECT 1 FROM events WHERE type = 'liczenie_adres_przywrocony'").get());
+});
+
+test("pokrycie regałów: nigdy liczone pierwsze, potem najdawniej liczone", async () => {
+  const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
+  await policz(m, { twId: 1, ilosc: 3, lokalizacja: "B02-01-01" });
+  assert.equal((await app.inject({ method: "GET", url: "/api/liczenie/regaly", headers: m })).statusCode, 403);
+  const r = await app.inject({ method: "GET", url: "/api/liczenie/regaly", headers: b });
+  const reg = r.json().regaly as Array<{ kod: string; ostatnio: string | null }>;
+  const kody = reg.map((x) => x.kod);
+  assert.ok(kody.includes("A01-01-01") && kody.includes("B02-01-01"), r.body);
+  assert.equal(reg.at(-1)?.kod, "B02-01-01", "policzony regał na końcu");
+  assert.equal(reg.find((x) => x.kod === "A01-01-01")?.ostatnio, null);
 });

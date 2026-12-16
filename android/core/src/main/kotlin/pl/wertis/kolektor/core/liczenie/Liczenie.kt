@@ -46,6 +46,8 @@ data class OstatniWynik(
      */
     val ilosc: Double? = null,
     val unit: String = "",
+    /** Regał zdjęty z lokalizacji przez to zero. Ciche usunięcie łatwo przeoczyć. */
+    val adresUsuniety: String? = null,
 )
 
 /**
@@ -64,7 +66,7 @@ fun rodzajWyniku(w: WynikLiczenia): RodzajWyniku = when {
 fun ostatniWynik(symbol: String, w: WynikLiczenia, ilosc: Double? = null, unit: String = ""): OstatniWynik {
     val rodzaj = rodzajWyniku(w)
     val adresy = if (rodzaj == RodzajWyniku.CZESCIOWE) w.pozostaleAdresy else emptyList()
-    return OstatniWynik(symbol, rodzaj, adresy, ilosc, unit)
+    return OstatniWynik(symbol, rodzaj, adresy, ilosc, unit, w.adresUsuniety)
 }
 
 /**
@@ -73,7 +75,13 @@ fun ostatniWynik(symbol: String, w: WynikLiczenia, ilosc: Double? = null, unit: 
  * Przy części ekran mówi, DOKĄD iść. Bez adresów człowiek musiałby
  * pamiętać, gdzie jeszcze ten towar stoi.
  */
-fun opisWyniku(o: OstatniWynik): String = when (o.rodzaj) {
+fun opisWyniku(o: OstatniWynik): String = opisRodzaju(o) + dopisekAdresu(o)
+
+/** Zdanie o zdjętym adresie, doklejane do opisu wyniku. */
+private fun dopisekAdresu(o: OstatniWynik): String =
+    o.adresUsuniety?.let { ". Usunąłem $it z lokalizacji towaru, COFNIJ przywróci" }.orEmpty()
+
+private fun opisRodzaju(o: OstatniWynik): String = when (o.rodzaj) {
     RodzajWyniku.ZGODNE -> "Zgadza się"
     RodzajWyniku.ROZNICA -> "Zapisane, różnicę sprawdzi biuro"
     RodzajWyniku.PRZELICZ -> "Do przeliczenia"
@@ -156,5 +164,6 @@ fun opisPoprzednio(o: OstatniWynik): String {
         RodzajWyniku.CZESCIOWE -> "zapisane"
         RodzajWyniku.W_KOLEKTORZE -> "zapisane w kolektorze, czeka na sieć"
     }
-    return "Poprzednio: ${o.symbol} —$liczba $opis"
+    val adres = o.adresUsuniety?.let { " · usunięty adres $it" }.orEmpty()
+    return "Poprzednio: ${o.symbol} —$liczba $opis$adres"
 }

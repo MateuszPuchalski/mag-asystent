@@ -68,6 +68,8 @@ beforeEach(() => {
         nastepnaProba: null, interwalMs: 60000 },
       obsluga: { rozmowyOczekujace: 0, zadaniaTerenowe: 0, najstarszeZadanieMs: null, kolejkaWysylek: "pusta", wysylkiDoSprawdzenia: 0 } });
     if (url === "/api/kolektory") return odp({ kolektory: [] });
+    if (url === "/api/liczenie/regaly") return odp({ regaly: [] });
+    if (url === "/api/liczenie/usuniete-adresy") return odp({ adresy: [] });
     if (url === "/api/liczenie/roznice") return odp({ roznice: [], podsumowanie: { wCyklu: 40, policzone30d: 12, zgodne30d: 11 } });
     if (url === "/api/biuro/sonda-rzeczywistosci") return odp({ przebieg: "2026-09-24T06:00:00.000Z", kroki: [
       { krok: "watki", wynik: "ok", szczegol: "20 wątków na pierwszej stronie", ms: 310 },

@@ -46,6 +46,8 @@ data class WynikLiczenia(
     val czesciowe: Boolean = false,
     /** Adresy towaru, których w tej zmianie jeszcze nie policzono. */
     val pozostaleAdresy: List<String> = emptyList(),
+    /** Regał, który zero zdjęło z lokalizacji towaru; ekran mówi to wprost. */
+    val adresUsuniety: String? = null,
 )
 
 /**
@@ -63,6 +65,8 @@ data class PozycjaRegalu(
     val inneAdresy: List<String> = emptyList(),
     /** Ten regał policzono już w tej zmianie. */
     val policzonoTu: Boolean = false,
+    /** Serwer czeka na drugie liczenie tego towaru z tego regału. */
+    val przeliczTu: Boolean = false,
 )
 
 @Serializable
