@@ -392,3 +392,64 @@ test("cofnięcie przy regale: część znika, a po wyniku inne regały wracają 
   r = await policz(m, { twId: 5, ilosc: 2, lokalizacja: "A01-01-01" });
   assert.equal(r.json().zgodne, true, r.body);
 });
+
+/* ── Zero na regale usuwa adres (decyzja właściciela) ─────────────────────── */
+type Zad = { id: number; status: string; payload: string };
+const zadaniaAdresu = (twId: number) => db().prepare(
+  "SELECT id, status, payload FROM sfera_queue WHERE type = 'set_location' AND tw_id = ? ORDER BY id",
+).all(twId) as unknown as Zad[];
+const nowaWartosc = (z: Zad) => (JSON.parse(z.payload) as { newValue: string }).newValue;
+
+test("zero na regale kolejkuje usunięcie tego adresu, reszta adresów zostaje", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  const r = await policz(m, { twId: 5, ilosc: 0, lokalizacja: "b02-01-01" });
+  assert.equal(r.statusCode, 200, r.body);
+  const z = zadaniaAdresu(5);
+  assert.equal(z.length, 1);
+  assert.equal(nowaWartosc(z[0]), "A01-01-01");
+  assert.ok(db().prepare("SELECT 1 FROM events WHERE type = 'location_removed' AND tw_id = 5").get(), "ślad w dzienniku");
+  const l = await app.inject({ method: "GET", url: "/api/liczenie/regal/B02-01-01", headers: m });
+  assert.equal(l.json().pozycje.some((p: { twId: number }) => p.twId === 5), false, "regał już go nie pokazuje");
+});
+
+test("zero bez usunięcia: adres spoza kartoteki, liczba większa od zera, zmiana adresu w toku", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "C09-09-09" });
+  await policz(m, { twId: 1, ilosc: 3, lokalizacja: "B02-01-01" });
+  assert.equal(zadaniaAdresu(5).length + zadaniaAdresu(1).length, 0);
+  db().prepare("INSERT INTO sfera_queue(type, tw_id, payload, status, created_by) VALUES('set_location', 2, ?, 'pending', 'Anna')")
+    .run(JSON.stringify({ twId: 2, newValue: "A01-01-01 D01-01-01" }));
+  await policz(m, { twId: 2, ilosc: 0, lokalizacja: "A01-01-01" });
+  assert.equal(zadaniaAdresu(2).length, 1, "cudzy zapis adresu nie zostaje nadpisany");
+});
+
+test("COFNIJ i przeliczenie z liczbą odwołują usunięcie adresu", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "B02-01-01" });
+  let r = await cofnij(m, { twId: 5, lokalizacja: "B02-01-01" });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.deepEqual(zadaniaAdresu(5).map((z) => z.status), ["cancelled"], "czekające zadanie anulowane");
+
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "B02-01-01" });
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "B02-01-01" });
+  assert.deepEqual(zadaniaAdresu(5).map((z) => z.status), ["cancelled", "pending"], "drugie zero nie kolejkuje drugi raz");
+  await policz(m, { twId: 5, ilosc: 2, lokalizacja: "B02-01-01" });
+  assert.deepEqual(zadaniaAdresu(5).map((z) => z.status), ["cancelled", "cancelled"], "przeliczenie z towarem odwołuje");
+});
+
+test("COFNIJ po wykonanym usunięciu dopisuje adres z powrotem", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "B02-01-01" });
+  const [z] = zadaniaAdresu(5);
+  db().prepare("UPDATE sfera_queue SET status = 'done' WHERE id = ?").run(z.id);
+  db().prepare("UPDATE sgt_towar SET lokalizacja = 'A01-01-01' WHERE tw_id = 5").run();
+  const r = await cofnij(m, { twId: 5, lokalizacja: "B02-01-01" });
+  assert.equal(r.statusCode, 200, r.body);
+  const po = zadaniaAdresu(5);
+  assert.equal(po.length, 2);
+  assert.equal(nowaWartosc(po[1]), "A01-01-01 B02-01-01");
+});
