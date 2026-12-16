@@ -57,11 +57,18 @@ describe("Liczenie regałami w panelu", () => {
     expect([u.rzedy[0].policzone, u.rzedy[0].wszystkich]).toEqual([1, 3]);
     expect(u.inne.map((r) => r.kod)).toEqual(["0", "16,8", "A"]);
     expect(u.liczby).toEqual({ swiezy: 1, w_roku: 0, ponad_rok: 1, nigdy: 4 });
+    expect(u.strefy.map((s) => [s.strefa, s.rzedy.map((r) => r.regal)])).toEqual([
+      ["A", ["A01", "A2", "A10"]], ["PAL", ["PAL"]]]);
+    expect(u.strefy[0].liczby).toEqual({ swiezy: 1, w_roku: 0, ponad_rok: 1, nigdy: 3 });
   });
 
-  it("mapa regałów z podpisem każdej półki, bez zapisu", async () => {
+  it("mapa: strefa rozwija regały, regał rozwija półki, bez zapisu", async () => {
     const stan = pokaz(<PokrycieRegalow />);
     const mapa = await screen.findByRole("list", { name: "Mapa regałów" });
+    expect(within(mapa).getAllByText(/^Strefa /).map((e) => e.textContent)).toEqual(["Strefa A", "Strefa B", "Strefa C"]);
+    expect(within(mapa).getAllByText(/% liczone/)[0].textContent).toBe("0% liczone · 1 nigdy z 1");
+    await userEvent.click(within(mapa).getByText("Strefa B"));
+    await userEvent.click(within(mapa).getByText("B02"));
     expect(within(mapa).getByRole("img", { name: "A01-01-01: nigdy nie liczona" })).toBeTruthy();
     expect(within(mapa).getByRole("img", { name: /^B02-01-01: liczona / })).toBeTruthy();
     expect(screen.getByText(/Liczone nigdy/).textContent).toContain("1");
