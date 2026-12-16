@@ -455,6 +455,7 @@ fun LiczenieScreen(graph: AppGraph) {
                 czynnosci = czynnosci,
                 zdjecie = zdjecie,
                 onKod = { kodNaRegale(it, reczny = true) },
+                onRegal = ::naRegal,
             )
         } else {
             StartRegalu(
@@ -501,9 +502,6 @@ private class Czynnosci(
  */
 @Composable
 private fun StartRegalu(blad: String?, wpisKodu: Boolean, onWpisKodu: () -> Unit, onKod: (String) -> Unit) {
-    var wpis by remember { mutableStateOf("") }
-    val fokus = remember { FocusRequester() }
-    LaunchedEffect(wpisKodu) { if (wpisKodu) runCatching { fokus.requestFocus() } }
     Column(
         modifier = Modifier.fillMaxWidth().cardSurface(borderColor = Amber).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -520,21 +518,36 @@ private fun StartRegalu(blad: String?, wpisKodu: Boolean, onWpisKodu: () -> Unit
         }
         Text("Liczysz regał, przy którym stoisz. Etykieta następnego przenosi liczenie na niego", fontSize = 14.sp, color = InkSoft)
         blad?.let { KomunikatBledu(it) }
-        if (wpisKodu) {
-            WertisTextField(
-                value = wpis,
-                onValueChange = { wpis = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(fokus),
-                placeholder = "Kod regału z etykiety",
-                imeAction = ImeAction.Done,
-                onDone = {
-                    val kod = wpis.trim()
-                    wpis = ""
-                    if (kod.isNotEmpty()) onKod(kod)
-                },
-            )
-        }
+        if (wpisKodu) PoleKoduRegalu(onKod)
     }
+    PrzyciskWpisuRegalu(wpisKodu, onWpisKodu)
+}
+
+/**
+ * Wpis kodu regału z ręki. Etykiety bywają zerwane, a bez kodu regału
+ * liczenie nie ruszy. Pole dostaje fokus od razu, bo pokazuje się na żądanie.
+ */
+@Composable
+private fun PoleKoduRegalu(onKod: (String) -> Unit) {
+    var wpis by remember { mutableStateOf("") }
+    val fokus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { fokus.requestFocus() } }
+    WertisTextField(
+        value = wpis,
+        onValueChange = { wpis = it },
+        modifier = Modifier.fillMaxWidth().focusRequester(fokus),
+        placeholder = "Kod regału, np. B-12",
+        imeAction = ImeAction.Done,
+        onDone = {
+            val kod = wpis.trim()
+            wpis = ""
+            if (kod.isNotEmpty()) onKod(kod)
+        },
+    )
+}
+
+@Composable
+private fun PrzyciskWpisuRegalu(wpisKodu: Boolean, onWpisKodu: () -> Unit) {
     OutlineButton(
         if (wpisKodu) "SCHOWAJ WPIS" else "WPISZ KOD REGAŁU",
         modifier = Modifier.fillMaxWidth(),
@@ -618,6 +631,7 @@ private fun TrybRegalu(
     czynnosci: Czynnosci,
     zdjecie: @Composable (Long, String, String) -> Unit,
     onKod: (String) -> Unit,
+    onRegal: (String) -> Unit,
 ) {
     // kod regału największy, bo to on mówi, gdzie człowiek stoi
     PasekKontekstu(
@@ -632,6 +646,9 @@ private fun TrybRegalu(
     if (p == null) {
         props.blad?.let { KomunikatBledu(it) }
         RegalPoliczony(r)
+        // po skończonym regale następny bywa bez etykiety, więc wpis stoi tu od razu pod ręką
+        if (czynnosci.wpisKodu) PoleKoduRegalu(onRegal)
+        PrzyciskWpisuRegalu(czynnosci.wpisKodu, czynnosci.onWpisKodu)
     } else {
         PozycjaRegaluKarta(p, r.kod, r.biezacaSpozaRegalu, zdjecie)
         Czynnosc(
@@ -800,7 +817,7 @@ private fun KrokSkanu(twId: Long, props: KrokProps, czynnosci: Czynnosci, onKod:
                 value = wpis,
                 onValueChange = { wpis = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(fokus),
-                placeholder = "Kod albo symbol z etykiety",
+                placeholder = "Kod towaru albo kod innego regału",
                 imeAction = ImeAction.Done,
                 onDone = {
                     val kod = wpis.trim()
