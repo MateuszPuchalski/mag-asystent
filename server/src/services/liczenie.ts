@@ -5,7 +5,7 @@ import { logEvent } from "./events.js";
 import { pendingMmByTw } from "./stock.js";
 import { dokumentySprzedazyZId } from "./faktury.js";
 import { parseLocs } from "../locs.js";
-import { getProductsByLocation } from "./locations.js";
+import { getProductsByLocation, listLocations } from "./locations.js";
 import { enqueueSetLocation } from "./queue.js";
 import { utworzZadanie, wezZadanie, wykonajZadanie, zadanie } from "./zadania-terenowe.js";
 
@@ -161,6 +161,8 @@ export interface WynikLiczenia {
   czesciowe: boolean;
   /** Adresy towaru, których w tej zmianie jeszcze nie policzono. */
   pozostaleAdresy: string[];
+  /** Regał, który to zero zdjęło z lokalizacji towaru; kolektor mówi to wprost. */
+  adresUsuniety?: string | null;
 }
 
 export function zapiszLiczenie(
@@ -273,7 +275,8 @@ function zapiszCzescWTx(
     ...(lokQueueId != null ? { adresUsuniety: lokQueueId } : {}),
     ...(adresPrzywrocony ? { adresPrzywrocony: true } : {}),
   });
-  if (pozostaleAdresy.length) return { id: null, twId, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy };
+  const adresUsuniety = lokQueueId != null ? kod : null;
+  if (pozostaleAdresy.length) return { id: null, twId, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy, adresUsuniety };
 
   const suma = czesci.reduce((a, c) => a + Number(c.ilosc), 0);
   const w = ostateczne(twId, suma, lokalizacjaTowaru, zad ?? zlecenieDlaRegalu(twId, autor.id), autor, zBufora);
@@ -282,7 +285,7 @@ function zapiszCzescWTx(
   if (!w.przelicz) {
     db().prepare(`UPDATE liczenie_czesc SET liczenie_id = ? WHERE ${otwarte}`).run(w.id, twId, mag(), granica);
   }
-  return { ...w, czesciowe: false, pozostaleAdresy: [] };
+  return { ...w, czesciowe: false, pozostaleAdresy: [], adresUsuniety };
 }
 
 /* ── COFNIĘCIE POMYŁKOWEJ LICZBY ─────────────────────────────────────────────
@@ -480,6 +483,15 @@ export function listaRegalu(kodRegalu: string): { kod: string; pozycje: PozycjaR
   const czescTu = db().prepare("SELECT 1 FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND at >= ?");
   const caly = db().prepare("SELECT 1 FROM liczenie_cykliczne WHERE tw_id = ? AND mag_id = ? AND at >= ?");
   const jednostka = db().prepare("SELECT unit FROM sgt_towar WHERE tw_id = ?");
+  /* Prośba o przeliczenie czeka, gdy otwarta część z tego regału poprzedza
+     świeże porównanie z różnicą. Bez tej flagi powrót na regał pokazałby
+     towar jako policzony i prośba przepadłaby po cichu. */
+  const przeliczTu = db().prepare(
+    `SELECT 1 FROM liczenie_czesc c JOIN liczenie_cykliczne l ON l.tw_id = c.tw_id AND l.mag_id = c.mag_id
+     WHERE c.tw_id = ? AND c.mag_id = ? AND c.lokalizacja = ? AND c.liczenie_id IS NULL AND c.at >= ?
+       AND l.at >= c.at AND l.at >= ? AND ABS(l.policzono - l.oczekiwano) >= ?
+       AND l.id = (SELECT MAX(id) FROM liczenie_cykliczne WHERE tw_id = c.tw_id AND mag_id = c.mag_id)`);
+  const granicaPowtorki = new Date(Date.now() - OKNO_POWTORKI_MIN * 60_000).toISOString();
   /* Towar, który właśnie z tego regału schodzi, już tu nie stoi. */
   const pozycje = getProductsByLocation(kod).filter((p) => p.pendingHere !== "remove").map((p) => ({
     twId: Number(p.id),
@@ -489,7 +501,8 @@ export function listaRegalu(kodRegalu: string): { kod: string; pozycje: PozycjaR
     unit: (jednostka.get(p.id) as { unit: string } | undefined)?.unit ?? "szt.",
     inneAdresy: p.locs.map((l) => l.toUpperCase()).filter((l) => l !== kod),
     policzonoTu: !!czescTu.get(p.id, mag(), kod, granica) || !!caly.get(p.id, mag(), granica),
-  }));
+    przeliczTu: !!przeliczTu.get(p.id, mag(), kod, granica, granicaPowtorki, TOLERANCJA),
+  })).map((p) => (p.przeliczTu ? { ...p, policzonoTu: false } : p));
   return { kod, pozycje };
 }
 
@@ -683,4 +696,67 @@ export function zlecPrzeliczenie(id: number, autor: { id: number; name: string }
     zrodlo: ZRODLO,
     zrodloRef: String(id),
   }, autor);
+}
+
+/* ── ADRESY ZDJĘTE PRZEZ ZERO ────────────────────────────────────────────────
+   Zero przy regale usuwa adres od razu, więc biuro potrzebuje jednego
+   miejsca, gdzie widać te usunięcia i gdzie da się je odwołać. Lista bierze
+   dwa tygodnie, bo pomyłkę zauważa się zwykle przy następnej kompletacji. */
+const OKNO_USUNIETYCH_DNI = 14;
+
+export interface UsunietyAdres {
+  czescId: number;
+  twId: number;
+  symbol: string;
+  nazwa: string;
+  lokalizacja: string;
+  at: string;
+  przez: string;
+  /** Stan zadania w kolejce Subiekta: `pending`, `done`, `error`… */
+  status: string;
+}
+
+export function usunieteAdresy(): UsunietyAdres[] {
+  const od = new Date(Date.now() - OKNO_USUNIETYCH_DNI * 86_400_000).toISOString();
+  return (db().prepare(
+    `SELECT c.id AS czescId, c.tw_id AS twId, COALESCE(t.symbol, '') AS symbol, COALESCE(t.nazwa, '') AS nazwa,
+       c.lokalizacja, c.at, c.przez, q.status
+     FROM liczenie_czesc c JOIN sfera_queue q ON q.id = c.lok_queue_id
+     LEFT JOIN sgt_towar t ON t.tw_id = c.tw_id
+     WHERE c.lok_queue_id IS NOT NULL AND c.at >= ? AND q.status != 'cancelled'
+     ORDER BY c.at DESC`,
+  ).all(od) as unknown as UsunietyAdres[]).map((r) => ({ ...r, czescId: Number(r.czescId), twId: Number(r.twId) }));
+}
+
+/** Biuro odwołuje usunięcie adresu. Część z zerem zostaje, bo liczba była prawdziwa. */
+export function przywrocUsunietyAdres(czescId: number, autor: { id: number; name: string }): { skutek: "anulowane" | "dopisane" | "bez_zmian" } {
+  return transaction(db(), () => {
+    const c = db().prepare("SELECT tw_id, lokalizacja, lok_queue_id FROM liczenie_czesc WHERE id = ?").get(czescId) as
+      { tw_id: number; lokalizacja: string; lok_queue_id: number | null } | undefined;
+    if (!c || c.lok_queue_id == null) throw new Error("Tego usunięcia już nie ma. Odśwież listę");
+    const skutek = przywrocAdres(Number(c.lok_queue_id), Number(c.tw_id), c.lokalizacja, autor.name);
+    db().prepare("UPDATE liczenie_czesc SET lok_queue_id = NULL WHERE id = ?").run(czescId);
+    logEvent("liczenie_adres_przywrocony", autor.name, Number(c.tw_id), { czescId, lokalizacja: c.lokalizacja, skutek });
+    return { skutek };
+  })();
+}
+
+/* ── POKRYCIE PO REGAŁACH ────────────────────────────────────────────────────
+   Hala liczy regałami, więc dziurę w cyklu widać jako regał, którego dawno
+   nikt nie dotknął. Datą regału jest jego ostatnia część: kolektor nie
+   liczy już inaczej. Regały z kartoteki bez żadnego liczenia idą pierwsze. */
+export interface PokrycieRegalu {
+  kod: string;
+  /** Ostatnie liczenie tego regału; `null` = nigdy. */
+  ostatnio: string | null;
+}
+
+export function pokrycieRegalow(): PokrycieRegalu[] {
+  const ostatnie = new Map(
+    (db().prepare("SELECT lokalizacja AS kod, MAX(at) AS at FROM liczenie_czesc WHERE mag_id = ? GROUP BY lokalizacja")
+      .all(mag()) as Array<{ kod: string; at: string }>).map((r) => [r.kod.toUpperCase(), r.at]),
+  );
+  const kody = new Set(listLocations().map((k) => k.toUpperCase()));
+  return [...kody].map((kod) => ({ kod, ostatnio: ostatnie.get(kod) ?? null }))
+    .sort((a, b) => (a.ostatnio ?? "").localeCompare(b.ostatnio ?? "") || a.kod.localeCompare(b.kod, "pl"));
 }

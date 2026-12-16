@@ -36,6 +36,25 @@ class LiczenieRegaluTest {
         assertEquals(2L, regal.biezaca?.twId)
     }
 
+    @Test fun `powrot na regal mowi, ile zrobiono, a przeliczenie idzie pierwsze`() {
+        val l = ListaRegalu("A01-02", listOf(poz(1, tu = true), poz(2), poz(3).copy(przeliczTu = true)))
+        val s = regalZListy(l)
+        assertEquals(listOf(3L, 2L), s.kolejka.map { it.twId })
+        assertEquals("Wracasz do regału A01-02: policzone 1 z 3, zostało 1, do przeliczenia 1", s.opisPowrotu())
+        assertNull(regalZListy(ListaRegalu("A01-02", listOf(poz(2)))).opisPowrotu())
+        // po zapisie flaga znika, żeby policzony towar nie wołał o przeliczenie drugi raz
+        val po = s.wybierz(3).poZapisie(WynikLiczenia(id = 7, twId = 3, zgodne = true))
+        assertFalse(po.zrobione.first { it.twId == 3L }.przeliczTu)
+    }
+
+    @Test fun `zdjety adres widac w toascie i w linii poprzednio`() {
+        val w = WynikLiczenia(id = null, twId = 2, zgodne = null, czesciowe = true, adresUsuniety = "A01-02")
+        val o = ostatniWynik("S2", w, ilosc = 0.0, unit = "szt.")
+        assertEquals("Zapisane. Usunąłem A01-02 z lokalizacji towaru, COFNIJ przywróci", opisWyniku(o))
+        assertTrue(opisPoprzednio(o).endsWith("· usunięty adres A01-02"))
+        assertEquals("Zgadza się", opisWyniku(ostatniWynik("S2", WynikLiczenia(id = 1, twId = 2, zgodne = true))))
+    }
+
     @Test fun `skan dowolnego towaru z regalu czyni go biezacym`() {
         val s = regal.wybierz(3)
         assertEquals(3L, s.biezaca?.twId)

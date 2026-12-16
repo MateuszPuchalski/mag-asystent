@@ -35,7 +35,7 @@ export const ZDARZENIA: readonly string[] = [
   "ean_conflict", "ean_conflict_autoresolved",
   "ean_kolizja_rozstrzygnieta", "ean_set", "firma_zapis", "http_rejected", "karton_anulowany",
   "karton_ilosc", "karton_pozycja", "karton_pozycja_usunieta", "karton_zalozony",
-  "karton_zatwierdzony", "klasyfikacja_mapowanie_do_przegladu", "konfiguracja_zmieniona", "liczenie_cofniete", "liczenie_cykliczne", "liczenie_czesc", "liczenie_rozliczone",
+  "karton_zatwierdzony", "klasyfikacja_mapowanie_do_przegladu", "konfiguracja_zmieniona", "liczenie_adres_przywrocony", "liczenie_cofniete", "liczenie_cykliczne", "liczenie_czesc", "liczenie_rozliczone",
   "kopia_bazy", "klient_notatka", "klient_notatka_cofnieta", "klient_notatka_zdjeta",
   "klient_odrzucona", "klient_dosylka_doreczona", "klient_dosylka_numer", "klient_dosylka_problem",
   "klient_dosylka_stan", "klient_dosylka_wykryta", "klient_dosylka_zalozona", "klient_sprawa_krok",

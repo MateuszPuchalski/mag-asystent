@@ -146,6 +146,42 @@ export function useZlecPrzeliczenie() {
   });
 }
 
+/** Adres zdjęty z kartoteki zerem przy regale; kształt z `services/liczenie.ts`. */
+export interface UsunietyAdres {
+  czescId: number;
+  twId: number;
+  symbol: string;
+  nazwa: string;
+  lokalizacja: string;
+  at: string;
+  przez: string;
+  /** Stan zadania w kolejce Subiekta. */
+  status: string;
+}
+
+export const useUsunieteAdresy = () => useQuery({
+  queryKey: ["usuniete-adresy"],
+  queryFn: () => api<{ adresy: UsunietyAdres[] }>("/api/liczenie/usuniete-adresy"),
+});
+
+export function usePrzywrocAdres() {
+  const qc = useQueryClient();
+  return useMutation({
+    /* Bez ciała, więc bez typu treści (reguła klienta HTTP). */
+    mutationFn: (czescId: number) =>
+      api<{ skutek: string }>(`/api/liczenie/usuniete-adresy/${czescId}/przywroc`, { method: "POST" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["usuniete-adresy"] }),
+  });
+}
+
+/** Regał z datą ostatniego liczenia; `null` = nigdy. */
+export interface PokrycieRegalu { kod: string; ostatnio: string | null }
+
+export const usePokrycieRegalow = () => useQuery({
+  queryKey: ["pokrycie-regalow"],
+  queryFn: () => api<{ regaly: PokrycieRegalu[] }>("/api/liczenie/regaly"),
+});
+
 /* ── Kolizje kodów kreskowych ───────────────────────────────────────────── */
 
 export interface KolizjaKodu {

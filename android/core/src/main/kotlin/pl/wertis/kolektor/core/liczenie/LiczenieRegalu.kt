@@ -48,8 +48,26 @@ data class StanRegalu(
  * widoczne, ale nie zabierają miejsca przed tym, co zostało do zrobienia.
  */
 fun regalZListy(l: ListaRegalu): StanRegalu {
-    val (zrobione, kolejka) = l.pozycje.partition { it.policzonoTu }
-    return StanRegalu(kod = l.kod, kolejka = kolejka, zrobione = zrobione)
+    val (zrobione, kolejka) = l.pozycje.partition { it.policzonoTu && !it.przeliczTu }
+    // czekające przeliczenie pierwsze: serwer trzyma dla niego otwarte części
+    return StanRegalu(kod = l.kod, kolejka = kolejka.sortedByDescending { it.przeliczTu }, zrobione = zrobione)
+}
+
+/**
+ * Zdanie przy powrocie na regał, na którym ktoś już liczył w tej zmianie.
+ * Bez niego licznik „policzone 3 z 7” wyglądałby jak pomyłka ekranu.
+ * `null`, gdy regał jest świeży.
+ */
+fun StanRegalu.opisPowrotu(): String? {
+    if (zrobione.isEmpty()) return null
+    val przelicz = kolejka.count { it.przeliczTu }
+    val reszta = kolejka.size - przelicz
+    val czesci = buildList {
+        if (reszta > 0) add("zostało $reszta")
+        if (przelicz > 0) add("do przeliczenia $przelicz")
+    }
+    val ogon = if (czesci.isEmpty()) "" else ", " + czesci.joinToString(", ")
+    return "Wracasz do regału $kod: policzone ${zrobione.size} z $wszystkich$ogon"
 }
 
 val StanRegalu.biezaca: PozycjaRegalu? get() = biezacaSpoza ?: kolejka.firstOrNull()
@@ -179,7 +197,7 @@ fun StanRegalu.poZapisieWKolektorze(twId: Long): StanRegalu {
 }
 
 private fun StanRegalu.zamknij(p: PozycjaRegalu, ostatni: OstatniWynik): StanRegalu {
-    val zamkniety = p.copy(policzonoTu = true)
+    val zamkniety = p.copy(policzonoTu = true, przeliczTu = false)
     return if (biezacaSpoza != null) {
         copy(spoza = spoza + zamkniety, biezacaSpoza = null, krok = KrokLiczenia.SKANUJ, ostatni = ostatni)
     } else {
@@ -188,8 +206,8 @@ private fun StanRegalu.zamknij(p: PozycjaRegalu, ostatni: OstatniWynik): StanReg
 }
 
 /**
- * Ciało zapisu z regału. Bez zadania biura: zlecenia przeliczenia idą
- * listą na dziś, a lista regału ich nie niesie.
+ * Ciało zapisu z regału. Bez zadania biura: serwer sam znajduje otwarte
+ * zlecenie przeliczenia tego towaru i zamyka je wynikiem z regału.
  */
 fun cialoZapisuRegalu(kodRegalu: String, p: PozycjaRegalu, ilosc: Double): LiczenieBody =
     LiczenieBody(twId = p.twId, ilosc = ilosc, zadanieId = null, lokalizacja = kodRegalu)

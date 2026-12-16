@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { autorOperacji, sesjaZadania } from "../context.js";
 import { ROLE_BIUROWE } from "../services/users.js";
-import { cofnijLiczenie, listaDoLiczenia, listaRegalu, przyOkazji, rozliczRoznice, rozniceLiczenia, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
+import { cofnijLiczenie, listaDoLiczenia, listaRegalu, pokrycieRegalow, przyOkazji, przywrocUsunietyAdres, rozliczRoznice, rozniceLiczenia,
+  usunieteAdresy, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
 
 /* Liczenie cykliczne. Liczy hala i biuro (kierownik też bywa przy półce),
    więc lista i zapis nie bramkują roli. Rozstrzyga wyłącznie biuro. */
@@ -47,6 +48,25 @@ export async function liczenieRoutes(app: FastifyInstance) {
       return cofnijLiczenie({ twId: Number(req.body?.twId), lokalizacja: req.body?.lokalizacja ?? null },
         { id: s.user.userId, name: s.user.name });
     } catch (e) { return blad(reply, e); }
+  });
+
+  app.get("/api/liczenie/usuniete-adresy", async (_req, reply) => {
+    const s = sesjaZadania()!;
+    if (!ROLE_BIUROWE.includes(s.user.role)) return odmowa(reply);
+    return { adresy: usunieteAdresy() };
+  });
+
+  app.post<{ Params: { czescId: string } }>("/api/liczenie/usuniete-adresy/:czescId/przywroc", async (req, reply) => {
+    const s = sesjaZadania()!;
+    if (!ROLE_BIUROWE.includes(s.user.role)) return odmowa(reply);
+    try { return przywrocUsunietyAdres(Number(req.params.czescId), { id: s.user.userId, name: s.user.name }); }
+    catch (e) { return blad(reply, e); }
+  });
+
+  app.get("/api/liczenie/regaly", async (_req, reply) => {
+    const s = sesjaZadania()!;
+    if (!ROLE_BIUROWE.includes(s.user.role)) return odmowa(reply);
+    return { regaly: pokrycieRegalow() };
   });
 
   app.get("/api/liczenie/roznice", async (_req, reply) => {
