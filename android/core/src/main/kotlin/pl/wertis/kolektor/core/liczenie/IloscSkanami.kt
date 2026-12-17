@@ -73,9 +73,14 @@ enum class ReakcjaNaTowar {
  *
  * @param czekaNaZmiane towar, o który ekran już raz ostrzegł; `null` = żaden.
  */
-fun StanRegalu.reakcjaNaTowar(twId: Long, pole: PoleIlosci, czekaNaZmiane: Long?): ReakcjaNaTowar {
-    val wKrokuIlosci = krok != KrokLiczenia.SKANUJ
-    if (biezaca?.twId == twId) return if (wKrokuIlosci) ReakcjaNaTowar.PLUS_JEDEN else ReakcjaNaTowar.WYBIERZ
+fun StanRegalu.reakcjaNaTowar(twId: Long, pole: PoleIlosci, czekaNaZmiane: Long?): ReakcjaNaTowar =
+    reakcjaNaSkan(biezaca?.twId, krok != KrokLiczenia.SKANUJ, twId, pole, czekaNaZmiane)
+
+/** Wspólna reguła regału i towaru bez regału; `biezacy` = towar na ekranie. */
+internal fun reakcjaNaSkan(
+    biezacy: Long?, wKrokuIlosci: Boolean, twId: Long, pole: PoleIlosci, czekaNaZmiane: Long?,
+): ReakcjaNaTowar {
+    if (biezacy == twId) return if (wKrokuIlosci) ReakcjaNaTowar.PLUS_JEDEN else ReakcjaNaTowar.WYBIERZ
     if (wKrokuIlosci && pole.maLiczbe && czekaNaZmiane != twId) return ReakcjaNaTowar.POTWIERDZ_ZMIANE
     return ReakcjaNaTowar.WYBIERZ
 }

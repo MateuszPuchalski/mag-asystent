@@ -183,7 +183,76 @@ export function zapiszLiczenie(
   const zad = input.zadanieId != null ? sprawdzZadanie(Number(input.zadanieId), twId, autor.id) : null;
   const kod = (input.lokalizacja ?? "").trim().toUpperCase();
   if (kod) return zapiszCzesc(twId, ilosc, kod, towar.lokalizacja ?? "", zad, autor, zBufora);
-  return { ...ostateczne(twId, ilosc, towar.lokalizacja ?? "", zad, autor, zBufora), czesciowe: false, pozostaleAdresy: [] };
+  return calyTowar(twId, ilosc, towar.lokalizacja ?? "", zad, autor, zBufora);
+}
+
+/* ── LICZENIE CAŁEGO TOWARU, BEZ REGAŁU ─────────────────────────────────────
+   Skan towaru bez etykiety regału. Człowiek liczy sztuki ze wszystkich
+   miejsc, a serwer porównuje je z całym stanem, jak przy każdym wyniku.
+
+   ADRESÓW NIE ZMIENIA. Zero przy regale zdejmuje adres, bo etykieta mówi,
+   gdzie stał człowiek. Bez etykiety nie wiemy, które miejsce jest puste,
+   a zgadywanie posłałoby zbieracza tam, gdzie towaru nie ma.
+
+   Otwarte części z regałów tej zmiany zamyka ta liczba. Obejmuje wszystkie
+   miejsca, więc część dodana później złożyłaby sumę z dwóch różnych liczeń.
+   Przy prośbie o przeliczenie zostają, jak przy regale. COFNIJ otwiera je
+   z powrotem (`cofnijWTx`). Zlecenie biura zamyka tak samo jak regał.   */
+const calyTowar = (...a: Parameters<typeof calyTowarWTx>) => transaction(db(), calyTowarWTx)(...a);
+
+function calyTowarWTx(
+  twId: number, ilosc: number, lokalizacjaTowaru: string, zad: number | null,
+  autor: { id: number; name: string }, zBufora: boolean,
+): WynikLiczenia {
+  const w = ostateczne(twId, ilosc, lokalizacjaTowaru, zad ?? zlecenieDlaRegalu(twId, autor.id), autor, zBufora);
+  if (!w.przelicz) {
+    const granica = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
+    db().prepare("UPDATE liczenie_czesc SET liczenie_id = ? WHERE tw_id = ? AND mag_id = ? AND at >= ? AND liczenie_id IS NULL")
+      .run(w.id, twId, mag(), granica);
+  }
+  return { ...w, czesciowe: false, pozostaleAdresy: [] };
+}
+
+export interface TowarDoLiczenia {
+  twId: number;
+  symbol: string;
+  nazwa: string;
+  ean: string | null;
+  unit: string;
+  /** Wszystkie adresy towaru: miejsca, które trzeba obejść, żeby policzyć całość. */
+  adresy: string[];
+  /** Część towaru czeka nierozłożona w otwartej dostawie. */
+  wDostawie: boolean;
+  /** Biuro prosi o przeliczenie i ta osoba może je zrobić. */
+  zlecenie: boolean;
+  /** Regały z częściami tej zmiany; liczba całego towaru je zastąpi. */
+  liczoneRegaly: string[];
+}
+
+/**
+ * Towar do liczenia bez regału. Ślepy jak lista regału: adresy tak, stan nie.
+ * Adresy bierzemy z kolejki, gdy zmiana czeka, bo kartoteka z importu bywa
+ * o minutę starsza, a człowiek ma obejść miejsca, które są teraz.
+ */
+export function towarDoLiczenia(twId: number, userId: number): TowarDoLiczenia {
+  const t = db().prepare("SELECT tw_id, symbol, nazwa, ean, unit, lokalizacja FROM sgt_towar WHERE tw_id = ?").get(twId) as
+    { tw_id: number; symbol: string; nazwa: string; ean: string | null; unit: string | null; lokalizacja: string | null } | undefined;
+  if (!t) throw new Error("Nie znaleziono towaru");
+  const granica = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
+  const czesci = db().prepare(
+    "SELECT DISTINCT lokalizacja FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND at >= ? AND liczenie_id IS NULL ORDER BY lokalizacja",
+  ).all(twId, mag(), granica) as Array<{ lokalizacja: string }>;
+  return {
+    twId: Number(t.tw_id),
+    symbol: t.symbol,
+    nazwa: t.nazwa ?? "",
+    ean: t.ean || null,
+    unit: t.unit || "szt.",
+    adresy: parseLocs(poleWKolejce(twId) ?? t.lokalizacja ?? "").map((l) => l.toUpperCase()),
+    wDostawie: wDostawie(twId),
+    zlecenie: zlecenieDlaRegalu(twId, userId) != null,
+    liczoneRegaly: czesci.map((c) => c.lokalizacja),
+  };
 }
 
 /* ── LICZENIE Z BUFORA (bez Wi-Fi) ──────────────────────────────────────────

@@ -38,6 +38,12 @@ import pl.wertis.kolektor.core.liczenie.ReakcjaNaTowar
 import pl.wertis.kolektor.core.liczenie.OstatniWynik
 import pl.wertis.kolektor.core.liczenie.RodzajWyniku
 import pl.wertis.kolektor.core.liczenie.StanRegalu
+import pl.wertis.kolektor.core.liczenie.StanTowaru
+import pl.wertis.kolektor.core.liczenie.cialoCofnieciaTowaru
+import pl.wertis.kolektor.core.liczenie.cialoZapisuTowaru
+import pl.wertis.kolektor.core.liczenie.opisTowaru
+import pl.wertis.kolektor.core.liczenie.pasuje
+import pl.wertis.kolektor.core.liczenie.towarZKarty
 import pl.wertis.kolektor.core.liczenie.biezaca
 import pl.wertis.kolektor.core.liczenie.biezacaSpozaRegalu
 import pl.wertis.kolektor.core.liczenie.bladIlosci
@@ -74,6 +80,8 @@ import pl.wertis.kolektor.core.liczenie.zawiera
 import pl.wertis.kolektor.core.liczenie.znajdz
 import pl.wertis.kolektor.core.net.ApiError
 import pl.wertis.kolektor.core.net.PozycjaRegalu
+import pl.wertis.kolektor.core.net.ProductCard
+import pl.wertis.kolektor.core.net.TowarDoLiczenia
 import pl.wertis.kolektor.core.net.ScanResult
 import pl.wertis.kolektor.core.scan.ScanKind
 import pl.wertis.kolektor.net.apiCall
@@ -105,10 +113,12 @@ import pl.wertis.kolektor.ui.theme.cardSurface
    Dlatego skan tutaj NIE otwiera karty towaru: karta pokazuje stan.
    Każdy skan zostaje na tym ekranie, także zły.
 
-   ZACZYNA SIĘ OD ETYKIETY REGAŁU, a nie od listy z adresami. Człowiek
-   i tak stoi przy jakimś regale; lista kazała mu iść tam, gdzie go nie ma.
-   Etykieta innego regału przenosi liczenie na niego, bez trybów
-   i przycisków (punkt 3), tak jak w `ScanRouter`.
+   ZACZYNA SIĘ OD ETYKIETY REGAŁU ALBO OD TOWARU, a nie od listy z adresami.
+   Człowiek i tak stoi przy jakimś regale albo trzyma towar; lista kazała
+   mu iść tam, gdzie go nie ma. Etykieta regału liczy regał, a skan towaru
+   liczy ten towar ze wszystkich miejsc (`LiczenieTowaru.kt`). Etykieta
+   innego regału przenosi liczenie na niego, bez trybów i przycisków
+   (punkt 3), tak jak w `ScanRouter`.
 
    SKANER PRZED KLAWIATURĄ (punkt 5). Pole ilości pojawia się dopiero po
    skanie, który potwierdza właściwy towar. Bez tego liczba trafiłaby pod
@@ -130,6 +140,8 @@ fun LiczenieScreen(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     /** Regał, przy którym człowiek stoi; `null` do pierwszego skanu etykiety. */
     var regal by remember { mutableStateOf<StanRegalu?>(null) }
+    /** Liczenie towaru bez regału; działa, póki nie ma regału. */
+    var towar by remember { mutableStateOf(StanTowaru()) }
     var ladowanieRegalu by remember { mutableStateOf(false) }
     /** Błąd bieżącego kroku: zły skan albo odmowa zapisu. Zostaje do następnej czynności. */
     var blad by remember { mutableStateOf<String?>(null) }
@@ -151,6 +163,8 @@ fun LiczenieScreen(graph: AppGraph) {
     var wybor by remember { mutableStateOf<List<WyborTowaru>?>(null) }
     /** Lista wyszła z podobieństwa, nie z dosłownego symbolu; ekran mówi to wprost. */
     var wyborPrzyblizony by remember { mutableStateOf(false) }
+    /** Wpis, z którego wyszła lista przed regałem; „TO KOD REGAŁU” bierze go jako regał. */
+    var wpisRegalu by remember { mutableStateOf<String?>(null) }
 
     /** Nowy towar albo nowy krok: pole i ostrzeżenie o zmianie zaczynają od zera. */
     fun czyscKrok() {
@@ -163,7 +177,7 @@ fun LiczenieScreen(graph: AppGraph) {
     /* Flaga zdjęć z karty bieżącego towaru. Z karty bierzemy WYŁĄCZNIE ją:
        karta niesie stany, a liczenie jest ślepe. Nic innego nie trafia
        do stanu ekranu. */
-    val twIdBiezacy = regal?.biezaca?.twId
+    val twIdBiezacy = regal?.biezaca?.twId ?: towar.biezacy?.twId
     LaunchedEffect(twIdBiezacy) {
         val id = twIdBiezacy ?: return@LaunchedEffect
         if (mozeDodacZdjecie != null) return@LaunchedEffect
@@ -199,6 +213,7 @@ fun LiczenieScreen(graph: AppGraph) {
         try {
             val r = regalZListy(apiCall { graph.api.listaRegalu(kod) })
             regal = r
+            towar = StanTowaru()
             graph.feedback.beep(true)
             // licznik „policzone 3 z 7” bez słowa wyjaśnienia wyglądałby jak błąd ekranu
             r.opisPowrotu()?.let { graph.effects.toast(it) }
@@ -230,6 +245,12 @@ fun LiczenieScreen(graph: AppGraph) {
                 return
             }
         }
+        towar.biezacy?.let { t ->
+            if (pole.maLiczbe) {
+                zlySkan("W polu stoi ${pole.tekst} dla ${t.symbol}. Zapisz albo wyczyść pole, potem zeskanuj regał")
+                return
+            }
+        }
         scope.launch { wczytajRegal(kod) }
     }
 
@@ -256,11 +277,46 @@ fun LiczenieScreen(graph: AppGraph) {
     }
 
     /**
+     * Skan albo wybór towaru bez regału. Kartę bierzemy tylko po numer i zdjęcie,
+     * a adresy i uwagi z trasy liczenia, która nie niesie stanu. Serwer sprzed
+     * tej trasy odpowiada 404; wtedy adresy dają się wziąć z karty.
+     */
+    suspend fun towarBezRegalu(karta: ProductCard) {
+        mozeDodacZdjecie = karta.mozeDodacZdjecie
+        when (towar.reakcjaNaTowar(karta.id, pole, czekaNaZmiane)) {
+            ReakcjaNaTowar.PLUS_JEDEN -> plusJeden()
+            ReakcjaNaTowar.POTWIERDZ_ZMIANE -> {
+                czekaNaZmiane = karta.id
+                zlySkan(opisPotwierdzeniaZmiany(towar.biezacy?.symbol.orEmpty(), pole, karta.sym))
+            }
+            ReakcjaNaTowar.WYBIERZ -> {
+                val t: TowarDoLiczenia = try {
+                    apiCall { graph.api.towarDoLiczenia(karta.id) }
+                } catch (e: ApiError) {
+                    if (e.status != 404) throw e
+                    towarZKarty(karta)
+                }
+                // człowiek mógł w tym czasie zeskanować regał
+                if (regal != null) return
+                towar = towar.wybierz(t)
+                graph.feedback.beep(true)
+                blad = null
+                czyscKrok()
+            }
+        }
+    }
+
+    /**
      * Towar wybrany z listy. Kartę pobieramy tylko po adresy i zdjęcie:
      * stany z niej nie wychodzą poza `pozycjaSpozaRegalu`.
      */
     suspend fun wybierzTowar(t: WyborTowaru) {
-        val r = regal ?: return
+        val r = regal ?: run {
+            val karta = apiCall { graph.api.product(t.twId) }
+            wybor = null
+            towarBezRegalu(karta)
+            return
+        }
         r.znajdz(t.symbol)?.let {
             wybor = null
             towarNaRegale(it.twId, it.symbol, null)
@@ -291,6 +347,7 @@ fun LiczenieScreen(graph: AppGraph) {
             lista.isEmpty() -> zlySkan("Nie ma towaru o symbolu ani kodzie „$kod”. Sprawdź wpis")
             else -> {
                 wybor = lista
+                wpisRegalu = kod
                 wyborPrzyblizony = odp.przyblizone
                 blad = null
                 graph.feedback.beep(true)
@@ -308,6 +365,50 @@ fun LiczenieScreen(graph: AppGraph) {
                 throw e
             } catch (e: Exception) {
                 zlySkan("Brak połączenia z serwerem. Dotknij towaru jeszcze raz")
+            } finally {
+                sprawdzanieKodu = false
+            }
+        }
+    }
+
+    /**
+     * Kod przed regałem: etykieta regału albo towar. Bieżący towar rozpoznajemy
+     * od razu, bo przy liczeniu skanami każda sztuka to skan.
+     */
+    fun kodBezRegalu(kod: String, reczny: Boolean) {
+        if (zapisywanie) {
+            graph.feedback.beep(false)
+            return
+        }
+        if (!reczny && towar.pasuje(kod)) {
+            plusJeden()
+            return
+        }
+        if (sprawdzanieKodu) {
+            graph.feedback.beep(false)
+            return
+        }
+        sprawdzanieKodu = true
+        scope.launch {
+            try {
+                when (val w = apiCall { graph.api.scan(kod, if (reczny) "1" else null, "liczenie") }) {
+                    is ScanResult.Product -> towarBezRegalu(w.card)
+                    is ScanResult.Location -> naRegal(w.code)
+                    // wpis z ręki to symbol towaru bez EAN-u albo kod regału spoza wzorca
+                    is ScanResult.Search, is ScanResult.NotFound -> if (reczny) {
+                        szukajSymbolu(kod)
+                    } else if (w is ScanResult.Search) {
+                        zlySkan("Kod pasuje do kilku towarów. Zeskanuj kod kreskowy z opakowania albo wpisz symbol")
+                    } else {
+                        zlySkan("Nieznany kod: $kod. Zeskanuj etykietę regału albo kod kreskowy towaru")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError) {
+                zlySkan(e.message ?: "Serwer nie rozpoznał kodu. Zeskanuj jeszcze raz")
+            } catch (e: Exception) {
+                zlySkan("Brak połączenia z serwerem. Zeskanuj jeszcze raz")
             } finally {
                 sprawdzanieKodu = false
             }
@@ -366,7 +467,8 @@ fun LiczenieScreen(graph: AppGraph) {
 
     fun pomin() {
         if (zapisywanie) return
-        regal = regal?.pomin() ?: return
+        val r = regal
+        if (r == null) towar = towar.pomin() else regal = r.pomin()
         blad = null
         czyscKrok()
     }
@@ -387,9 +489,43 @@ fun LiczenieScreen(graph: AppGraph) {
         }
     }
 
+    /** Zapis liczby towaru bez regału: cały towar, ze wszystkich miejsc. */
+    fun zapiszTowar(pusto: Boolean) {
+        val t = towar.biezacy ?: return
+        if (zapisywanie) return
+        val tekst = if (pusto) "0" else pole.tekst
+        bladIlosci(tekst)?.let { zlySkan(it); return }
+        val ilosc = iloscLiczenia(tekst) ?: return
+        val cialo = cialoZapisuTowaru(t, ilosc)
+        val liczonoAt = System.currentTimeMillis()
+        zapisywanie = true
+        blad = null
+        scope.launch {
+            try {
+                when (val z = zapiszLubZbuforuj(graph, cialo, liczonoAt)) {
+                    is ZapisLiczenia.Serwer -> {
+                        towar = towar.poZapisie(z.wynik, ilosc)
+                        sygnal(ostatniWynik(t.symbol, z.wynik))
+                    }
+                    ZapisLiczenia.WKolektorze -> {
+                        towar = towar.poZapisieWKolektorze(t.twId)
+                        sygnal(OstatniWynik(t.symbol, RodzajWyniku.W_KOLEKTORZE))
+                    }
+                }
+                czyscKrok()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError) {
+                zlySkan(e.message ?: "Serwer nie przyjął liczby. Dotknij NIE LICZĘ i zgłoś to biuru")
+            } finally {
+                zapisywanie = false
+            }
+        }
+    }
+
     /** @param pusto przycisk PUSTO: zero bez klawiatury, bez czytania pola. */
     fun zapisz(pusto: Boolean = false) {
-        val r = regal ?: return
+        val r = regal ?: return zapiszTowar(pusto)
         if (zapisywanie || !zapisDozwolony(r.krok, pusto)) return
         val tekst = if (pusto) "0" else pole.tekst
         bladIlosci(tekst)?.let { zlySkan(it); return }
@@ -429,13 +565,38 @@ fun LiczenieScreen(graph: AppGraph) {
         }
     }
 
+    /** Cofnięcie liczby towaru bez regału; ekran wraca do jego liczby. */
+    fun cofnijTowar() {
+        if (zapisywanie || cofanie || !towar.mozeCofnac) return
+        val cialo = cialoCofnieciaTowaru(towar.doCofniecia ?: return)
+        cofanie = true
+        scope.launch {
+            try {
+                apiCall { graph.api.cofnijLiczenie(cialo) }
+                if (regal == null) towar = towar.poCofnieciu()
+                graph.feedback.beep(true)
+                blad = null
+                czyscKrok()
+                graph.effects.toast("Cofnięte. Wpisz właściwą liczbę")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError) {
+                zlySkan(e.message ?: "Serwer nie cofnął liczby. Powiedz biuru, że liczba jest zła")
+            } catch (e: Exception) {
+                zlySkan("Brak sieci, nie cofnę liczby. Spróbuj, gdy wróci zasięg")
+            } finally {
+                cofanie = false
+            }
+        }
+    }
+
     /**
      * Cofnięcie ostatniej liczby. Serwer pilnuje, że to świeże liczenie tej
      * osoby; ekran tylko wraca do pozycji w kroku liczby.
      */
     fun cofnij() {
         if (zapisywanie || cofanie) return
-        val r = regal ?: return
+        val r = regal ?: return cofnijTowar()
         if (!r.mozeCofnac) return
         val cialo = r.cialoCofniecia(r.doCofniecia ?: return)
         cofanie = true
@@ -475,9 +636,8 @@ fun LiczenieScreen(graph: AppGraph) {
             kodNaRegale(scan.code, reczny = false)
             return@ScanHandlerEffect true
         }
-        /* Bez regału towar nie ma adresu, pod którym liczba by się zapisała.
-           Wpisany z ręki kod regału też przechodzi przez `naRegal`. */
-        zlySkan("To kod towaru. Najpierw zeskanuj etykietę regału, przy którym stoisz")
+        // bez regału skan towaru liczy ten towar ze wszystkich miejsc
+        kodBezRegalu(scan.code, reczny = false)
         true
     }
 
@@ -533,15 +693,31 @@ fun LiczenieScreen(graph: AppGraph) {
                 czynnosci = czynnosci,
                 zdjecie = zdjecie,
                 onKod = { kodNaRegale(it, reczny = true) },
-                wybor = wybor?.let { Wybor(it, wyborPrzyblizony, ::naWybor) { wybor = null } },
+                wybor = wybor?.let { Wybor(it, wyborPrzyblizony, ::naWybor, onZamknij = { wybor = null }) },
             )
         } else {
-            StartRegalu(
-                blad = blad,
-                wpisKodu = wpisKodu,
-                onWpisKodu = { wpisKodu = !wpisKodu },
-                onKod = ::naRegal,
-            )
+            val w = wybor?.let {
+                Wybor(it, wyborPrzyblizony, ::naWybor, onZamknij = { wybor = null }, onRegal = {
+                    wybor = null
+                    wpisRegalu?.let(::naRegal)
+                })
+            }
+            val t = towar.biezacy
+            if (t != null) {
+                TrybTowaru(towar, t, props, czynnosci, zdjecie, w)
+            } else {
+                StartLiczenia(
+                    towar = towar,
+                    blad = blad,
+                    wpisKodu = wpisKodu,
+                    onWpisKodu = { wpisKodu = !wpisKodu },
+                    onKod = { kodBezRegalu(it, reczny = true) },
+                    onCofnij = ::cofnijTowar,
+                    cofanie = cofanie,
+                    wybor = w,
+                    zajety = sprawdzanieKodu,
+                )
+            }
         }
     }
 
@@ -575,11 +751,24 @@ private class Czynnosci(
 )
 
 /**
- * Ekran przed pierwszym regałem. Jedno polecenie, bo jest jedna czynność:
- * skan etykiety. Wpis kodu z ręki to droga awaryjna dla zdartej etykiety.
+ * Ekran przed pierwszym regałem i po towarze liczonym bez regału. Jedno
+ * polecenie: skan. Etykieta regału liczy regał, a kod towaru sam towar.
+ * Wpis z ręki to droga dla zdartej etykiety i towaru bez EAN-u.
  */
 @Composable
-private fun StartRegalu(blad: String?, wpisKodu: Boolean, onWpisKodu: () -> Unit, onKod: (String) -> Unit) {
+private fun StartLiczenia(
+    towar: StanTowaru,
+    blad: String?,
+    wpisKodu: Boolean,
+    onWpisKodu: () -> Unit,
+    onKod: (String) -> Unit,
+    onCofnij: () -> Unit,
+    cofanie: Boolean,
+    wybor: Wybor?,
+    zajety: Boolean,
+) {
+    towar.ostatni?.let { LiniaPoprzednio(it, if (towar.mozeCofnac) onCofnij else null, cofanie) }
+    wybor?.let { ListaWyboru(it, zajety) }
     Column(
         modifier = Modifier.fillMaxWidth().cardSurface(borderColor = Amber).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -587,41 +776,67 @@ private fun StartRegalu(blad: String?, wpisKodu: Boolean, onWpisKodu: () -> Unit
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(WIcons.Scan, contentDescription = null, tint = Ink, modifier = Modifier.size(32.dp))
             Text(
-                "ZESKANUJ ETYKIETĘ REGAŁU",
+                if (zajety) "SPRAWDZAM KOD…" else "ZESKANUJ REGAŁ ALBO TOWAR",
                 fontFamily = BarlowCond,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 26.sp,
                 color = Ink,
             )
         }
-        Text("Liczysz regał, przy którym stoisz. Etykieta następnego przenosi liczenie na niego", fontSize = 14.sp, color = InkSoft)
+        Text("Regał: liczysz wszystko, co na nim stoi. Towar: liczysz jego sztuki ze wszystkich miejsc", fontSize = 14.sp, color = InkSoft)
         blad?.let { KomunikatBledu(it) }
-        if (wpisKodu) PoleKoduRegalu(onKod)
+        if (wpisKodu) PoleKodu(onKod)
     }
-    PrzyciskWpisuRegalu(wpisKodu, onWpisKodu)
+    PrzyciskWpisuRegalu(wpisKodu, onWpisKodu, "WPISZ REGAŁ LUB SYMBOL")
 }
 
 /**
- * Wpis kodu regału z ręki. Etykiety bywają zerwane, a bez kodu regału
- * liczenie nie ruszy. Pole dostaje fokus od razu, bo pokazuje się na żądanie.
+ * Towar liczony bez regału. Nagłówek mówi „wszystkie miejsca”, bo tym ta
+ * liczba różni się od liczby przy regale. Adresy duże, bo po to są:
+ * człowiek ma je obejść, zanim wpisze sumę.
  */
 @Composable
-private fun PoleKoduRegalu(onKod: (String) -> Unit) {
-    var wpis by remember { mutableStateOf("") }
-    val fokus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { fokus.requestFocus() } }
-    WertisTextField(
-        value = wpis,
-        onValueChange = { wpis = it },
-        modifier = Modifier.fillMaxWidth().focusRequester(fokus),
-        placeholder = "Kod regału, np. B-12",
-        imeAction = ImeAction.Done,
-        onDone = {
-            val kod = wpis.trim()
-            wpis = ""
-            if (kod.isNotEmpty()) onKod(kod)
-        },
+private fun TrybTowaru(
+    s: StanTowaru,
+    t: TowarDoLiczenia,
+    props: KrokProps,
+    czynnosci: Czynnosci,
+    zdjecie: @Composable (Long, String, String) -> Unit,
+    wybor: Wybor?,
+) {
+    val o = opisTowaru(t)
+    PasekKontekstu(
+        etykieta = "LICZYSZ TOWAR",
+        tytul = "WSZYSTKIE MIEJSCA",
+        licznik = "bez regału · adresów nie zmienia",
+        ostatni = s.ostatni,
     )
+    wybor?.let { ListaWyboru(it, props.sprawdzanie) }
+    Column(
+        modifier = Modifier.fillMaxWidth().cardSurface().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (t.zlecenie) Text("BIURO PROSI O PRZELICZENIE", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AmberInk)
+        TowarZeZdjeciem(t.twId, t.symbol, t.nazwa, zdjecie)
+        Text(o.polecenie, fontSize = 13.sp, color = Ink)
+        o.adresy?.let {
+            Text("ADRESY: $it", fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Ink)
+        }
+        // prośba biura stoi już nad symbolem, więc tu jej nie powtarzamy
+        o.uwagi.drop(if (t.zlecenie) 1 else 0).forEach {
+            Text(it, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AmberInk)
+        }
+    }
+    Czynnosc(
+        twId = t.twId,
+        unit = t.unit,
+        krok = s.krok,
+        opisPrzeliczenia = "Liczba się nie zgadza. Obejdź wszystkie miejsca i policz jeszcze raz",
+        props = props,
+        czynnosci = czynnosci,
+        onKod = {},
+    )
+    RzadPomocniczy("NIE LICZĘ", krokSkanu = false, zapisywanie = props.zapisywanie, czynnosci = czynnosci)
 }
 
 /**
@@ -685,6 +900,7 @@ private fun ListaWyboru(w: Wybor, zajety: Boolean) {
             }
         }
         OutlineButton("ŻADEN Z NICH", modifier = Modifier.fillMaxWidth(), onClick = w.onZamknij)
+        w.onRegal?.let { OutlineButton("TO KOD REGAŁU", modifier = Modifier.fillMaxWidth(), onClick = it) }
     }
 }
 
@@ -772,6 +988,8 @@ private class Wybor(
     val przyblizony: Boolean,
     val onWybierz: (WyborTowaru) -> Unit,
     val onZamknij: () -> Unit,
+    /** Przed regałem wpis bywa też kodem regału spoza wzorca etykiet. */
+    val onRegal: (() -> Unit)? = null,
 )
 
 @Composable

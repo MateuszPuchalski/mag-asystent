@@ -118,7 +118,7 @@ fun kodPasuje(p: PozycjaRegalu, kod: String): Boolean = kodPasujeDo(p.symbol, p.
 /** To samo dopasowanie dla liczenia przy okazji. */
 fun kodPasuje(p: PozycjaPrzyOkazji, kod: String): Boolean = kodPasujeDo(p.symbol, p.ean, kod)
 
-private fun kodPasujeDo(symbol: String, eanTowaru: String?, kod: String): Boolean {
+internal fun kodPasujeDo(symbol: String, eanTowaru: String?, kod: String): Boolean {
     val k = kod.trim()
     if (k.isEmpty()) return false
     if (k.equals(symbol.trim(), ignoreCase = true)) return true

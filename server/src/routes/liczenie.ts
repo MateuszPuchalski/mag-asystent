@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { autorOperacji, sesjaZadania } from "../context.js";
 import { ROLE_BIUROWE } from "../services/users.js";
-import { cofnijLiczenie, listaDoLiczenia, listaRegalu, pokrycieRegalow, przyOkazji, przywrocUsunietyAdres, rozliczRoznice, rozniceLiczenia,
+import { cofnijLiczenie, listaDoLiczenia, listaRegalu, pokrycieRegalow, przyOkazji, przywrocUsunietyAdres, towarDoLiczenia, rozliczRoznice, rozniceLiczenia,
   usunieteAdresy, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
 
 /* Liczenie cykliczne. Liczy hala i biuro (kierownik też bywa przy półce),
@@ -21,6 +21,13 @@ export async function liczenieRoutes(app: FastifyInstance) {
   app.get<{ Params: { kod: string } }>("/api/liczenie/regal/:kod", async (req, reply) => {
     /* Fastify dekoduje parametr ścieżki sam; drugie dekodowanie psułoby kod z „%”. */
     try { return listaRegalu(req.params.kod); } catch (e) { return blad(reply, e); }
+  });
+
+  /* Liczenie od skanu towaru, bez etykiety regału. Kolektor zna towar ze
+     skanu, a tu bierze adresy do obejścia, bez stanu. */
+  app.get<{ Params: { twId: string } }>("/api/liczenie/towar/:twId", async (req, reply) => {
+    const s = sesjaZadania()!;
+    try { return towarDoLiczenia(Number(req.params.twId), s.user.userId); } catch (e) { return blad(reply, e); }
   });
 
   app.get<{ Querystring: { twId?: string; lokalizacja?: string } }>("/api/liczenie/przy-okazji", async (req) => {
