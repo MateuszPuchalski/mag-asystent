@@ -75,6 +75,27 @@ data class PozycjaRegalu(
     val wDostawie: Boolean = false,
 )
 
+/**
+ * Towar do liczenia bez regału (`GET /api/liczenie/towar/{twId}`). Ślepy
+ * jak pozycja regału: adresy do obejścia tak, stan i liczba nie.
+ */
+@Serializable
+data class TowarDoLiczenia(
+    val twId: Long,
+    val symbol: String,
+    val nazwa: String = "",
+    val ean: String? = null,
+    val unit: String = "",
+    /** Wszystkie adresy towaru: miejsca, które trzeba obejść. */
+    val adresy: List<String> = emptyList(),
+    /** Część towaru czeka nierozłożona w dostawie. */
+    val wDostawie: Boolean = false,
+    /** Biuro prosi o przeliczenie, a ta osoba może je zrobić. */
+    val zlecenie: Boolean = false,
+    /** Regały z liczbami tej zmiany; liczba całego towaru je zastąpi. */
+    val liczoneRegaly: List<String> = emptyList(),
+)
+
 @Serializable
 data class ListaRegalu(val kod: String = "", val pozycje: List<PozycjaRegalu> = emptyList())
 
