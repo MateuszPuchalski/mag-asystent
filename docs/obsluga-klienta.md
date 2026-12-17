@@ -311,7 +311,7 @@ z firmy nie wychodzi ani jeden znak. Klasyfikacja nie pisze do klienta.
   bajtów. Narzędzie ofert odpowiada z kopii w bazie i nie pyta Allegro.
   Powtórka stoi w księdze jako zadanie `szkic_zestaw` ze źródłem `eval`.
 - **Zestaw klasyfikatora puszcza wiadomości z etykietą agenta jeszcze raz**
-  (`npm run copilot:klasyfikator` w `server/`, od wydania @wydanie). Etykietą
+  (`npm run copilot:klasyfikator` w `server/`, od wydania 0.644.1). Etykietą
   jest wyłącznie „potwierdź" albo „popraw" przy kategorii. Wejście składa się
   dziś z wątku uciętego na rozpoznawanej wiadomości, tą samą drogą maskowania
   co w biurze. Inny skrót niż w decyzji raport liczy osobno. Sprawy dzielą się

@@ -10,6 +10,14 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.644.1 — 17 grudnia 2026
+
+Zestaw testowy klasyfikatora (`npm run copilot:klasyfikator` w `server/`).
+Puszcza wiadomości z etykietą człowieka jeszcze raz, innym modelem, wysiłkiem
+albo instrukcją. Dzieli sprawy na część do nauki i część do sprawdzianu,
+powtarza każdą sprawę i mierzy szum między powtórkami. Uruchamia go człowiek
+na serwerze z bazą; niczego w biurze nie zmienia.
+
 ## 0.644.0 — 17 grudnia 2026
 
 **Liczenie od skanu towaru.** Na pierwszym ekranie liczenia można zeskanować
