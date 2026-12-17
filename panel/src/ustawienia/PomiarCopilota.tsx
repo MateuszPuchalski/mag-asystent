@@ -54,7 +54,7 @@ const NAZWA_ZADANIA: Record<string, string> = {
   szkic_przed_praca: "szkic przed pracą", klasyfikacja_przed_praca: "rozpoznanie przed pracą",
   /* Powtórki zapisanych spraw puszczane ręcznie na serwerze. Biuro ich nie
      zleca, ale koszt jest prawdziwy i ma mieć nazwę. */
-  szkic_zestaw: "zestaw testowy szkiców",
+  szkic_zestaw: "zestaw testowy szkiców", klasyfikacja_zestaw: "zestaw testowy rozpoznań",
 };
 const sek = (ms: number | null) => (ms === null ? "—" : `${(ms / 1000).toFixed(1).replace(".", ",")} s`);
 

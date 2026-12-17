@@ -25,6 +25,7 @@
     "sonda:zalacznik": "tsx src/sonda-zalacznik-run.ts",
     "sonda:jev": "tsx src/jev-sonda-run.ts",
     "copilot:zestaw": "tsx src/copilot-zestaw-run.ts",
+    "copilot:klasyfikator": "tsx src/copilot-klasyfikator-run.ts",
     "inwentarz": "tsx src/inwentarz-run.ts",
     "identyfikatory:pomiar": "tsx src/identyfikatory-pomiar-run.ts",
     "zwroty:reset": "tsx src/zwroty-reset-run.ts",

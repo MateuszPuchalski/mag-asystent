@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Anthropic from "@anthropic-ai/sdk";
 import {
-  _ustawKlienta, nadawcaAnthropic, nadawcaPytaniaAnthropic, nadawcaSzkicuAnthropic,
+  _ustawKlienta, nadawcaAnthropic, nadawcaKlasyfikacjiZ, nadawcaPytaniaAnthropic, nadawcaSzkicuAnthropic,
   PROMPT_DOPYTANIA, PROMPT_SZKICU, SUFIT_RUND_NARZEDZI, SUFIT_RUND_SZKICU, wspieraWysilek,
 } from "./copilot.anthropic.js";
 import type { KontekstPytania } from "../services/copilot-pytania.js";
@@ -708,6 +708,32 @@ test("nadawca biura bierze model z konfiguracji i instrukcję z kodu", async () 
     const p = wyslane as unknown as { model: string; system: Array<{ text: string }> };
     assert.equal(p.model, config.copilot.model);
     assert.equal(p.system[0]!.text, INSTRUKCJA_SZKICU);
+  } finally {
+    _ustawKlienta(null);
+  }
+});
+
+test("wariant klasyfikacji podmienia model, wysiłek i instrukcję, a biuro zostaje przy swoich", async () => {
+  const wyslane: Array<Record<string, any>> = [];
+  _ustawKlienta({ messages: { parse: async (p: Record<string, any>) => {
+    wyslane.push(p);
+    return { parsed_output: { kategoria: "OTHER" }, model: p.model, stop_reason: "end_turn",
+      usage: { input_tokens: 1, output_tokens: 1 } };
+  } } } as unknown as Anthropic);
+  try {
+    const odp = await nadawcaKlasyfikacjiZ({
+      model: "claude-haiku-5-5", wysilek: "medium", instrukcja: "Nowa instrukcja.", wersja: "plik:abcd",
+    })(TRESC);
+    assert.equal(wyslane[0]!.model, "claude-haiku-5-5");
+    assert.equal(wyslane[0]!.output_config.effort, "medium");
+    assert.equal(wyslane[0]!.system[0].text, "Nowa instrukcja.");
+    assert.equal(odp.promptWersja, "plik:abcd", "własna instrukcja nie udaje wersji z kodu");
+
+    await nadawcaAnthropic(TRESC);
+    assert.equal(wyslane[1]!.output_config.effort, "low", "biuro rozpoznaje na najniższym wysiłku");
+    assert.notEqual(wyslane[1]!.system[0].text, "Nowa instrukcja.");
+
+    await assert.rejects(nadawcaKlasyfikacjiZ({ instrukcja: "x" })(TRESC), /etykiety wersji/);
   } finally {
     _ustawKlienta(null);
   }

@@ -78,6 +78,13 @@ wydanie trafia do magazynu samo, a testy z atrapą nie powiedzą, co model
 napisze klientowi. Zestaw wymaga bazy z serwera magazynu, więc puszcza go
 właściciel. *Strażnik: konwencja.*
 
+**Zmianę instrukcji albo modelu klasyfikacji porównaj na zestawie klasyfikatora.**
+`npm run copilot:klasyfikator` puszcza wiadomości z etykietą agenta, dzieli je
+na naukę i sprawdzian i mierzy szum (`services/klasyfikator-zestaw.ts`).
+Pętlę poprawek opisuje `docs/obsluga-klienta.md`. Porażki czytasz tylko
+z nauki. *Strażnik: `klasyfikator-zestaw.test.ts` pilnuje, że sprawdzian nie
+trafia do porażek. Reszta: konwencja.*
+
 **Księgę pisze jeden pisarz**, `zapiszWKsiedze` z
 `services/copilot-ksiega.ts`. Nowe zadanie modelu podaje w nim źródło,
 wersję i kod błędu z `kodBledu`. Nowa liczba bez wartości to NULL, bo zero

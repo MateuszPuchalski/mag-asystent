@@ -310,6 +310,30 @@ z firmy nie wychodzi ani jeden znak. Klasyfikacja nie pisze do klienta.
   kto go przeczytał. Sprawy ze zdjęciami zestaw pomija, bo wejście nie trzyma
   bajtów. Narzędzie ofert odpowiada z kopii w bazie i nie pyta Allegro.
   Powtórka stoi w księdze jako zadanie `szkic_zestaw` ze źródłem `eval`.
+- **Zestaw klasyfikatora puszcza wiadomości z etykietą agenta jeszcze raz**
+  (`npm run copilot:klasyfikator` w `server/`, od wydania @wydanie). Etykietą
+  jest wyłącznie „potwierdź" albo „popraw" przy kategorii. Wejście składa się
+  dziś z wątku uciętego na rozpoznawanej wiadomości, tą samą drogą maskowania
+  co w biurze. Inny skrót niż w decyzji raport liczy osobno. Sprawy dzielą się
+  na naukę i sprawdzian po skrócie numeru wiadomości i ziarna. Każda sprawa
+  idzie kilka razy, bo model z tym samym wejściem odpowiada różnie. Plik
+  `--wynik` niesie numery wiadomości i kategorie, bez treści, i można go
+  trzymać. Plik `--porazki` niesie zamaskowane rozmowy z samej nauki. Powstaje
+  na życzenie i kasuje go ten, kto go przeczytał. Księga dostaje zadanie
+  `klasyfikacja_zestaw` ze źródłem `eval`. Decyzji rozmów zestaw nie zmienia.
+- **Pętla poprawek klasyfikatora** idzie w rundach, po jednej zmianie:
+  1. Przebieg bazowy: `--pusc --wynik bazowy.json`.
+  2. Czytasz `--porazki` i szukasz przyczyny: brakującej reguły albo mylącej
+     granicy kategorii. Treści rozmów do instrukcji nie wklejasz.
+  3. Kandydat z jedną zmianą: `--instrukcja kandydat.txt --porownaj bazowy.json`.
+     Tańszy model albo wysiłek to też kandydat: `--model`, `--wysilek`.
+  4. Werdykt `zostaw` znaczy poprawę nauki i sprawdzianu ponad szum. Wtedy
+     kandydat staje się nową bazą. `przeuczenie`, `regres` i `szum` cofają zmianę.
+  5. Po dwóch, trzech rundach bez zysku dzielisz porażki nauki według przyczyny.
+     Część to zła etykieta albo sprawa nie do rozstrzygnięcia z treści.
+  Sprawdzianu nie czytasz nigdy, bo instrukcja dopasowana do niego przestaje
+  cokolwiek sprawdzać. Zwycięska instrukcja wchodzi do kodu z nowym
+  `PROMPT_KLASYFIKACJI`. Zwycięski model wchodzi przez `COPILOT_MODEL_KLASYFIKACJA`.
 
 **Zdjęcia w rozmowie wychodzą do dostawcy, także bez kliknięcia.** Pikseli
 zamaskować się nie da: zdjęcie bywa paragonem, etykietą albo ekranem telefonu
