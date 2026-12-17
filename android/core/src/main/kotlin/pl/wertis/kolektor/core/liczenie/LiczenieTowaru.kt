@@ -108,7 +108,7 @@ fun opisTowaru(t: TowarDoLiczenia): OpisTowaru = OpisTowaru(
     polecenie = if (t.adresy.isEmpty()) {
         "Nie ma adresu w kartotece. Policz wszystkie sztuki, które znajdziesz w magazynie"
     } else {
-        "Policz sztuki ze wszystkich miejsc i wpisz sumę. Adresów to liczenie nie zmienia"
+        "Policz sztuki ze wszystkich miejsc i wpisz sumę"
     },
     adresy = t.adresy.takeIf { it.isNotEmpty() }?.joinToString(", "),
     uwagi = buildList {
