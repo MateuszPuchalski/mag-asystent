@@ -693,7 +693,7 @@ fun LiczenieScreen(graph: AppGraph) {
                 czynnosci = czynnosci,
                 zdjecie = zdjecie,
                 onKod = { kodNaRegale(it, reczny = true) },
-                wybor = wybor?.let { Wybor(it, wyborPrzyblizony, ::naWybor) { wybor = null } },
+                wybor = wybor?.let { Wybor(it, wyborPrzyblizony, ::naWybor, onZamknij = { wybor = null }) },
             )
         } else {
             val w = wybor?.let {
