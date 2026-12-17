@@ -136,16 +136,39 @@ export function wspieraWysilek(model: string): boolean {
   return !/^claude-(haiku-4|sonnet-4-5)/.test(model);
 }
 
+/** Poziomy wysiłku, które zestaw testowy klasyfikatora może podać. */
+export const WYSILKI = ["low", "medium", "high"] as const;
+export type Wysilek = (typeof WYSILKI)[number];
+
 /**
- * Realny nadawca klasyfikacji. Wstrzykuje go TRASA, nie serwis — ten sam
- * wzorzec, co przy `zglosRabat` i `zwrocPlatnosc`.
+ * Co zestaw testowy podmienia w nadawcy klasyfikacji: model, wysiłek, tekst
+ * instrukcji. Biuro nie podaje nic i dostaje ustawienia z konfiguracji.
+ * Reszta żądania zostaje wspólna, bo porównanie ma różnić się tylko tym,
+ * co się porównuje.
  */
-export const nadawcaAnthropic: NadawcaKlasyfikacji = async (tresc): Promise<OdpowiedzModelu> => {
+export interface WariantKlasyfikacji {
+  model?: string;
+  wysilek?: Wysilek;
+  instrukcja?: string;
+  /** Etykieta instrukcji do księgi. Wymagana przy własnej instrukcji. */
+  wersja?: string;
+}
+
+/** Nadawca klasyfikacji w podanym wariancie. Pusty wariant to nadawca biura. */
+export const nadawcaKlasyfikacjiZ = (wariant: WariantKlasyfikacji = {}): NadawcaKlasyfikacji =>
+  async (tresc): Promise<OdpowiedzModelu> => {
+  /* Obcy tekst pod numerem instrukcji z kodu zmieszałby w pomiarze dwie
+     instrukcje pod jedną wersją. */
+  if (wariant.instrukcja !== undefined && !wariant.wersja) {
+    throw new Error("Własna instrukcja klasyfikacji wymaga własnej etykiety wersji");
+  }
   const start = Date.now();
   /* WŁASNY MODEL KLASYFIKACJI, nie `config.copilot.model`:
      etykieta ma zejść na tańszy model bez ciągnięcia w dół szkicu. Pole puste
-     dziedziczy `COPILOT_MODEL`, więc bez zmiany w wertis.env nic się nie rusza. */
-  const model = config.copilot.modelKlasyfikacji;
+     dziedziczy `COPILOT_MODEL`, więc bez zmiany w wertis.env nic się nie rusza.
+     Czytany przy wywołaniu, nie przy budowie nadawcy, bo testy podmieniają
+     konfigurację po imporcie. */
+  const model = wariant.model ?? config.copilot.modelKlasyfikacji;
   try {
     const odp = await anthropic().messages.parse({
       model,
@@ -157,13 +180,16 @@ export const nadawcaAnthropic: NadawcaKlasyfikacji = async (tresc): Promise<Odpo
       /* Instrukcja ma dziś ponad tysiąc tokenów, więc przekracza minimalny
          prefiks cache'u większości modeli (512–4096, zależnie od modelu).
          Czy działa, mówi księga (`cache_read_input_tokens`), nie ta uwaga. */
-      system: [{ type: "text", text: INSTRUKCJA_KLASYFIKACJI, cache_control: { type: "ephemeral" } }],
+      system: [{
+        type: "text", text: wariant.instrukcja ?? INSTRUKCJA_KLASYFIKACJI,
+        cache_control: { type: "ephemeral" },
+      }],
       output_config: {
         /* Najniższy wysiłek: rozpoznanie nie jest trudnym rozumowaniem, a
            wysiłek jest pierwszą dźwignią kosztu. Myślenia NIE wyłączamy — na
            tym modelu wyłączone ma udokumentowane tryby awarii. Model bez
            parametru wysiłku dostaje żądanie bez niego — patrz `wspieraWysilek`. */
-        ...(wspieraWysilek(model) ? { effort: "low" as const } : {}),
+        ...(wspieraWysilek(model) ? { effort: wariant.wysilek ?? "low" } : {}),
         format: zodOutputFormat(Wynik),
       },
       messages: [{ role: "user", content: String(tresc) }],
@@ -190,7 +216,7 @@ export const nadawcaAnthropic: NadawcaKlasyfikacji = async (tresc): Promise<Odpo
     return {
       surowa: w,
       model: odp.model ?? model,
-      promptWersja: PROMPT_KLASYFIKACJI,
+      promptWersja: wariant.wersja ?? PROMPT_KLASYFIKACJI,
       zuzycie,
       ms: Date.now() - start,
     };
@@ -198,6 +224,12 @@ export const nadawcaAnthropic: NadawcaKlasyfikacji = async (tresc): Promise<Odpo
     throw naNasz(e);
   }
 };
+
+/**
+ * Realny nadawca klasyfikacji. Wstrzykuje go TRASA, nie serwis — ten sam
+ * wzorzec, co przy `zglosRabat` i `zwrocPlatnosc`.
+ */
+export const nadawcaAnthropic: NadawcaKlasyfikacji = nadawcaKlasyfikacjiZ();
 
 /* ── Szkic odpowiedzi (§14.6, przyrost drugi) ───────────────────────────────
    Drugie ZADANIE tego samego adaptera, ta sama droga błędów i ten sam klient.

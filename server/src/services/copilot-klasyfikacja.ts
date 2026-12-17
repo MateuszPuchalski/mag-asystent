@@ -132,7 +132,10 @@ type Cel = {
   pierwsza: number;
 };
 
-const CEL = `
+/* Zapytanie o cel w dwóch odmianach: przebieg biura bierze OSTATNIĄ
+   wiadomość klienta, a zestaw testowy wskazaną po numerze. Wspólny SELECT,
+   bo kontekst powtórki ma powstać z tych samych kolumn co kontekst biura. */
+const celSql = (wiadomosc: string, gdzie: string) => `
   SELECT c.id, c.subject,
          t.interlocutor_login AS login,
          t.watek_typ, t.watek_podtyp, t.watek_zamowienia, t.struktura_at,
@@ -146,8 +149,10 @@ const CEL = `
               AND k.taksonomia_wersja = '${TAKSONOMIA_WERSJA}') AS decyzja_status
   FROM conversation c
   LEFT JOIN allegro_inbox_thread t ON t.id = c.external_conversation_id
-  LEFT JOIN message m ON m.id = ${CEL_KLASYFIKACJI}
-  WHERE c.id = ?`;
+  LEFT JOIN message m ON m.id = ${wiadomosc}
+  WHERE ${gdzie}`;
+const CEL = celSql(CEL_KLASYFIKACJI, "c.id = ?");
+const CEL_WIADOMOSCI = celSql("?", "c.id = (SELECT x.conversation_id FROM message x WHERE x.id = ?)");
 
 /** Zamówienia z `orders` wątku w `beta.v1`, gdy go czytaliśmy. */
 const zamowieniaWatku = (cel: Cel): string[] => {
@@ -179,12 +184,18 @@ interface Kontekst {
  *
  * Autoodpowiedzi nie idą — to nasze „dziękujemy za kontakt", szum bez treści.
  */
-function kontekstRozmowy(database: DatabaseSync, cel: Cel): Kontekst {
+function kontekstRozmowy(database: DatabaseSync, cel: Cel, doCelu = false): Kontekst {
+  /* `doCelu` ucina wątek na rozpoznawanej wiadomości. Powtórka ma widzieć
+     to, co model widział wtedy, a nie odpowiedź, którą agent dał później. */
+  const ciecie = doCelu ? `AND (sent_at < (SELECT sent_at FROM message WHERE id=:cel)
+      OR (sent_at = (SELECT sent_at FROM message WHERE id=:cel) AND id <= :cel))` : "";
   const wiadomosci = database.prepare(`SELECT id, direction, body,
       related_object_type, related_object_id, related_order_id,
       ${glosAllegro("message")} AS od_allegro
-    FROM message WHERE conversation_id=? AND auto_odpowiedz=0
-    ORDER BY sent_at, id`).all(cel.id) as Array<{
+    FROM message WHERE conversation_id=:rozmowa AND auto_odpowiedz=0 ${ciecie}
+    ORDER BY sent_at, id`).all(doCelu
+      ? { rozmowa: cel.id, cel: Number(cel.message_id) }
+      : { rozmowa: cel.id }) as Array<{
       id: number; direction: string; body: string | null;
       related_object_type: string | null; related_object_id: string | null;
       related_order_id: string | null; od_allegro: number }>;
@@ -223,6 +234,28 @@ function kontekstRozmowy(database: DatabaseSync, cel: Cel): Kontekst {
     zamowienia,
     oferty,
   };
+}
+
+/** Skrót wejścia w tej samej postaci, w jakiej zapisuje go decyzja. */
+const skrotWejscia = (tresc: TrescBezpieczna): string =>
+  createHash("sha256").update(String(tresc)).digest("hex");
+
+/**
+ * Wejście klasyfikatora dla wskazanej wiadomości, złożone dziś tą samą drogą
+ * co w przebiegu biura. Służy zestawowi testowemu. `null` = nie ma takiej
+ * wiadomości albo nie ma w niej tekstu, czyli modelu by nie pytano.
+ *
+ * Skrót wraca obok treści, bo zestaw porównuje go ze skrótem z decyzji.
+ * Różnica znaczy, że wątek albo maskowanie zmieniły się od tamtej pory.
+ * Sprawa zostaje wtedy w zestawie, bo etykieta człowieka dotyczy wiadomości.
+ */
+export function wejscieDoPowtorki(
+  database: DatabaseSync, messageId: number,
+): { tresc: TrescBezpieczna; skrot: string; rozmowaId: number } | null {
+  const cel = database.prepare(CEL_WIADOMOSCI).get(messageId, messageId) as Cel | undefined;
+  if (!cel?.message_id || !(cel.body ?? "").trim()) return null;
+  const k = kontekstRozmowy(database, cel, true);
+  return { tresc: k.tresc, skrot: skrotWejscia(k.tresc), rozmowaId: Number(cel.id) };
 }
 
 /** Wszystko, co zapisuje się przy decyzji poza nią samą. */
@@ -272,7 +305,7 @@ function zapiszDecyzje(
       Number(d.brakDanychProduktu), d.pewnosc, d.uzasadnienie,
       m.surowa === undefined ? null : JSON.stringify(m.surowa),
       JSON.stringify(d.kody), JSON.stringify(m.kontekst?.wiadomosci ?? []),
-      m.kontekst ? createHash("sha256").update(String(m.kontekst.tresc)).digest("hex") : null,
+      m.kontekst ? skrotWejscia(m.kontekst.tresc) : null,
       Number(m.kontekst?.uciety ?? false), m.zalacznikow,
       JSON.stringify(m.kontekst?.zamowienia ?? []), JSON.stringify(m.kontekst?.oferty ?? []),
       m.model, m.promptWersja, TAKSONOMIA_WERSJA, POLITYKA_WERSJA, TRYB,
