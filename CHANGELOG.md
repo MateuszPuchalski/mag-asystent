@@ -10,6 +10,13 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.644.0 — 17 grudnia 2026
+
+**Liczenie od skanu towaru.** Na pierwszym ekranie liczenia można zeskanować
+towar albo wpisać jego symbol, bez etykiety regału. Kolektor pokazuje adresy
+towaru, a człowiek liczy jego sztuki ze wszystkich miejsc. Wynik idzie do
+liczenia cyklicznego jak każdy inny, na ślepo.
+
 ## 0.643.0 — 17 grudnia 2026
 
 **Towar znaleziony na regale dopisuje się do tego regału.** Gdy przy liczeniu
