@@ -3182,6 +3182,8 @@ CREATE TABLE IF NOT EXISTS liczenie_czesc (
   przez_user_id INTEGER REFERENCES app_user(user_id),
   liczenie_id   INTEGER REFERENCES liczenie_cykliczne(id) ON DELETE SET NULL,
   -- zadanie `set_location`, które zero z tego regału zakolejkowało; cofnięcie części je odwraca
-  lok_queue_id  INTEGER
+  lok_queue_id  INTEGER,
+  -- zadanie `set_location`, które dopisało ten regał towarowi spoza kartoteki; cofnięcie je odwołuje
+  dopis_queue_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_liczenie_czesc_towar ON liczenie_czesc(tw_id, mag_id, at);

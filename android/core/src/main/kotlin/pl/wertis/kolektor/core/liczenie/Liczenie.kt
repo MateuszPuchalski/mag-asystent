@@ -48,6 +48,10 @@ data class OstatniWynik(
     val unit: String = "",
     /** Regał zdjęty z lokalizacji przez to zero. Ciche usunięcie łatwo przeoczyć. */
     val adresUsuniety: String? = null,
+    /** Regał dopisany towarowi spoza kartoteki. Zmiana kartoteki ma być widoczna. */
+    val adresDopisany: String? = null,
+    /** Powód, dla którego regału nie dopisano; człowiek zrobi to na karcie. */
+    val adresNiedopisany: String? = null,
 )
 
 /**
@@ -66,7 +70,7 @@ fun rodzajWyniku(w: WynikLiczenia): RodzajWyniku = when {
 fun ostatniWynik(symbol: String, w: WynikLiczenia, ilosc: Double? = null, unit: String = ""): OstatniWynik {
     val rodzaj = rodzajWyniku(w)
     val adresy = if (rodzaj == RodzajWyniku.CZESCIOWE) w.pozostaleAdresy else emptyList()
-    return OstatniWynik(symbol, rodzaj, adresy, ilosc, unit, w.adresUsuniety)
+    return OstatniWynik(symbol, rodzaj, adresy, ilosc, unit, w.adresUsuniety, w.adresDopisany, w.adresNiedopisany)
 }
 
 /**
@@ -77,9 +81,13 @@ fun ostatniWynik(symbol: String, w: WynikLiczenia, ilosc: Double? = null, unit: 
  */
 fun opisWyniku(o: OstatniWynik): String = opisRodzaju(o) + dopisekAdresu(o)
 
-/** Zdanie o zdjętym adresie, doklejane do opisu wyniku. */
+/** Zdanie o zmienionym adresie, doklejane do opisu wyniku. */
 private fun dopisekAdresu(o: OstatniWynik): String =
-    o.adresUsuniety?.let { ". Usunąłem $it z lokalizacji towaru, COFNIJ przywróci" }.orEmpty()
+    o.adresUsuniety?.let { ". Usunąłem $it z lokalizacji towaru, COFNIJ przywróci" }
+        ?: o.adresDopisany?.let { ". Dopisałem $it do lokalizacji towaru, COFNIJ odwoła" }
+        ?: o.adresNiedopisany?.let { ". Regału nie dopisałem: $it" }
+        ?: ""
+
 
 private fun opisRodzaju(o: OstatniWynik): String = when (o.rodzaj) {
     RodzajWyniku.ZGODNE -> "Zgadza się"
@@ -164,6 +172,9 @@ fun opisPoprzednio(o: OstatniWynik): String {
         RodzajWyniku.CZESCIOWE -> "zapisane"
         RodzajWyniku.W_KOLEKTORZE -> "zapisane w kolektorze, czeka na sieć"
     }
-    val adres = o.adresUsuniety?.let { " · usunięty adres $it" }.orEmpty()
+    val adres = o.adresUsuniety?.let { " · usunięty adres $it" }
+        ?: o.adresDopisany?.let { " · dopisany adres $it" }
+        ?: o.adresNiedopisany?.let { " · adres niedopisany" }
+        ?: ""
     return "Poprzednio: ${o.symbol} —$liczba $opis$adres"
 }

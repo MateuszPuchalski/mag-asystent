@@ -5,6 +5,7 @@ import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.ListaRegalu
 import pl.wertis.kolektor.core.net.PozycjaRegalu
 import pl.wertis.kolektor.core.net.ProductCard
+import pl.wertis.kolektor.core.net.ProductRow
 import pl.wertis.kolektor.core.net.WynikLiczenia
 
 /* ── Liczenie regałami: przebieg jednego regału ─────────────────────────────
@@ -23,7 +24,9 @@ import pl.wertis.kolektor.core.net.WynikLiczenia
    POMIŃ, zanim można było zrobić cokolwiek innego.
 
    TOWAR SPOZA REGAŁU też się liczy. Leży tu, choć kartoteka go tu nie zna.
-   Serwer dolicza go do sumy, a ekran trzyma go osobno od licznika regału. */
+   Serwer dolicza go do sumy i dopisuje mu ten regał, a ekran trzyma go
+   osobno od licznika regału. Dotychczasowe adresy pokazuje od razu, żeby
+   człowiek wiedział, gdzie sprawdzić, czy coś tam jeszcze stoi. */
 
 data class StanRegalu(
     val kod: String = "",
@@ -241,3 +244,54 @@ fun StanRegalu.poCofnieciu(): StanRegalu {
         bez.copy(kolejka = listOf(otwarty) + kolejka.filter { it.twId != p.twId })
     }
 }
+
+/* ── Towar spoza regału: co ekran mówi przy nim ─────────────────────────────
+   Zapis liczby dopisze ten regał do lokalizacji towaru. Stare adresy zostają,
+   bo nie wiemy, czy tam coś jeszcze stoi. Dlatego karta pokazuje je wprost:
+   to miejsca do sprawdzenia, a zero przy tamtym regale zdejmie zbędny adres. */
+
+data class OpisSpoza(
+    /** Zdanie pod nagłówkiem karty: co się stanie po zapisie. */
+    val coZrobie: String,
+    /** Dotychczasowe adresy jednym ciągiem; `null`, gdy towar nie miał żadnego. */
+    val dotychczas: String?,
+    /** Zdanie pod adresami: po co je pokazujemy. */
+    val wskazowka: String,
+)
+
+fun opisSpozaRegalu(kodRegalu: String, p: PozycjaRegalu): OpisSpoza {
+    val stare = p.inneAdresy.filter { !it.equals(kodRegalu, ignoreCase = true) }
+    return OpisSpoza(
+        coZrobie = "Kartoteka nie zna go na $kodRegalu. Policz sztuki stojące tutaj. Zapis dopisze mu ten regał",
+        dotychczas = stare.takeIf { it.isNotEmpty() }?.joinToString(", "),
+        wskazowka = if (stare.isEmpty()) {
+            "Nie miał dotąd żadnej lokalizacji. Ten regał będzie pierwszą"
+        } else {
+            "Sprawdź tam, czy coś zostało. Pusty regał policz zerem, adres zejdzie"
+        },
+    )
+}
+
+/* ── Wybór towaru po wpisanym symbolu ───────────────────────────────────────
+   Część towarów nie ma EAN-u, więc człowiek wpisuje symbol. Symbol bywa
+   niepełny albo pasuje do kilku kartotek. Wtedy ekran pokazuje krótką listę
+   do wyboru. Dotyk na wierszu potwierdza towar tak, jak skan, bo człowiek
+   sam wpisał kod i porównuje symbol z etykietą na półce.
+
+   Wynik wyszukiwarki niesie stany, a liczenie jest ślepe. Z wiersza bierzemy
+   wyłącznie numer, symbol i nazwę. */
+
+data class WyborTowaru(val twId: Long, val symbol: String, val nazwa: String)
+
+/** Ile wierszy na liście. Więcej to już przewijanie, a nie wybór. */
+const val MAKS_WYBORU = 8
+
+fun wyborTowarow(wyniki: List<ProductRow>): List<WyborTowaru> =
+    wyniki.distinctBy { it.id }.take(MAKS_WYBORU).map { WyborTowaru(it.id, it.sym, it.name) }
+
+/**
+ * Wpis pasuje dokładnie do jednego symbolu z listy. Wtedy wybór jest
+ * zbędny: człowiek wpisał cały symbol, a lista tylko by go powtórzyła.
+ */
+fun dokladnySymbol(wpis: String, wybor: List<WyborTowaru>): WyborTowaru? =
+    wybor.filter { it.symbol.trim().equals(wpis.trim(), ignoreCase = true) }.singleOrNull()
