@@ -554,6 +554,8 @@ function odwolajDopisanie(queueId: number, twId: number, kod: string, kto: strin
   ).get(twId, queueId);
   if (!pozniej && (z.status === "pending" || z.status === "error")) {
     db().prepare("UPDATE sfera_queue SET status='cancelled', processed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").run(queueId);
+    // historia towaru pokazuje dopisanie, więc musi pokazać i jego odwołanie
+    logEvent("liczenie_dopis_odwolany", kto, twId, { queueId, lokalizacja: kod });
     return;
   }
   /* Kartoteka z importu bywa starsza o minutę i jeszcze nie zna dopisanego

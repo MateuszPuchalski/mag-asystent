@@ -654,6 +654,8 @@ test("COFNIJ i zero przy przeliczeniu odwołują dopisanie", async () => {
   await policz(m, { twId: 5, ilosc: 2, lokalizacja: "C09-09-09" });
   await policz(m, { twId: 5, ilosc: 0, lokalizacja: "C09-09-09" });
   assert.deepEqual(zadaniaAdresu(5).map((z) => z.status), ["cancelled", "cancelled"], "zero odwołuje, nie zdejmuje drugi raz");
+  const slady = db().prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'liczenie_dopis_odwolany' AND tw_id = 5").get() as { n: number };
+  assert.equal(Number(slady.n), 2, "każde odwołanie zostawia ślad w dzienniku");
 });
 
 test("COFNIJ po wykonanym dopisaniu zdejmuje regał z pola zapisanego przez dopisanie", async () => {

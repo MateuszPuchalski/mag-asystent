@@ -284,6 +284,10 @@ fun LiczenieScreen(graph: AppGraph) {
         val dokladny = dokladnySymbol(kod, lista)
         when {
             dokladny != null -> wybierzTowar(dokladny)
+            /* Po skończonym regale to samo pole przyjmuje kod następnego regału.
+               Regał spoza wzorca etykiet serwer bierze za tekst, więc gdy żaden
+               towar nie pasuje, wpis idzie jak dotąd: jako regał. */
+            lista.isEmpty() && regal?.biezaca == null -> naRegal(kod)
             lista.isEmpty() -> zlySkan("Nie ma towaru o symbolu ani kodzie „$kod”. Sprawdź wpis")
             else -> {
                 wybor = lista
