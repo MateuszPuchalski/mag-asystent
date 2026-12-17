@@ -581,3 +581,101 @@ test("usunięcie w trakcie zapisu do Subiekta nie blokuje liczby", async () => {
   const po = zadaniaAdresu(5);
   assert.equal(nowaWartosc(po.at(-1)!), "A01-01-01 B02-01-01", "dopisanie stoi w kolejce za usunięciem");
 });
+
+/* ── Towar znaleziony na regale dostaje ten adres (decyzja właściciela) ──── */
+test("towar spoza regału: liczba dopisuje regał obok starych adresów, od razu", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01", 6);
+  const r = await policz(m, { twId: 5, ilosc: 2, lokalizacja: "c09-09-09" });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.equal(r.json().adresDopisany, "C09-09-09", r.body);
+  const z = zadaniaAdresu(5);
+  assert.equal(z.length, 1);
+  assert.equal(nowaWartosc(z[0]), "A01-01-01 C09-09-09", "stary adres zostaje, nowy na końcu");
+  assert.ok(db().prepare("SELECT 1 FROM events WHERE type = 'location_set' AND tw_id = 5").get(), "ślad w dzienniku");
+  const l = await app.inject({ method: "GET", url: "/api/liczenie/regal/C09-09-09", headers: m });
+  assert.equal(l.json().pozycje.some((p: { twId: number }) => p.twId === 5), true, "regał już go pokazuje");
+});
+
+test("towar bez żadnego adresu dostaje regał jako jedyny adres", async () => {
+  const m = login("magazynier", "Marek");
+  const r = await policz(m, { twId: 3, ilosc: 7, lokalizacja: "C09-09-09" });
+  assert.equal(r.json().adresDopisany, "C09-09-09", r.body);
+  assert.equal(nowaWartosc(zadaniaAdresu(3)[0]), "C09-09-09");
+});
+
+test("dwa obce regały w jednej zmianie: drugi dopisuje się do pola z kolejki, nie gubi pierwszego", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 2, lokalizacja: "C09-09-09" });
+  await policz(m, { twId: 5, ilosc: 1, lokalizacja: "D01-01-01" });
+  const z = zadaniaAdresu(5);
+  assert.deepEqual(z.map(nowaWartosc), ["A01-01-01 C09-09-09", "A01-01-01 C09-09-09 D01-01-01"]);
+});
+
+test("bez dopisania: zero, adres już w kartotece, przeliczenie tego regału, zły kształt kodu", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "C09-09-09" });
+  await policz(m, { twId: 1, ilosc: 3, lokalizacja: "B02-01-01" });
+  assert.equal(zadaniaAdresu(5).length + zadaniaAdresu(1).length, 0);
+  await policz(m, { twId: 5, ilosc: 2, lokalizacja: "C09-09-09" });
+  const r = await policz(m, { twId: 5, ilosc: 3, lokalizacja: "C09-09-09" });
+  assert.equal(r.json().adresDopisany ?? null, null, "drugie liczenie tego regału nie ogłasza drugi raz");
+  assert.equal(zadaniaAdresu(5).length, 1, "i nie kolejkuje drugi raz");
+  const zly = await policz(m, { twId: 2, ilosc: 1, lokalizacja: "POLKA7" });
+  assert.equal(zly.statusCode, 200, zly.body);
+  assert.match(zly.json().adresNiedopisany, /kształtu adresu/);
+  assert.equal(zadaniaAdresu(2).length, 0);
+});
+
+test("pełne pole adresów i zmiana w błędzie: liczba zapisana, regał niedopisany z powodem", async () => {
+  const m = login("magazynier", "Marek");
+  const pelne = Array.from({ length: 5 }, (_, i) => `A01-01-0${i + 1}`).join(" ");
+  towar(5, "DON-30", pelne, 6);
+  let r = await policz(m, { twId: 5, ilosc: 1, lokalizacja: "C09-09-09" });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.match(r.json().adresNiedopisany, /pełne/);
+  db().prepare("INSERT INTO sfera_queue(type, tw_id, payload, status, created_by) VALUES('set_location', 2, ?, 'error', 'Anna')")
+    .run(JSON.stringify({ twId: 2, newValue: "A01-01-01 D01-01-01" }));
+  r = await policz(m, { twId: 2, ilosc: 1, lokalizacja: "C09-09-09" });
+  assert.match(r.json().adresNiedopisany, /błędzie/);
+  assert.equal(zadaniaAdresu(2).length, 1, "cudze zadanie w błędzie zostaje samo");
+});
+
+test("COFNIJ i zero przy przeliczeniu odwołują dopisanie", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 2, lokalizacja: "C09-09-09" });
+  const r = await cofnij(m, { twId: 5, lokalizacja: "C09-09-09" });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.deepEqual(zadaniaAdresu(5).map((z) => z.status), ["cancelled"]);
+
+  await policz(m, { twId: 5, ilosc: 2, lokalizacja: "C09-09-09" });
+  await policz(m, { twId: 5, ilosc: 0, lokalizacja: "C09-09-09" });
+  assert.deepEqual(zadaniaAdresu(5).map((z) => z.status), ["cancelled", "cancelled"], "zero odwołuje, nie zdejmuje drugi raz");
+  const slady = db().prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'liczenie_dopis_odwolany' AND tw_id = 5").get() as { n: number };
+  assert.equal(Number(slady.n), 2, "każde odwołanie zostawia ślad w dzienniku");
+});
+
+test("COFNIJ po wykonanym dopisaniu zdejmuje regał z pola zapisanego przez dopisanie", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 2, lokalizacja: "C09-09-09" });
+  db().prepare("UPDATE sfera_queue SET status = 'done' WHERE tw_id = 5").run();
+  // import jeszcze nie przyszedł: kartoteka nie zna dopisanego regału
+  const r = await cofnij(m, { twId: 5, lokalizacja: "C09-09-09" });
+  assert.equal(r.statusCode, 200, r.body);
+  const po = zadaniaAdresu(5);
+  assert.equal(po.length, 2);
+  assert.equal(nowaWartosc(po[1]), "A01-01-01");
+  assert.ok(db().prepare("SELECT 1 FROM events WHERE type = 'location_removed' AND tw_id = 5").get());
+});
+
+test("dopisanie nie trafia do listy adresów zdjętych zerem w biurze", async () => {
+  const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
+  towar(5, "DON-30", "A01-01-01", 6);
+  await policz(m, { twId: 5, ilosc: 2, lokalizacja: "C09-09-09" });
+  const r = await app.inject({ method: "GET", url: "/api/liczenie/usuniete-adresy", headers: b });
+  assert.equal(r.json().adresy.length, 0, r.body);
+});

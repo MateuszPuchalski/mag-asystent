@@ -25,6 +25,7 @@ export const NAZWA_ZDARZENIA: Record<string, string> = {
   liczenie_cofniete: "Liczenie cofnięte przez liczącego",
   liczenie_cykliczne: "Towar policzony (liczenie cykliczne)",
   liczenie_czesc: "Regał policzony (część towaru)",
+  liczenie_dopis_odwolany: "Cofnięte dopisanie regału z liczenia",
   liczenie_rozliczone: "Różnica z liczenia rozliczona",
   przesuniecie: "Przesunięcie między magazynami",
   putaway_line_done: "Odłożenie pozycji",

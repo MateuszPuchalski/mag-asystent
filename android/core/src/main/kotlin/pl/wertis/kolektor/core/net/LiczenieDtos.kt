@@ -48,6 +48,10 @@ data class WynikLiczenia(
     val pozostaleAdresy: List<String> = emptyList(),
     /** Regał, który zero zdjęło z lokalizacji towaru; ekran mówi to wprost. */
     val adresUsuniety: String? = null,
+    /** Regał dopisany towarowi, którego kartoteka tu nie znała. */
+    val adresDopisany: String? = null,
+    /** Dlaczego regału NIE dopisano, choć towar tu leży; zdanie dla człowieka. */
+    val adresNiedopisany: String? = null,
 )
 
 /**

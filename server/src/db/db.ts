@@ -170,6 +170,8 @@ export function migrate(database: DatabaseSync) {
   addColumn("oferta_kartoteka", "sku_wtedy", "TEXT");
   /* Zero z regału usuwa ten adres z kartoteki; kolumna pozwala to cofnąć. */
   addColumn("liczenie_czesc", "lok_queue_id", "INTEGER");
+  /* Towar znaleziony na regale spoza kartoteki dostaje ten adres; kolumna pozwala to cofnąć. */
+  addColumn("liczenie_czesc", "dopis_queue_id", "INTEGER");
   /* Zebrane, a niewydane w chwili liczenia — patrz `liczenie_cykliczne`. */
   addColumn("liczenie_cykliczne", "zebrane_niewydane", "REAL NOT NULL DEFAULT 0");
   /* Twierdzenia szkicu ze źródłem i pewnością — patrz `szkic_copilota`. */

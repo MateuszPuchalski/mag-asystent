@@ -1,10 +1,12 @@
 package pl.wertis.kolektor.ui.liczenie
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +42,10 @@ import pl.wertis.kolektor.core.liczenie.biezaca
 import pl.wertis.kolektor.core.liczenie.biezacaSpozaRegalu
 import pl.wertis.kolektor.core.liczenie.bladIlosci
 import pl.wertis.kolektor.core.liczenie.cialoZapisuRegalu
+import pl.wertis.kolektor.core.liczenie.WyborTowaru
+import pl.wertis.kolektor.core.liczenie.dokladnySymbol
+import pl.wertis.kolektor.core.liczenie.opisSpozaRegalu
+import pl.wertis.kolektor.core.liczenie.wyborTowarow
 import pl.wertis.kolektor.core.liczenie.iloscLiczenia
 import pl.wertis.kolektor.core.liczenie.maLiczbe
 import pl.wertis.kolektor.core.liczenie.opisPotwierdzeniaZmiany
@@ -141,12 +147,17 @@ fun LiczenieScreen(graph: AppGraph) {
     var cofanie by remember { mutableStateOf(false) }
     /** Pole kodu z ręki. Schowane, bo to droga awaryjna, a pole z fokusem ucisza skaner. */
     var wpisKodu by remember { mutableStateOf(false) }
+    /** Towary pasujące do wpisanego symbolu, do wyboru dotykiem; `null` = brak listy. */
+    var wybor by remember { mutableStateOf<List<WyborTowaru>?>(null) }
+    /** Lista wyszła z podobieństwa, nie z dosłownego symbolu; ekran mówi to wprost. */
+    var wyborPrzyblizony by remember { mutableStateOf(false) }
 
     /** Nowy towar albo nowy krok: pole i ostrzeżenie o zmianie zaczynają od zera. */
     fun czyscKrok() {
         pole = PoleIlosci()
         czekaNaZmiane = null
         wpisKodu = false
+        wybor = null
     }
 
     /* Flaga zdjęć z karty bieżącego towaru. Z karty bierzemy WYŁĄCZNIE ją:
@@ -245,6 +256,65 @@ fun LiczenieScreen(graph: AppGraph) {
     }
 
     /**
+     * Towar wybrany z listy. Kartę pobieramy tylko po adresy i zdjęcie:
+     * stany z niej nie wychodzą poza `pozycjaSpozaRegalu`.
+     */
+    suspend fun wybierzTowar(t: WyborTowaru) {
+        val r = regal ?: return
+        r.znajdz(t.symbol)?.let {
+            wybor = null
+            towarNaRegale(it.twId, it.symbol, null)
+            return
+        }
+        val karta = apiCall { graph.api.product(t.twId) }
+        val teraz = regal?.takeIf { it.kod == r.kod } ?: return
+        mozeDodacZdjecie = karta.mozeDodacZdjecie
+        wybor = null
+        towarNaRegale(karta.id, karta.sym, pozycjaSpozaRegalu(teraz.kod, karta))
+    }
+
+    /**
+     * Wpisany symbol, którego skan nie rozstrzygnął: niepełny, wspólny dla kilku
+     * kartotek albo cyfrowy jak EAN. Wyszukiwarka zna podobne symbole, a człowiek
+     * wybiera z krótkiej listy. Jedno trafienie dosłowne wybiera samo.
+     */
+    suspend fun szukajSymbolu(kod: String) {
+        val odp = apiCall { graph.api.search(kod) }
+        val lista = wyborTowarow(odp.results)
+        val dokladny = dokladnySymbol(kod, lista)
+        when {
+            dokladny != null -> wybierzTowar(dokladny)
+            /* Po skończonym regale to samo pole przyjmuje kod następnego regału.
+               Regał spoza wzorca etykiet serwer bierze za tekst, więc gdy żaden
+               towar nie pasuje, wpis idzie jak dotąd: jako regał. */
+            lista.isEmpty() && regal?.biezaca == null -> naRegal(kod)
+            lista.isEmpty() -> zlySkan("Nie ma towaru o symbolu ani kodzie „$kod”. Sprawdź wpis")
+            else -> {
+                wybor = lista
+                wyborPrzyblizony = odp.przyblizone
+                blad = null
+                graph.feedback.beep(true)
+            }
+        }
+    }
+
+    fun naWybor(t: WyborTowaru) {
+        if (zapisywanie || sprawdzanieKodu) return
+        sprawdzanieKodu = true
+        scope.launch {
+            try {
+                wybierzTowar(t)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                zlySkan("Brak połączenia z serwerem. Dotknij towaru jeszcze raz")
+            } finally {
+                sprawdzanieKodu = false
+            }
+        }
+    }
+
+    /**
      * Kod towaru w trybie regału. Najpierw kartoteka regału, bo to natychmiast.
      * Potem serwer: zna aliasy kodów i towary, których tu nie powinno być.
      */
@@ -275,10 +345,14 @@ fun LiczenieScreen(graph: AppGraph) {
                         towarNaRegale(w.card.id, w.card.sym, pozycjaSpozaRegalu(teraz.kod, w.card))
                     }
                     is ScanResult.Location -> naRegal(w.code)
-                    is ScanResult.Search ->
-                        zlySkan("Kod pasuje do kilku towarów. Zeskanuj kod kreskowy z opakowania")
-                    is ScanResult.NotFound ->
-                        zlySkan("Nieznany kod: ${w.code}. Zeskanuj kod kreskowy z opakowania")
+                    // wpis z ręki to zwykle symbol towaru bez EAN-u, więc szukamy go szerzej
+                    is ScanResult.Search, is ScanResult.NotFound -> if (reczny) {
+                        szukajSymbolu(kod)
+                    } else if (w is ScanResult.Search) {
+                        zlySkan("Kod pasuje do kilku towarów. Zeskanuj kod kreskowy z opakowania albo wpisz symbol")
+                    } else {
+                        zlySkan("Nieznany kod: $kod. Zeskanuj kod kreskowy z opakowania albo wpisz symbol")
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -459,7 +533,7 @@ fun LiczenieScreen(graph: AppGraph) {
                 czynnosci = czynnosci,
                 zdjecie = zdjecie,
                 onKod = { kodNaRegale(it, reczny = true) },
-                onRegal = ::naRegal,
+                wybor = wybor?.let { Wybor(it, wyborPrzyblizony, ::naWybor) { wybor = null } },
             )
         } else {
             StartRegalu(
@@ -550,10 +624,74 @@ private fun PoleKoduRegalu(onKod: (String) -> Unit) {
     )
 }
 
+/**
+ * Wpis z ręki przy regale: symbol towaru, EAN albo kod innego regału.
+ * Symbol jest pierwszy w podpowiedzi, bo po to pole się otwiera najczęściej:
+ * część towarów nie ma kodu kreskowego.
+ */
 @Composable
-private fun PrzyciskWpisuRegalu(wpisKodu: Boolean, onWpisKodu: () -> Unit) {
+private fun PoleKodu(onKod: (String) -> Unit) {
+    var wpis by remember { mutableStateOf("") }
+    val fokus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { fokus.requestFocus() } }
+    WertisTextField(
+        value = wpis,
+        onValueChange = { wpis = it },
+        modifier = Modifier.fillMaxWidth().focusRequester(fokus),
+        placeholder = "Symbol towaru, EAN albo kod regału",
+        imeAction = ImeAction.Done,
+        onDone = {
+            val kod = wpis.trim()
+            wpis = ""
+            if (kod.isNotEmpty()) onKod(kod)
+        },
+    )
+}
+
+/**
+ * Towary pasujące do wpisu. Wiersz jest celem dotyku na całą szerokość,
+ * bo wybór z listy zastępuje tu skan. Bez stanów: liczenie zostaje ślepe.
+ */
+@Composable
+private fun ListaWyboru(w: Wybor, zajety: Boolean) {
+    Column(
+        modifier = Modifier.fillMaxWidth().cardSurface(borderColor = Amber).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("KTÓRY TOWAR?", fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Ink)
+        Text(
+            if (w.przyblizony) {
+                "Nic nie pasuje dosłownie. To podobne symbole, porównaj z etykietą na półce"
+            } else {
+                "Kilka towarów pasuje do wpisu. Dotknij tego, który trzymasz"
+            },
+            fontSize = 14.sp,
+            color = InkSoft,
+        )
+        w.towary.forEach { t ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .cardSurface()
+                    .clickable(enabled = !zajety) { w.onWybierz(t) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(t.symbol, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
+                if (t.nazwa.isNotBlank()) {
+                    Text(t.nazwa, fontSize = 13.sp, color = InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        OutlineButton("ŻADEN Z NICH", modifier = Modifier.fillMaxWidth(), onClick = w.onZamknij)
+    }
+}
+
+@Composable
+private fun PrzyciskWpisuRegalu(wpisKodu: Boolean, onWpisKodu: () -> Unit, tekst: String = "WPISZ KOD REGAŁU") {
     OutlineButton(
-        if (wpisKodu) "SCHOWAJ WPIS" else "WPISZ KOD REGAŁU",
+        if (wpisKodu) "SCHOWAJ WPIS" else tekst,
         modifier = Modifier.fillMaxWidth(),
         onClick = onWpisKodu,
     )
@@ -612,7 +750,7 @@ private fun Czynnosc(
 /**
  * Rząd rzadkich czynności pod kartą czynności. Jednakowe, obrysowane
  * przyciski w jednym rzędzie, żeby żaden nie udawał głównego.
- * WPISZ KOD jest tylko w kroku skanu, bo tylko tam kod coś znaczy.
+ * WPISZ SYMBOL jest tylko w kroku skanu, bo tylko tam kod coś znaczy.
  */
 @Composable
 private fun RzadPomocniczy(pominTekst: String, krokSkanu: Boolean, zapisywanie: Boolean, czynnosci: Czynnosci) {
@@ -620,13 +758,21 @@ private fun RzadPomocniczy(pominTekst: String, krokSkanu: Boolean, zapisywanie: 
         OutlineButton(pominTekst, modifier = Modifier.weight(1f), enabled = !zapisywanie, onClick = czynnosci.onPomin)
         if (krokSkanu) {
             OutlineButton(
-                if (czynnosci.wpisKodu) "SCHOWAJ WPIS" else "WPISZ KOD",
+                if (czynnosci.wpisKodu) "SCHOWAJ WPIS" else "WPISZ SYMBOL",
                 modifier = Modifier.weight(1f),
                 onClick = czynnosci.onWpisKodu,
             )
         }
     }
 }
+
+/** Lista towarów do wyboru po wpisanym symbolu. */
+private class Wybor(
+    val towary: List<WyborTowaru>,
+    val przyblizony: Boolean,
+    val onWybierz: (WyborTowaru) -> Unit,
+    val onZamknij: () -> Unit,
+)
 
 @Composable
 private fun TrybRegalu(
@@ -635,7 +781,7 @@ private fun TrybRegalu(
     czynnosci: Czynnosci,
     zdjecie: @Composable (Long, String, String) -> Unit,
     onKod: (String) -> Unit,
-    onRegal: (String) -> Unit,
+    wybor: Wybor?,
 ) {
     // kod regału największy, bo to on mówi, gdzie człowiek stoi
     PasekKontekstu(
@@ -646,13 +792,17 @@ private fun TrybRegalu(
         onCofnij = if (r.mozeCofnac) czynnosci.onCofnij else null,
         cofanie = czynnosci.cofanie,
     )
+    // lista po wpisanym symbolu stoi nad krokiem, bo to odpowiedź na wpis, który człowiek właśnie zrobił
+    wybor?.let { ListaWyboru(it, props.sprawdzanie) }
     val p = r.biezaca
     if (p == null) {
         props.blad?.let { KomunikatBledu(it) }
         RegalPoliczony(r)
-        // po skończonym regale następny bywa bez etykiety, więc wpis stoi tu od razu pod ręką
-        if (czynnosci.wpisKodu) PoleKoduRegalu(onRegal)
-        PrzyciskWpisuRegalu(czynnosci.wpisKodu, czynnosci.onWpisKodu)
+        /* Po skończonym regale wpis przyjmuje symbol towaru i kod regału. Towar
+           bez EAN-u, którego kartoteka tu nie zna, nie miałby inaczej wejścia,
+           a następny regał bywa bez etykiety. */
+        if (czynnosci.wpisKodu) PoleKodu(onKod)
+        PrzyciskWpisuRegalu(czynnosci.wpisKodu, czynnosci.onWpisKodu, "WPISZ SYMBOL LUB REGAŁ")
     } else {
         PozycjaRegaluKarta(p, r.kod, r.biezacaSpozaRegalu, zdjecie)
         Czynnosc(
@@ -697,13 +847,15 @@ private fun PozycjaRegaluKarta(
     ) {
         if (spoza) {
             /* Słowami, nie kolorem (punkt 7). To nie błąd: towar leży tutaj
-               naprawdę, tylko kartoteka o tym nie wie. */
+               naprawdę, tylko kartoteka o tym nie wie. Dotychczasowe adresy
+               duże, bo po to są: człowiek ma tam pójść i sprawdzić. */
+            val o = opisSpozaRegalu(kodRegalu, p)
             Text("TOWAR SPOZA REGAŁU", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AmberInk)
-            Text(
-                "Kartoteka nie zna go na $kodRegalu. Policz sztuki stojące tutaj, doliczę je do sumy",
-                fontSize = 13.sp,
-                color = Ink,
-            )
+            Text(o.coZrobie, fontSize = 13.sp, color = Ink)
+            o.dotychczas?.let {
+                Text("DOTYCHCZAS: $it", fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Ink)
+            }
+            Text(o.wskazowka, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AmberInk)
         }
         if (p.przeliczTu) {
             // prośba z wcześniejszego wejścia na regał; bez tego zdania liczyłby jak zwykle, bez uwagi
@@ -719,7 +871,8 @@ private fun PozycjaRegaluKarta(
                 color = AmberInk,
             )
         }
-        if (p.inneAdresy.isNotEmpty()) {
+        // przy towarze spoza te same adresy stoją wyżej jako „dotychczas”
+        if (p.inneAdresy.isNotEmpty() && !spoza) {
             Text(
                 "Stoi też na: ${p.inneAdresy.joinToString(", ")}. Tutaj policz tylko sztuki z tego regału",
                 fontSize = 13.sp,
@@ -773,7 +926,7 @@ private fun RegalPoliczony(r: StanRegalu) {
             color = Ink,
         )
         Text("Zeskanuj etykietę następnego regału", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text("Stoi tu coś jeszcze? Zeskanuj ten towar, policzysz go jako spoza regału", fontSize = 14.sp, color = InkSoft)
+        Text("Stoi tu coś jeszcze? Zeskanuj ten towar albo wpisz jego symbol. Policzony dostanie ten regał", fontSize = 14.sp, color = InkSoft)
     }
 }
 
@@ -796,7 +949,7 @@ private fun TowarZeZdjeciem(twId: Long, symbol: String, nazwa: String, zdjecie: 
 
 /**
  * Krok skanu: wyróżniona karta z poleceniem skanu i odpowiedzią „nie ma”. Pole wpisu to droga
- * awaryjna dla zdartej etykiety. Pokazuje się dopiero na WPISZ KOD, bo
+ * dla towaru bez EAN-u i dla zdartej etykiety. Pokazuje się dopiero na WPISZ SYMBOL, bo
  * pole z fokusem ucisza skaner, a stale widoczne kusi, by pisać zamiast skanować.
  */
 @Composable
@@ -834,7 +987,7 @@ private fun KrokSkanu(twId: Long, props: KrokProps, czynnosci: Czynnosci, onKod:
                 value = wpis,
                 onValueChange = { wpis = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(fokus),
-                placeholder = "Kod towaru albo kod innego regału",
+                placeholder = "Symbol towaru, EAN albo kod regału",
                 imeAction = ImeAction.Done,
                 onDone = {
                     val kod = wpis.trim()

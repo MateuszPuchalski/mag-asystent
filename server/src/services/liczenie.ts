@@ -5,7 +5,7 @@ import { logEvent } from "./events.js";
 import { pendingMmByTw } from "./stock.js";
 import { dokumentySprzedazyZId } from "./faktury.js";
 import { parseLocs } from "../locs.js";
-import { getProductsByLocation, listLocations } from "./locations.js";
+import { getProductsByLocation, listLocations, pendingLocChanges, validateLocationCode } from "./locations.js";
 import { enqueueSetLocation } from "./queue.js";
 import { utworzZadanie, wezZadanie, wykonajZadanie, zadanie } from "./zadania-terenowe.js";
 
@@ -163,6 +163,10 @@ export interface WynikLiczenia {
   pozostaleAdresy: string[];
   /** Regał, który to zero zdjęło z lokalizacji towaru; kolektor mówi to wprost. */
   adresUsuniety?: string | null;
+  /** Regał dopisany towarowi spoza kartoteki tego regału. */
+  adresDopisany?: string | null;
+  /** Powód, dla którego regału NIE dopisano, choć towar tu leży. */
+  adresNiedopisany?: string | null;
 }
 
 export function zapiszLiczenie(
@@ -240,7 +244,8 @@ function ostateczne(
 
    Część z adresu spoza kartoteki (towar leżał nie tam, gdzie powinien) też
    wchodzi do sumy. Nie wstrzymuje jednak porównania, bo kartoteka o tym
-   adresie nie wie i nikt by go nie domknął.
+   adresie nie wie i nikt by go nie domknął. Liczba większa od zera dopisuje
+   ten regał do lokalizacji towaru (niżej, „TOWAR ZNALEZIONY NA REGALE").
 
    Drugie liczenie tego samego regału w tej zmianie ZASTĘPUJE poprzednie.
    Tak działa „policz jeszcze raz": magazynier wraca do jednego regału,
@@ -256,16 +261,21 @@ function zapiszCzescWTx(
   if (kod.length > 40) throw new Error("Kod regału jest za długi");
   const granica = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
   const otwarte = `tw_id = ? AND mag_id = ? AND at >= ? AND liczenie_id IS NULL`;
-  const poprzednia = db().prepare(`SELECT lok_queue_id FROM liczenie_czesc WHERE ${otwarte} AND lokalizacja = ?`)
-    .all(twId, mag(), granica, kod) as Array<{ lok_queue_id: number | null }>;
+  const poprzednia = db().prepare(`SELECT lok_queue_id, dopis_queue_id FROM liczenie_czesc WHERE ${otwarte} AND lokalizacja = ?`)
+    .all(twId, mag(), granica, kod) as Array<{ lok_queue_id: number | null; dopis_queue_id: number | null }>;
   // przeliczenie z liczbą większą od zera odwołuje usunięcie adresu po wcześniejszym zerze
   const adresPrzywrocony = poprzednia.some((c) => c.lok_queue_id != null && ilosc > 0
     && przywrocAdres(Number(c.lok_queue_id), twId, kod, autor.name) !== "bez_zmian");
   db().prepare(`DELETE FROM liczenie_czesc WHERE ${otwarte} AND lokalizacja = ?`).run(twId, mag(), granica, kod);
   const zZera = poprzednia.find((c) => c.lok_queue_id != null)?.lok_queue_id ?? null;
-  const lokQueueId = ilosc === 0 ? (zZera ?? usunAdresPoZerze(twId, kod, lokalizacjaTowaru, autor.name)) : null;
-  db().prepare(`INSERT INTO liczenie_czesc(tw_id, mag_id, lokalizacja, ilosc, at, przez, przez_user_id, lok_queue_id) VALUES (?,?,?,?,?,?,?,?)`)
-    .run(twId, mag(), kod, ilosc, teraz(), autor.name, autor.id, lokQueueId);
+  const dopis = dopisanieRegalu(twId, ilosc, kod, lokalizacjaTowaru, poprzednia, autor.name);
+  /* Zero po dopisaniu odwołuje dopisanie, a nie zdejmuje adresu drugi raz:
+     kartoteka po imporcie już go zna, więc obie drogi zakolejkowałyby to samo. */
+  const lokQueueId = ilosc === 0 && !dopis.odwolano
+    ? (zZera ?? usunAdresPoZerze(twId, kod, lokalizacjaTowaru, autor.name)) : null;
+  db().prepare(`INSERT INTO liczenie_czesc(tw_id, mag_id, lokalizacja, ilosc, at, przez, przez_user_id, lok_queue_id, dopis_queue_id)
+    VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(twId, mag(), kod, ilosc, teraz(), autor.name, autor.id, lokQueueId, dopis.queueId);
   const czesci = db().prepare(`SELECT lokalizacja, ilosc FROM liczenie_czesc WHERE ${otwarte}`)
     .all(twId, mag(), granica) as Array<{ lokalizacja: string; ilosc: number }>;
   const policzone = new Set(czesci.map((c) => c.lokalizacja));
@@ -274,9 +284,18 @@ function zapiszCzescWTx(
     lokalizacja: kod, ilosc, pozostaleAdresy,
     ...(lokQueueId != null ? { adresUsuniety: lokQueueId } : {}),
     ...(adresPrzywrocony ? { adresPrzywrocony: true } : {}),
+    ...(dopis.nowy != null ? { adresDopisany: dopis.nowy } : {}),
+    ...(dopis.powod ? { adresNiedopisany: dopis.powod } : {}),
   });
   const adresUsuniety = lokQueueId != null ? kod : null;
-  if (pozostaleAdresy.length) return { id: null, twId, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy, adresUsuniety };
+  // pola tylko, gdy coś się stało: odpowiedź na zwykłą liczbę zostaje bez zmian
+  const oDopisie = {
+    ...(dopis.nowy != null ? { adresDopisany: kod } : {}),
+    ...(dopis.powod ? { adresNiedopisany: dopis.powod } : {}),
+  };
+  if (pozostaleAdresy.length) {
+    return { id: null, twId, zgodne: null, przelicz: false, czesciowe: true, pozostaleAdresy, adresUsuniety, ...oDopisie };
+  }
 
   const suma = czesci.reduce((a, c) => a + Number(c.ilosc), 0);
   const w = ostateczne(twId, suma, lokalizacjaTowaru, zad ?? zlecenieDlaRegalu(twId, autor.id), autor, zBufora);
@@ -284,7 +303,7 @@ function zapiszCzescWTx(
      jeden regał, a reszta wejdzie do sumy jeszcze raz. */
   if (!w.przelicz) {
     db().prepare(`UPDATE liczenie_czesc SET liczenie_id = ? WHERE ${otwarte}`).run(w.id, twId, mag(), granica);
-    return { ...w, czesciowe: false, pozostaleAdresy: [], adresUsuniety };
+    return { ...w, czesciowe: false, pozostaleAdresy: [], adresUsuniety, ...oDopisie };
   }
   /* Prośba o przeliczenie mówi, że któraś liczba jest podejrzana, także
      zero. Zdjęty adres ukryłby towar z listy regału i przeliczenie stałoby
@@ -297,7 +316,7 @@ function zapiszCzescWTx(
     db().prepare("UPDATE liczenie_czesc SET lok_queue_id = NULL WHERE id = ?").run(c.id);
   }
   if (zdjete.length) logEvent("liczenie_czesc", autor.name, twId, { lokalizacja: kod, adresyWstrzymane: zdjete.map((c) => c.lokalizacja) });
-  return { ...w, czesciowe: false, pozostaleAdresy: [], adresUsuniety: null };
+  return { ...w, czesciowe: false, pozostaleAdresy: [], adresUsuniety: null, ...oDopisie };
 }
 
 /* ── COFNIĘCIE POMYŁKOWEJ LICZBY ─────────────────────────────────────────────
@@ -362,11 +381,12 @@ function cofnijWTx(
 /** Otwarta część tego regału, liczona przez tę osobę po `granica`. Zero oddaje też adres. */
 function usunCzesc(twId: number, kod: string, autor: { id: number; name: string }, granica: string): boolean {
   const czesci = db().prepare(
-    `SELECT id, lok_queue_id FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND przez_user_id = ?
+    `SELECT id, lok_queue_id, dopis_queue_id FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND przez_user_id = ?
        AND at >= ? AND liczenie_id IS NULL`,
-  ).all(twId, mag(), kod, autor.id, granica) as Array<{ id: number; lok_queue_id: number | null }>;
+  ).all(twId, mag(), kod, autor.id, granica) as Array<{ id: number; lok_queue_id: number | null; dopis_queue_id: number | null }>;
   for (const c of czesci) {
     if (c.lok_queue_id != null) przywrocAdres(Number(c.lok_queue_id), twId, kod, autor.name);
+    if (c.dopis_queue_id != null) odwolajDopisanie(Number(c.dopis_queue_id), twId, kod, autor.name);
     db().prepare("DELETE FROM liczenie_czesc WHERE id = ?").run(c.id);
   }
   return czesci.length > 0;
@@ -436,6 +456,127 @@ function przywrocAdres(queueId: number, twId: number, kod: string, kto: string):
     { locsPrzed: pole, zrodlo: "liczenie", akcja: "add", wartosc: kod },
   );
   return "dopisane";
+}
+
+/* ── TOWAR ZNALEZIONY NA REGALE ──────────────────────────────────────────────
+   Decyzja właściciela: towar, który leży na regale, a kartoteka go tam nie
+   zna, dostaje ten adres OD RAZU, bez kolejki decyzji w biurze. Skan już
+   potwierdził towar, a policzone sztuki to dowód, że stoi właśnie tutaj.
+   Bez adresu zbieracz nigdy by go tu nie szukał.
+
+   DOPISUJEMY, NIE PRZENOSIMY. Subiekt trzyma jedno pole adresów bez ilości
+   na adres, więc nie wiemy, czy pod starym adresem coś zostało. Kolektor
+   pokazuje stare adresy, a zero przy tamtym regale zdejmie je jak zwykle.
+
+   Tylko liczba większa od zera. Zero przy towarze spoza kartoteki znaczy
+   „tu go nie ma", więc nie ma czego dopisywać. COFNIJ i zero przy
+   przeliczeniu odwołują dopisanie tak samo, jak odwołują zdjęcie adresu.
+
+   Pole budujemy na tym, co już czeka w kolejce, a nie na kartotece z importu.
+   Towar znaleziony na dwóch obcych regałach w jednej zmianie dostałby inaczej
+   tylko drugi z nich, bo drugie zadanie nadpisałoby pierwsze.            */
+
+interface Dopisanie {
+  /** Zadanie dopisania związane z tą częścią; `null`, gdy go nie ma. */
+  queueId: number | null;
+  /** Nowo zakolejkowane zadanie; tylko wtedy kolektor mówi „dopisano". */
+  nowy: number | null;
+  powod: string | null;
+  /** Zero odwołało wcześniejsze dopisanie z tej zmiany. */
+  odwolano: boolean;
+}
+
+function dopisanieRegalu(
+  twId: number, ilosc: number, kod: string, lokalizacjaTowaru: string,
+  poprzednia: Array<{ dopis_queue_id: number | null }>, kto: string,
+): Dopisanie {
+  const wczesniej = poprzednia.find((c) => c.dopis_queue_id != null)?.dopis_queue_id ?? null;
+  if (ilosc === 0) {
+    if (wczesniej == null) return { queueId: null, nowy: null, powod: null, odwolano: false };
+    odwolajDopisanie(Number(wczesniej), twId, kod, kto);
+    return { queueId: null, nowy: null, powod: null, odwolano: true };
+  }
+  // przeliczenie tego samego regału nie dopisuje drugi raz
+  if (wczesniej != null) return { queueId: Number(wczesniej), nowy: null, powod: null, odwolano: false };
+  if (parseLocs(lokalizacjaTowaru).some((l) => l.toUpperCase() === kod)) return { queueId: null, nowy: null, powod: null, odwolano: false };
+  const d = dopiszAdres(twId, kod, lokalizacjaTowaru, kto);
+  return { queueId: d.queueId, nowy: d.queueId, powod: d.powod, odwolano: false };
+}
+
+function dopiszAdres(twId: number, kod: string, lokalizacjaTowaru: string, kto: string): { queueId: number | null; powod: string | null } {
+  if (validateLocationCode(kod)) return { queueId: null, powod: `${kod} nie ma kształtu adresu regału, więc go nie dopisałem` };
+  const zmiany = pendingLocChanges(twId, parseLocs(lokalizacjaTowaru));
+  if (zmiany.some((z) => z.status === "error")) {
+    return { queueId: null, powod: "Zmiana adresu tego towaru stoi w błędzie. Biuro musi ją ponowić, potem dopisz regał na karcie" };
+  }
+  // ktoś już dopisuje ten regał, na przykład przy rozkładaniu dostawy
+  if (zmiany.some((z) => z.code.toUpperCase() === kod && z.kind === "add")) return { queueId: null, powod: null };
+  const pole = poleWKolejce(twId) ?? lokalizacjaTowaru;
+  const obecne = parseLocs(pole);
+  if (obecne.some((l) => l.toUpperCase() === kod)) return { queueId: null, powod: null };
+  const wartosc = [...obecne, kod].join(" ");
+  /* Pełne pole odmawia, zamiast uciąć kod w połowie. Ucięty adres to adres,
+     którego nikt nie znajdzie. Tak samo robią karta towaru i dostawa. */
+  if (wartosc.length > config.locFieldLimit) {
+    return { queueId: null, powod: `Pole adresów jest pełne (limit ${config.locFieldLimit} znaków). Zdejmij zbędny adres na karcie towaru` };
+  }
+  const symbol = (db().prepare("SELECT symbol FROM sgt_towar WHERE tw_id = ?").get(twId) as { symbol: string } | undefined)?.symbol ?? "";
+  const queueId = enqueueSetLocation(
+    twId,
+    wartosc,
+    { createdBy: kto, twId, label: "Lokalizacja · " + symbol, detail: `${kod} (znaleziony przy liczeniu)` },
+    { locsPrzed: pole, zrodlo: "liczenie", akcja: "add", wartosc: kod },
+  );
+  return { queueId, powod: null };
+}
+
+/** Pole adresów, które zapisze ostatnie zadanie w toku; `null`, gdy nic nie czeka. */
+function poleWKolejce(twId: number): string | null {
+  const z = db().prepare(
+    `SELECT payload FROM sfera_queue WHERE type = 'set_location' AND tw_id = ?
+       AND status IN ('pending','processing','waiting_for_doc') ORDER BY id DESC LIMIT 1`,
+  ).get(twId) as { payload: string } | undefined;
+  if (!z) return null;
+  try { return (JSON.parse(z.payload) as { newValue?: string }).newValue ?? ""; } catch { return null; }
+}
+
+/**
+ * Odwołanie dopisanego regału. Czekające zadanie, na którym nikt nie
+ * zbudował następnego, anulujemy. W każdym innym razie kolejkujemy zdjęcie
+ * tego regału z najnowszego pola, bo późniejsze zadanie mogło już nieść
+ * dopisany adres dalej.
+ */
+function odwolajDopisanie(queueId: number, twId: number, kod: string, kto: string): void {
+  const z = db().prepare("SELECT status FROM sfera_queue WHERE id = ?").get(queueId) as { status: string } | undefined;
+  if (!z || z.status === "cancelled") return;
+  const pozniej = db().prepare(
+    "SELECT 1 FROM sfera_queue WHERE type = 'set_location' AND tw_id = ? AND id > ? AND status != 'cancelled'",
+  ).get(twId, queueId);
+  if (!pozniej && (z.status === "pending" || z.status === "error")) {
+    db().prepare("UPDATE sfera_queue SET status='cancelled', processed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").run(queueId);
+    // historia towaru pokazuje dopisanie, więc musi pokazać i jego odwołanie
+    logEvent("liczenie_dopis_odwolany", kto, twId, { queueId, lokalizacja: kod });
+    return;
+  }
+  /* Kartoteka z importu bywa starsza o minutę i jeszcze nie zna dopisanego
+     regału, więc najnowsze pole bierzemy z kolejki, łącznie z wykonanymi. */
+  const ostatnie = db().prepare(
+    `SELECT payload FROM sfera_queue WHERE type = 'set_location' AND tw_id = ? AND id >= ?
+       AND status NOT IN ('cancelled','error') ORDER BY id DESC LIMIT 1`,
+  ).get(twId, queueId) as { payload: string } | undefined;
+  const pole = (() => {
+    try { return (JSON.parse(ostatnie?.payload ?? "{}") as { newValue?: string }).newValue ?? ""; } catch { return ""; }
+  })();
+  const obecne = parseLocs(pole);
+  const nowe = obecne.filter((l) => l.toUpperCase() !== kod);
+  if (nowe.length === obecne.length) return;
+  const symbol = (db().prepare("SELECT symbol FROM sgt_towar WHERE tw_id = ?").get(twId) as { symbol: string } | undefined)?.symbol ?? "";
+  enqueueSetLocation(
+    twId,
+    nowe.join(" "),
+    { createdBy: kto, twId, label: "Lokalizacja · " + symbol, detail: `${kod} (cofnięte dopisanie)` },
+    { locsPrzed: pole, zrodlo: "liczenie", akcja: "remove", wartosc: kod },
+  );
 }
 
 /**
