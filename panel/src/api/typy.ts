@@ -410,6 +410,8 @@ export type KartaTowaru = {
   /** Identyfikatory części (E3): z opisu po imporcie albo wpisane ręcznie. Pole addytywne. */
   identyfikatory?: Array<{ rodzaj: RodzajIdentyfikatora; wartosc: string; zrodlo: ZrodloIdentyfikatora }>;
   locs: string[];
+  /** Zmiany adresów w kolejce do Subiekta. Opcjonalne: brak pola to „nie wiemy”. */
+  pendingLocs?: Array<{ code: string; kind: "add" | "remove"; status: "pending" | "error" }>;
   /**
    * Ceny z kartoteki Subiekta — WSZYSTKIE poziomy, decyzją właściciela.
    *
