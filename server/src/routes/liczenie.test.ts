@@ -137,6 +137,29 @@ test("regał: lista bez stanów, towar z dwóch adresów porównany dopiero po o
   assert.equal(r.json().pozycje[1].policzonoTu, false);
 });
 
+test("regał policzony wczoraj wraca jako policzony, a sprzed pół roku znów do liczenia", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "B02-01-01", 6);
+  assert.equal((await policz(m, { twId: 1, ilosc: 10, lokalizacja: "B02-01-01" })).json().zgodne, true);
+  assert.equal((await policz(m, { twId: 5, ilosc: 6, lokalizacja: "B02-01-01" })).json().zgodne, true);
+  // po zmianie: okno części (12 h) minęło, liczenie zostaje świeże
+  const wczoraj = new Date(Date.now() - 20 * 3_600_000).toISOString();
+  db().prepare("UPDATE liczenie_czesc SET at = ?").run(wczoraj);
+  db().prepare("UPDATE liczenie_cykliczne SET at = ?").run(wczoraj);
+  let r = await app.inject({ method: "GET", url: "/api/liczenie/regal/B02-01-01", headers: m });
+  let p = r.json().pozycje as Array<{ symbol: string; policzonoTu: boolean; policzonoAt: string | null }>;
+  assert.deepEqual(p.map((x) => [x.symbol, x.policzonoTu, x.policzonoAt]).sort(),
+    [["DON-30", true, wczoraj], ["SEK-01", true, wczoraj]], "policzony regał nie wraca następnego dnia jako do liczenia");
+
+  const dawno = new Date(Date.now() - 200 * 86_400_000).toISOString();
+  db().prepare("UPDATE liczenie_czesc SET at = ? WHERE tw_id = 5").run(dawno);
+  db().prepare("UPDATE liczenie_cykliczne SET at = ? WHERE tw_id = 5").run(dawno);
+  r = await app.inject({ method: "GET", url: "/api/liczenie/regal/B02-01-01", headers: m });
+  p = r.json().pozycje;
+  assert.deepEqual(p.find((x) => x.symbol === "DON-30"), { ...p.find((x) => x.symbol === "DON-30"), policzonoTu: false, policzonoAt: null },
+    "po pół roku towar wraca do kolejki regału, jak przy okazji");
+});
+
 test("regał: powtórka liczy jeszcze raz jeden regał, a reszta zostaje w sumie", async () => {
   const m = login("magazynier", "Marek");
   towar(5, "DON-30", "A01-01-01 B02-01-01", 6);

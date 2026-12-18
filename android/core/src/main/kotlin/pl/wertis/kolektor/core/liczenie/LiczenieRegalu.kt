@@ -1,5 +1,9 @@
 package pl.wertis.kolektor.core.liczenie
 
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import pl.wertis.kolektor.core.net.CofnijLiczenieBody
 import pl.wertis.kolektor.core.net.LiczenieBody
 import pl.wertis.kolektor.core.net.ListaRegalu
@@ -57,12 +61,14 @@ fun regalZListy(l: ListaRegalu): StanRegalu {
 }
 
 /**
- * Zdanie przy powrocie na regał, na którym ktoś już liczył w tej zmianie.
+ * Zdanie przy powrocie na regał, na którym ktoś już liczył.
  * Bez niego licznik „policzone 3 z 7” wyglądałby jak pomyłka ekranu.
- * `null`, gdy regał jest świeży.
+ * Liczenie sprzed dnia dostaje datę: „policzony” bez niej nie mówi, czy to
+ * dzisiejsza praca, czy sprzed miesięcy. `null`, gdy regał jest świeży.
  */
-fun StanRegalu.opisPowrotu(): String? {
+fun StanRegalu.opisPowrotu(dzis: LocalDate = LocalDate.now()): String? {
     if (zrobione.isEmpty()) return null
+    val kiedy = zrobione.mapNotNull { dzienLiczenia(it.policzonoAt) }.maxOrNull()
     val przelicz = kolejka.count { it.przeliczTu }
     val reszta = kolejka.size - przelicz
     val czesci = buildList {
@@ -70,8 +76,15 @@ fun StanRegalu.opisPowrotu(): String? {
         if (przelicz > 0) add("do przeliczenia $przelicz")
     }
     val ogon = if (czesci.isEmpty()) "" else ", " + czesci.joinToString(", ")
-    return "Wracasz do regału $kod: policzone ${zrobione.size} z $wszystkich$ogon"
+    val gdzie = if (kiedy == null || !kiedy.isBefore(dzis)) "Wracasz do regału $kod" else "Regał $kod liczony ${kiedy.format(DZIEN)}"
+    return "$gdzie: policzone ${zrobione.size} z $wszystkich$ogon"
 }
+
+private val DZIEN = DateTimeFormatter.ofPattern("dd.MM")
+
+/** Dzień liczenia w strefie kolektora; `null`, gdy serwer nie podał albo podał źle. */
+private fun dzienLiczenia(iso: String?): LocalDate? =
+    iso?.let { runCatching { Instant.parse(it).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
 
 val StanRegalu.biezaca: PozycjaRegalu? get() = biezacaSpoza ?: kolejka.firstOrNull()
 

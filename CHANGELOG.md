@@ -10,6 +10,16 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.644.2 — 18 grudnia 2026
+
+**Policzony regał zostaje policzony także następnego dnia.** Skan etykiety
+regału policzonego wczoraj pokazywał wszystkie towary jako do liczenia, bo
+kolektor pamiętał liczenie tylko przez jedną zmianę (12 h). Teraz towar
+policzony na tym regale w ostatnich 180 dniach stoi jako policzony, a
+komunikat po skanie mówi, kiedy liczono („Regał A01-02 liczony 17.12").
+Starszy wraca do kolejki regału, tak samo jak przy liczeniu przy okazji.
+Policzony towar da się dalej przeliczyć skanem.
+
 ## 0.644.1 — 17 grudnia 2026
 
 Zestaw testowy klasyfikatora (`npm run copilot:klasyfikator` w `server/`).

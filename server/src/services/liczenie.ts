@@ -698,8 +698,10 @@ export interface PozycjaRegalu {
   unit: string;
   /** Pozostałe adresy towaru: tyle jeszcze trzeba obejść, zanim będzie wynik. */
   inneAdresy: string[];
-  /** Ten regał policzono już w tej zmianie (część albo całe liczenie). */
+  /** Towar policzono tu niedawno (część z tego regału albo całe liczenie). */
   policzonoTu: boolean;
+  /** Kiedy, ISO; kolektor mówi datę, gdy to nie dziś. `null` przy niepoliczonym. */
+  policzonoAt: string | null;
   /** Serwer czeka na drugie liczenie tego towaru z tego regału. */
   przeliczTu: boolean;
   /** Część towaru czeka nierozłożona w otwartej dostawie. */
@@ -715,8 +717,18 @@ export function listaRegalu(kodRegalu: string): { kod: string; pozycje: PozycjaR
   const kod = kodRegalu.trim().toUpperCase();
   if (!kod) throw new Error("Zeskanuj etykietę regału");
   const granica = new Date(Date.now() - OKNO_CZESCI_H * 3_600_000).toISOString();
-  const czescTu = db().prepare("SELECT 1 FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND at >= ?");
-  const caly = db().prepare("SELECT 1 FROM liczenie_cykliczne WHERE tw_id = ? AND mag_id = ? AND at >= ?");
+  /* Policzony regał to policzony na dłużej niż jedną zmianę. Okno zmiany
+     przy powrocie następnego dnia pokazywało cały regał jako do liczenia,
+     a cykl ma dwa lata. Próg ten sam co „przy okazji”: towar świeży tam
+     jest świeży i tu, a starszy wraca do kolejki regału. */
+  const granicaSwiezych = new Date(Date.now() - PRZY_OKAZJI_DNI * 86_400_000).toISOString();
+  const czescTu = db().prepare("SELECT MAX(at) AS at FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND lokalizacja = ? AND at >= ?");
+  const caly = db().prepare("SELECT MAX(at) AS at FROM liczenie_cykliczne WHERE tw_id = ? AND mag_id = ? AND at >= ?");
+  const policzono = (twId: number): string | null => {
+    const a = (czescTu.get(twId, mag(), kod, granicaSwiezych) as { at: string | null }).at;
+    const b = (caly.get(twId, mag(), granicaSwiezych) as { at: string | null }).at;
+    return a && b ? (a > b ? a : b) : (a ?? b);
+  };
   const jednostka = db().prepare("SELECT unit FROM sgt_towar WHERE tw_id = ?");
   /* Prośba o przeliczenie czeka, gdy otwarta część z tego regału poprzedza
      świeże porównanie z różnicą. Bez tej flagi powrót na regał pokazałby
@@ -729,18 +741,21 @@ export function listaRegalu(kodRegalu: string): { kod: string; pozycje: PozycjaR
   const granicaPowtorki = new Date(Date.now() - OKNO_POWTORKI_MIN * 60_000).toISOString();
   const rezerwacja = db().prepare("SELECT 1 FROM sgt_stan WHERE tw_id = ? AND mag_id = ? AND stan_rez > 0");
   /* Towar, który właśnie z tego regału schodzi, już tu nie stoi. */
-  const pozycje = getProductsByLocation(kod).filter((p) => p.pendingHere !== "remove").map((p) => ({
+  const pozycje = getProductsByLocation(kod).filter((p) => p.pendingHere !== "remove").map((p) => {
+    const policzonoAt = policzono(Number(p.id));
+    return {
     twId: Number(p.id),
     symbol: p.sym,
     nazwa: p.name,
     ean: p.ean || null,
     unit: (jednostka.get(p.id) as { unit: string } | undefined)?.unit ?? "szt.",
     inneAdresy: p.locs.map((l) => l.toUpperCase()).filter((l) => l !== kod),
-    policzonoTu: !!czescTu.get(p.id, mag(), kod, granica) || !!caly.get(p.id, mag(), granica),
+    policzonoTu: policzonoAt != null,
+    policzonoAt,
     przeliczTu: !!przeliczTu.get(p.id, mag(), kod, granica, granicaPowtorki, TOLERANCJA),
     // znacznik bez ilości, więc liczenie zostaje ślepe
     wDostawie: wDostawie(Number(p.id)),
-  })).map((p) => (p.przeliczTu ? { ...p, policzonoTu: false } : p));
+  }; }).map((p) => (p.przeliczTu ? { ...p, policzonoTu: false } : p));
   /* Najpierw towary bez rezerwacji i bez dostawy: ich liczba porównuje się
      czysto. Z rezerwacją bywa w trakcie kompletacji, więc idzie na koniec.
      Sama kolejność niczego nie zdradza, kolektor nie dostaje flagi rezerwacji. */
