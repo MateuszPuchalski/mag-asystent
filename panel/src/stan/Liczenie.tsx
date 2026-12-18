@@ -4,6 +4,7 @@ import { useRozliczRoznice, useRozniceLiczenia, useZlecPrzeliczenie, type Postep
 import { Blad, Pole, Przycisk, czas, dataLokalna, ile } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
 import { Zdjecie } from "../towar/Zdjecie";
+import { LokalizacjaTowaru } from "./LokalizacjaTowaru";
 import { czasCsv, liczbaCsv, pobierzCsv, poleCsv, zbudujCsv } from "./csv";
 
 /* ── Liczenie cykliczne ─────────────────────────────────────────────────
@@ -93,6 +94,7 @@ function Akcje({ r }: { r: RoznicaLiczenia }) {
             Rozlicz</Przycisk>
         </div>}
     <Blad>{blad}</Blad>
+    <LokalizacjaTowaru twId={r.twId} symbol={r.symbol} />
   </div>;
 }
 

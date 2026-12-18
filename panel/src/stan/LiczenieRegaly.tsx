@@ -3,6 +3,7 @@ import { usePokrycieRegalow, usePrzywrocAdres, useTowaryPolki, useUsunieteAdresy
 import { Blad, Przycisk, czas, dataLokalna } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
 import { Zdjecie } from "../towar/Zdjecie";
+import { LokalizacjaTowaru } from "./LokalizacjaTowaru";
 
 /* ── Adresy zdjęte zerem ────────────────────────────────────────────────
    Zero przy regale usuwa ten adres z lokalizacji towaru od razu (decyzja
@@ -207,7 +208,7 @@ export function TowaryPolki({ kod }: { kod: string }) {
     <Blad>{q.error?.message}</Blad>
     {!q.data
       ? !q.error && <p className="text-sm text-slate-600">Wczytuję towary półki {kod}…</p>
-      : <Tabela naglowki={[`Towar na ${kod}`, "Ostatnio liczone tutaj", "Stan w Subiekcie", "Ostatnia różnica towaru"]}
+      : <Tabela naglowki={[`Towar na ${kod}`, "Ostatnio liczone tutaj", "Stan w Subiekcie", "Ostatnia różnica towaru", { ukryty: "Działania" }]}
           pusto="Kartoteka nie ma na tej półce żadnego towaru.">
           {q.data.towary.map((t) => <tr key={t.twId}>
             {/* Zdjęcie, bo półkę sprawdza się wzrokiem: „czy to ta donica”
@@ -226,6 +227,7 @@ export function TowaryPolki({ kod }: { kod: string }) {
                   {zeZnakiem(t.porownanie.policzono - t.porownanie.oczekiwano)} {t.unit}</div>
                 <div className="text-xs text-slate-600">ze wszystkich miejsc, {czas(t.porownanie.at)}</div></>
               : <span className="text-slate-600">jeszcze nie porównano</span>}</Td>
+            <Td><LokalizacjaTowaru twId={t.twId} symbol={t.symbol} /></Td>
           </tr>)}
         </Tabela>}
   </div>;
