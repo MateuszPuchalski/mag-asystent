@@ -67,8 +67,10 @@ data class PozycjaRegalu(
     val unit: String = "",
     /** Pozostałe adresy towaru. Wynik przyjdzie dopiero po ich policzeniu. */
     val inneAdresy: List<String> = emptyList(),
-    /** Ten regał policzono już w tej zmianie. */
+    /** Towar policzono tu niedawno; serwer bierze pół roku, nie jedną zmianę. */
     val policzonoTu: Boolean = false,
+    /** Kiedy, ISO. Brak u serwera sprzed tego pola i przy niepoliczonym. */
+    val policzonoAt: String? = null,
     /** Serwer czeka na drugie liczenie tego towaru z tego regału. */
     val przeliczTu: Boolean = false,
     /** Część towaru czeka nierozłożona w dostawie; tych sztuk nie ma na regale. */
