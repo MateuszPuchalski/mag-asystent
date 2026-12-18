@@ -47,6 +47,17 @@ class LiczenieRegaluTest {
         assertFalse(po.zrobione.first { it.twId == 3L }.przeliczTu)
     }
 
+    @Test fun `regal policzony innego dnia mowi date, dzisiejszy nie`() {
+        val dzis = java.time.LocalDate.of(2026, 12, 18)
+        val wczoraj = dzis.minusDays(1).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()
+        val stary = regalZListy(ListaRegalu("A01-02", listOf(poz(1, tu = true).copy(policzonoAt = wczoraj), poz(2, tu = true).copy(policzonoAt = wczoraj))))
+        assertTrue("policzony wczoraj nie wraca do liczenia", stary.koniec)
+        assertEquals("Regał A01-02 liczony 17.12: policzone 2 z 2", stary.opisPowrotu(dzis))
+        val dzisiaj = dzis.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()
+        val swiezy = regalZListy(ListaRegalu("A01-02", listOf(poz(1, tu = true).copy(policzonoAt = dzisiaj), poz(2))))
+        assertEquals("Wracasz do regału A01-02: policzone 1 z 2, zostało 1", swiezy.opisPowrotu(dzis))
+    }
+
     @Test fun `kolejnosc serwera zostaje, tylko przeliczenie idzie przed nia`() {
         val l = ListaRegalu("A01-02", listOf(poz(7), poz(8).copy(wDostawie = true), poz(9).copy(przeliczTu = true)))
         assertEquals(listOf(9L, 7L, 8L), regalZListy(l).kolejka.map { it.twId })
