@@ -9,7 +9,7 @@ import { Inwentaryzacja } from "./Inwentaryzacja";
 /* ── Ekran „Inwentaryzacja” ─────────────────────────────────────────────
    Gwarancje:
    1. Otwarcie to trzy odczyty i zero zapisu.
-   2. Na ekranie stoją wszystkie trzy sekcje liczenia, różnice na górze.
+   2. Postęp i mapa stoją na górze, żeby nie trzeba było do nich przewijać.
    Zachowanie samych sekcji testują `stan/Liczenie.test.tsx`
    i `stan/LiczenieRegaly.test.tsx`. */
 
@@ -39,10 +39,11 @@ describe("Inwentaryzacja", () => {
     expect(stan.nieznane).toEqual([]);
   });
 
-  it("trzy sekcje pod tytułem ekranu, różnice do rozliczenia na górze", async () => {
+  it("postęp i mapa regałów na górze, różnice i zdjęte adresy pod nimi", async () => {
     pokaz();
     expect(screen.getByRole("heading", { level: 1, name: "Inwentaryzacja" })).toBeInTheDocument();
+    await screen.findByRole("progressbar", { name: "Pokrycie cyklu dwóch lat" });
     const sekcje = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(sekcje).toEqual(["Liczenie cykliczne", "Adresy zdjęte zerem przy liczeniu", "Regały w cyklu"]);
+    expect(sekcje).toEqual(["Postęp cyklu", "Regały w cyklu", "Różnice z liczenia (0)", "Adresy zdjęte zerem przy liczeniu"]);
   });
 });

@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LiczenieCykliczne, csvRoznic, rozpisOczekiwanego, tempoWystarcza, wskazowki } from "./Liczenie";
+import { LiczenieCykliczne, PostepCyklu, csvRoznic, rozpisOczekiwanego, tempoWystarcza, wskazowki } from "./Liczenie";
 import type { PostepLiczenia, RoznicaLiczenia } from "../api/stan";
 import { atrapaZapisow } from "../test/zapisy";
 
@@ -25,11 +25,11 @@ const ZLECONY: RoznicaLiczenia = { ...WIERSZ, id: 6, symbol: "RP-9", policzono: 
 let roznice: RoznicaLiczenia[] = [WIERSZ, ZLECONY];
 const POSTEP: PostepLiczenia = { wCyklu: 40, policzone30d: 12, zgodne30d: 10, pokryte: 10, nigdy: 30,
   cyklOd: "2026-12-01T09:00:00.000Z", termin: "2028-11-30T09:00:00.000Z", tempo: 0.4, potrzeba: 1 };
-function pokaz() {
+function pokaz(el: React.ReactElement = <LiczenieCykliczne />) {
   const stan = atrapaZapisow((url) => /^\/api\/products\/\d+\/zdjecie$/.test(url) ? {} : url === "/api/liczenie/roznice"
     ? { roznice, podsumowanie: POSTEP } : undefined);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={qc}><LiczenieCykliczne /></QueryClientProvider>);
+  render(<QueryClientProvider client={qc}>{el}</QueryClientProvider>);
   return stan;
 }
 afterEach(() => { vi.unstubAllGlobals(); roznice = [WIERSZ, ZLECONY]; });
@@ -67,7 +67,7 @@ describe("Liczenie cykliczne", () => {
   it("otwarcie czyta różnice i niczego nie zapisuje", async () => {
     const stan = pokaz();
     expect(await screen.findByText("RP-4120")).toBeInTheDocument();
-    expect(screen.getByText(/W 30 dniach policzono 12, zgodnych: 10/)).toHaveTextContent("zgodnych: 10");
+    expect(screen.getByRole("heading", { name: "Różnice z liczenia (2)" })).toBeInTheDocument();
     expect(stan.wyslane).toEqual([]);
     expect(stan.nieznane).toEqual([]);
   });
@@ -84,10 +84,11 @@ describe("Liczenie cykliczne", () => {
   });
 
   it("postęp mówi pokrycie, termin i ostrzega, gdy tempo nie zdąży", async () => {
-    pokaz();
+    pokaz(<PostepCyklu />);
     expect(await screen.findByRole("progressbar", { name: "Pokrycie cyklu dwóch lat" })).toHaveAttribute("aria-valuetext", "25%");
     expect(screen.getByText(/Pierwszy cykl trzeba zamknąć do 2028-11-30/)).toBeInTheDocument();
     expect(screen.getByText(/Przy tym tempie cykl nie zdąży/)).toBeInTheDocument();
+    expect(screen.getByText(/W 30 dniach policzono 12, zgodnych: 10/)).toBeInTheDocument();
     expect(tempoWystarcza({ ...POSTEP, tempo: 1 })).toBe(true);
     expect(tempoWystarcza({ ...POSTEP, pokryte: 40, potrzeba: 0, tempo: 0 })).toBe(true);
   });

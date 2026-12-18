@@ -134,6 +134,18 @@ function Postep({ p }: { p: PostepLiczenia }) {
   </div>;
 }
 
+/* Postęp stoi osobną sekcją na górze ekranu, nad różnicami: długa lista
+   różnic spychała go w dół i trzeba było przewijać (prośba właściciela).
+   Ten sam odczyt co różnice, więc cache zapytania daje go bez drugiego żądania. */
+export function PostepCyklu() {
+  const q = useRozniceLiczenia();
+  return <section aria-labelledby="postep-cyklu">
+    <h2 id="postep-cyklu" className="font-bold">Postęp cyklu</h2>
+    <Blad>{q.error?.message}</Blad>
+    {q.data && <Postep p={q.data.podsumowanie} />}
+  </section>;
+}
+
 /**
  * Różnice do arkusza: dla księgowej jako zestawienie różnic spisu i dla
  * biura do pracy w Excelu. Rozpis oczekiwanego w osobnych kolumnach, bo
@@ -159,7 +171,8 @@ export function LiczenieCykliczne() {
   const d = q.data;
   return <section aria-labelledby="liczenie-cykliczne" className="mt-6">
     <div className="flex items-center justify-between gap-2">
-      <h2 id="liczenie-cykliczne" className="font-bold">Liczenie cykliczne</h2>
+      {/* Liczba w nagłówku tylko z danymi w ręku: przy awarii „0” czytałoby się jak koniec pracy. */}
+      <h2 id="liczenie-cykliczne" className="font-bold">Różnice z liczenia{d ? ` (${d.roznice.length})` : ""}</h2>
       {/* Plik składa przeglądarka z tego, co już jest na ekranie: zero zapisu i zero drugiego zapytania. */}
       {d && d.roznice.length > 0 && <Przycisk
         onClick={() => pobierzCsv(csvRoznic(d.roznice), `wertis-roznice-liczenia-${dataLokalna(new Date().toISOString())}.csv`)}>
@@ -172,7 +185,6 @@ export function LiczenieCykliczne() {
     {/* Bez danych nie ma zdania ani tabeli: „0 policzonych" przy awarii
         czytałoby się jak cykl, który stoi. */}
     {d && <>
-      <Postep p={d.podsumowanie} />
       <Tabela naglowki={["Towar", "Lokalizacja", "Policzono / oczekiwano", "Różnica", "Liczył", { ukryty: "Działania" }]}
         pusto="Brak różnic do rozliczenia.">
         {d.roznice.map((r) => <tr key={r.id}>
