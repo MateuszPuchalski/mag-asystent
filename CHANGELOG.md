@@ -10,6 +10,14 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.648.0 — 18 grudnia 2026
+
+**Adres towaru zmienisz w trakcie liczenia.** Na kolektorze, przy liczonym
+towarze, stoi przycisk ZMIEŃ ADRESY. Arkusz pozwala jednym dotykiem zostawić
+tylko bieżący regał, usunąć inny adres albo dodać nowy. Nowy adres wchodzi
+skanem etykiety albo z ręki. Ekran liczenia dalej nie pokazuje stanu.
+Zmiana idzie do Subiekta tą samą kolejką co z karty towaru, także bez sieci.
+
 ## 0.647.0 — 18 grudnia 2026
 
 **Lokalizację towaru zmienisz bez wychodzenia z Inwentaryzacji.** Przy
