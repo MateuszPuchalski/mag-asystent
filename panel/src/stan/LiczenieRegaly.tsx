@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { usePokrycieRegalow, usePrzywrocAdres, useUsunieteAdresy, type PokrycieRegalu, type UsunietyAdres } from "../api/stan";
+import { usePokrycieRegalow, usePrzywrocAdres, useTowaryPolki, useUsunieteAdresy, type PokrycieRegalu, type UsunietyAdres } from "../api/stan";
 import { Blad, Przycisk, czas, dataLokalna } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
 
@@ -26,8 +26,17 @@ function Przywroc({ a }: { a: UsunietyAdres }) {
   </div>;
 }
 
+/* PUSTA SEKCJA TO JEDNA LINIA. Zwykle żadne zero nie zdjęło adresu, a opis
+   i pusta tabela zabierały pół ekranu nad mapą regałów. Pusto mówimy dopiero
+   z danymi w ręku: przy awarii stoi błąd, nie „nic nie zdjęto”. */
 export function UsunieteAdresy() {
   const q = useUsunieteAdresy();
+  if (q.data && q.data.adresy.length === 0) {
+    return <section aria-labelledby="usuniete-adresy" className="mt-6 flex flex-wrap items-baseline gap-x-2">
+      <h2 id="usuniete-adresy" className="font-bold">Adresy zdjęte zerem przy liczeniu</h2>
+      <p className="text-sm text-slate-600">żadne zero nie zdjęło adresu w ostatnich dwóch tygodniach.</p>
+    </section>;
+  }
   return <section aria-labelledby="usuniete-adresy" className="mt-6">
     <h2 id="usuniete-adresy" className="font-bold">Adresy zdjęte zerem przy liczeniu</h2>
     <p className="mb-2 text-sm text-slate-600">
@@ -70,11 +79,12 @@ export function wiekRegalu(r: PokrycieRegalu, teraz = Date.now()): WiekRegalu {
 
 /* Kolejność od najświeższych, tak jak czyta się pasek: zielone to zrobione. */
 const KOLEJNOSC: WiekRegalu[] = ["swiezy", "w_roku", "ponad_rok", "nigdy"];
-const WYGLAD: Record<WiekRegalu, { nazwa: string; komorka: string }> = {
-  swiezy: { nazwa: "w ostatnich 30 dniach", komorka: "bg-emerald-700" },
-  w_roku: { nazwa: "w ostatnim roku", komorka: "bg-emerald-400" },
-  ponad_rok: { nazwa: "ponad rok temu", komorka: "bg-emerald-200" },
-  nigdy: { nazwa: "nigdy", komorka: "bg-slate-200" },
+/* `pismo` to barwa napisu na przycisku półki: biel tylko na najciemniejszej zieleni. */
+const WYGLAD: Record<WiekRegalu, { nazwa: string; komorka: string; pismo: string }> = {
+  swiezy: { nazwa: "w ostatnich 30 dniach", komorka: "bg-emerald-700", pismo: "text-white" },
+  w_roku: { nazwa: "w ostatnim roku", komorka: "bg-emerald-400", pismo: "text-slate-900" },
+  ponad_rok: { nazwa: "ponad rok temu", komorka: "bg-emerald-200", pismo: "text-slate-900" },
+  nigdy: { nazwa: "nigdy", komorka: "bg-slate-200", pismo: "text-slate-900" },
 };
 
 /** Półka w układzie strefa → regał → sekcja → półka. */
@@ -178,19 +188,68 @@ function Podsumowanie({ liczby }: { liczby: Record<WiekRegalu, number> }) {
 const WIERSZ = "flex cursor-pointer list-none items-center gap-1.5 rounded px-1 py-1 hover:bg-slate-50 [&::-webkit-details-marker]:hidden";
 const STRZALKA = "w-3 shrink-0 text-slate-500";
 
-/** Regał: zwinięty to jeden pasek, rozwinięty pokazuje każdą półkę po sekcjach. */
+const LICZBA = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 });
+const zeZnakiem = (n: number) => (n > 0 ? `+${LICZBA.format(n)}` : n < 0 ? `−${LICZBA.format(-n)}` : "0");
+
+/* ── Półka klikalna do towarów ───────────────────────────────────────────
+   Biuro sprawdza konkretne miejsce bez wychodzenia do hali: co stoi na
+   półce według kartoteki, ile hala tu ostatnio naliczyła i czy towar się
+   zgodził. Różnica dotyczy całego towaru ze wszystkich miejsc, bo tak
+   porównuje serwer, i tak ją podpisujemy. Odczyt biegnie dopiero po
+   kliknięciu, więc otwarcie mapy dalej nic nie kosztuje. */
+export function TowaryPolki({ kod }: { kod: string }) {
+  const q = useTowaryPolki(kod);
+  return <div className="mb-2 mt-1">
+    <Blad>{q.error?.message}</Blad>
+    {!q.data
+      ? !q.error && <p className="text-sm text-slate-600">Wczytuję towary półki {kod}…</p>
+      : <Tabela naglowki={[`Towar na ${kod}`, "Ostatnio liczone tutaj", "Stan w Subiekcie", "Ostatnia różnica towaru"]}
+          pusto="Kartoteka nie ma na tej półce żadnego towaru.">
+          {q.data.towary.map((t) => <tr key={t.twId}>
+            <Td><div className="font-semibold">{t.symbol}</div><div className="text-xs text-slate-600">{t.nazwa}</div></Td>
+            <Td className="tabular-nums">{t.tu
+              ? <><div>{LICZBA.format(t.tu.ilosc)} {t.unit}</div>
+                <div className="text-xs text-slate-600">{t.tu.przez}, {czas(t.tu.at)}</div></>
+              : <span className="text-slate-600">nigdy</span>}</Td>
+            <Td className="tabular-nums">{LICZBA.format(t.stanSgt)} {t.unit}</Td>
+            <Td className="tabular-nums">{t.porownanie
+              ? <><div className={`font-bold ${t.porownanie.policzono < t.porownanie.oczekiwano ? "text-ranga-zle" : ""}`}>
+                  {zeZnakiem(t.porownanie.policzono - t.porownanie.oczekiwano)} {t.unit}</div>
+                <div className="text-xs text-slate-600">ze wszystkich miejsc, {czas(t.porownanie.at)}</div></>
+              : <span className="text-slate-600">jeszcze nie porównano</span>}</Td>
+          </tr>)}
+        </Tabela>}
+  </div>;
+}
+
+/* Półka bez numeru regału: w rozwiniętym regale „A01” powtarzałoby się na
+   każdym przycisku. */
+const krotko = (kod: string, regal: string) => (kod.startsWith(`${regal}-`) ? kod.slice(regal.length + 1) : kod);
+
+/**
+ * Regał: zwinięty to jeden pasek, rozwinięty pokazuje każdą półkę po
+ * sekcjach. Półka jest przyciskiem, który rozwija pod regałem jej towary.
+ * Przycisk ma co najmniej 24 px (WCAG 2.5.8), a barwa wieku zostaje.
+ */
 function Regal({ r }: { r: RzadRegalu }) {
+  const [wybrana, setWybrana] = useState<string | null>(null);
   return <li>
     <details className="group/regal">
       <summary className={WIERSZ}>
         <span aria-hidden className={`${STRZALKA} group-open/regal:rotate-90`}>▸</span>
         <Wiersz nazwa={r.regal} liczby={r.liczby} />
       </summary>
-      <div className="mb-1.5 ml-28 mt-0.5 flex flex-wrap items-center gap-1.5">
-        {r.sekcje.map((s) => <span key={s.sekcja} className="flex gap-0.5" title={`${r.regal}-${s.sekcja}`}>
-          {s.polki.map((p) => <span key={p.kod} title={opisPolki(p)} aria-label={opisPolki(p)} role="img"
-            className={`inline-block h-3 w-3 rounded-sm ${WYGLAD[p.wiek].komorka}`} />)}
-        </span>)}
+      <div className="mb-1.5 ml-28 mt-0.5">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Półki regału ${r.regal}`}>
+          {r.sekcje.map((s) => <span key={s.sekcja} className="flex flex-wrap gap-1">
+            {s.polki.map((p) => <button key={p.kod} type="button" title={opisPolki(p)} aria-label={opisPolki(p)}
+              aria-pressed={wybrana === p.kod} onClick={() => setWybrana(wybrana === p.kod ? null : p.kod)}
+              className={`h-6 min-w-[2.75rem] rounded px-1.5 text-xs font-semibold tabular-nums ${WYGLAD[p.wiek].komorka} ${WYGLAD[p.wiek].pismo} ${
+                wybrana === p.kod ? "ring-2 ring-slate-900 ring-offset-1" : ""}`}>
+              {krotko(p.kod, r.regal)}</button>)}
+          </span>)}
+        </div>
+        {wybrana && <TowaryPolki kod={wybrana} />}
       </div>
     </details>
   </li>;
@@ -202,7 +261,7 @@ export function PokrycieRegalow() {
   return <section aria-labelledby="pokrycie-regalow" className="mt-6">
     <h2 id="pokrycie-regalow" className="font-bold">Regały w cyklu</h2>
     <p className="mb-2 text-sm text-slate-600">
-      Wiersz to strefa. Kliknij, by zobaczyć jej regały, a regał, by zobaczyć półki. Im ciemniejsza zieleń, tym świeższe liczenie.
+      Wiersz to strefa. Kliknij strefę, by zobaczyć regały, regał, by zobaczyć półki, a półkę, by zobaczyć jej towary. Im ciemniejsza zieleń, tym świeższe liczenie.
     </p>
     <Blad>{q.error?.message}</Blad>
     {uklad && (uklad.rzedy.length === 0 && uklad.inne.length === 0

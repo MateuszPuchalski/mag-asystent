@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { autorOperacji, sesjaZadania } from "../context.js";
 import { ROLE_BIUROWE } from "../services/users.js";
 import { cofnijLiczenie, listaDoLiczenia, listaRegalu, pokrycieRegalow, przyOkazji, przywrocUsunietyAdres, towarDoLiczenia, rozliczRoznice, rozniceLiczenia,
-  usunieteAdresy, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
+  towaryPolki, usunieteAdresy, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
 
 /* Liczenie cykliczne. Liczy hala i biuro (kierownik też bywa przy półce),
    więc lista i zapis nie bramkują roli. Rozstrzyga wyłącznie biuro. */
@@ -74,6 +74,14 @@ export async function liczenieRoutes(app: FastifyInstance) {
     const s = sesjaZadania()!;
     if (!ROLE_BIUROWE.includes(s.user.role)) return odmowa(reply);
     return { regaly: pokrycieRegalow() };
+  });
+
+  /* Półka z mapy regałów. Stan Subiekta w odpowiedzi, więc tylko biuro:
+     kolektor liczy na ślepo. */
+  app.get<{ Params: { kod: string } }>("/api/liczenie/polka/:kod", async (req, reply) => {
+    const s = sesjaZadania()!;
+    if (!ROLE_BIUROWE.includes(s.user.role)) return odmowa(reply);
+    try { return towaryPolki(req.params.kod); } catch (e) { return blad(reply, e); }
   });
 
   app.get("/api/liczenie/roznice", async (_req, reply) => {

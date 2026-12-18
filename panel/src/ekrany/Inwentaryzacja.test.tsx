@@ -32,6 +32,7 @@ describe("Inwentaryzacja", () => {
   it("otwarcie ekranu to sam odczyt: zero zapisu i żadnego nieznanego adresu", async () => {
     const stan = pokaz();
     expect(await screen.findByText("Brak różnic do rozliczenia.")).toBeInTheDocument();
+    expect(await screen.findByText(/żadne zero nie zdjęło adresu/)).toBeInTheDocument();
     expect(await screen.findByRole("list", { name: "Mapa regałów" })).toBeInTheDocument();
     expect(stan.wyslane).toEqual([]);
     expect(stan.nieznane).toEqual([]);

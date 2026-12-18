@@ -182,6 +182,20 @@ export const usePokrycieRegalow = () => useQuery({
   queryFn: () => api<{ regaly: PokrycieRegalu[] }>("/api/liczenie/regaly"),
 });
 
+/** Towar na półce z mapy: stan Subiekta, ostatnia liczba z tej półki i porównanie całego towaru. */
+export interface TowarPolki {
+  twId: number; symbol: string; nazwa: string; unit: string; stanSgt: number;
+  tu: { ilosc: number; at: string; przez: string } | null;
+  porownanie: { policzono: number; oczekiwano: number; at: string } | null;
+}
+
+/** Odczyt dopiero po kliknięciu półki: mapa ma setki półek, a patrzy się na jedną. */
+export const useTowaryPolki = (kod: string | null) => useQuery({
+  queryKey: ["towary-polki", kod],
+  queryFn: () => api<{ kod: string; towary: TowarPolki[] }>(`/api/liczenie/polka/${encodeURIComponent(kod!)}`),
+  enabled: !!kod,
+});
+
 /* ── Kolizje kodów kreskowych ───────────────────────────────────────────── */
 
 export interface KolizjaKodu {
