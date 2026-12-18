@@ -10,6 +10,12 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.646.0 — 18 grudnia 2026
+
+**Postęp inwentaryzacji na górze zakładki.** Postęp cyklu dwóch lat i mapa
+regałów stoją teraz zaraz pod tytułem. Różnice do rozliczenia i zdjęte
+adresy są pod nimi, więc długa lista różnic nie spycha postępu w dół.
+
 ## 0.645.0 — 18 grudnia 2026
 
 **Inwentaryzacja ma własną zakładkę.** Liczenie cykliczne, regały w cyklu
