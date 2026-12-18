@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -74,6 +75,11 @@ import pl.wertis.kolektor.core.liczenie.reakcjaNaTowar
 import pl.wertis.kolektor.core.liczenie.regalZListy
 import pl.wertis.kolektor.core.liczenie.spozaRegalu
 import pl.wertis.kolektor.core.liczenie.wpisane
+import pl.wertis.kolektor.core.liczenie.adresyNaRegale
+import pl.wertis.kolektor.core.liczenie.opisZmianyAdresu
+import pl.wertis.kolektor.core.liczenie.poZmianieAdresow
+import pl.wertis.kolektor.core.loc.validateLoc
+import pl.wertis.kolektor.core.net.LocAction
 import pl.wertis.kolektor.core.liczenie.wybierz
 import pl.wertis.kolektor.core.liczenie.zapisDozwolony
 import pl.wertis.kolektor.core.liczenie.zawiera
@@ -92,6 +98,8 @@ import pl.wertis.kolektor.ui.components.WIcons
 import pl.wertis.kolektor.ui.components.WertisTextField
 import pl.wertis.kolektor.ui.product.ZdjecieKartoteki
 import pl.wertis.kolektor.ui.product.ZdjecieSheet
+import pl.wertis.kolektor.ui.product.LocChoice
+import pl.wertis.kolektor.ui.product.saveLocation
 import pl.wertis.kolektor.ui.theme.Amber
 import pl.wertis.kolektor.ui.theme.AmberBg
 import pl.wertis.kolektor.ui.theme.AmberInk
@@ -165,6 +173,14 @@ fun LiczenieScreen(graph: AppGraph) {
     var wyborPrzyblizony by remember { mutableStateOf(false) }
     /** Wpis, z którego wyszła lista przed regałem; „TO KOD REGAŁU” bierze go jako regał. */
     var wpisRegalu by remember { mutableStateOf<String?>(null) }
+    /** Arkusz adresów bieżącego towaru. Skan etykiety trafia wtedy w pole nowego adresu. */
+    var adresyOtwarte by remember { mutableStateOf(false) }
+    var wpisAdresu by remember { mutableStateOf("") }
+    /** Pole wypełnił skan, nie palce; kod z ręki zasila raport etykiet do przedruku. */
+    var adresZeSkanu by remember { mutableStateOf(false) }
+    var bladAdresu by remember { mutableStateOf<String?>(null) }
+    var zapisAdresu by remember { mutableStateOf(false) }
+    val locInfo by produceState(graph.locationsRepo.cached()) { value = graph.locationsRepo.get() }
 
     /** Nowy towar albo nowy krok: pole i ostrzeżenie o zmianie zaczynają od zera. */
     fun czyscKrok() {
@@ -620,7 +636,64 @@ fun LiczenieScreen(graph: AppGraph) {
         }
     }
 
+    fun otworzAdresy() {
+        wpisAdresu = ""
+        adresZeSkanu = false
+        bladAdresu = null
+        adresyOtwarte = true
+    }
+
+    /** Zmiana adresu bieżącego towaru tą samą drogą co z karty towaru, z buforem offline. */
+    fun zmienAdres(zmiana: LocChoice) {
+        val twId = regal?.biezaca?.twId ?: towar.biezacy?.twId ?: return
+        val choice = zmiana.copy(
+            value = zmiana.value.trim().uppercase(),
+            recznie = zmiana.recznie && !adresZeSkanu,
+        )
+        // usuwany adres już jest w kartotece, więc nie ma czego sprawdzać
+        if (choice.action != LocAction.REMOVE) {
+            validateLoc(choice.value, locInfo)?.let {
+                graph.feedback.beep(false)
+                bladAdresu = it
+                return
+            }
+        }
+        zapisAdresu = true
+        scope.launch {
+            try {
+                saveLocation(graph, twId, choice, locInfo)
+                regal = regal?.poZmianieAdresow(twId, choice.action, choice.value)
+                if (regal == null) towar = towar.poZmianieAdresow(choice.action, choice.value)
+                adresyOtwarte = false
+                graph.effects.toast(opisZmianyAdresu(choice.action, choice.value))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError) {
+                graph.feedback.beep(false)
+                bladAdresu = e.message ?: "Serwer nie przyjął adresu"
+            } catch (e: Exception) {
+                graph.feedback.beep(false)
+                bladAdresu = "Nie zapisałem adresu. Spróbuj jeszcze raz"
+            } finally {
+                zapisAdresu = false
+            }
+        }
+    }
+
     ScanHandlerEffect { scan ->
+        if (adresyOtwarte) {
+            /* Arkusz adresów na wierzchu: etykieta to nowy adres, nie nowy regał.
+               Towar pod spodem nie liczy się, póki arkusz zasłania krok. */
+            if (scan.kind == ScanKind.LOC) {
+                wpisAdresu = scan.code
+                adresZeSkanu = true
+                bladAdresu = null
+                graph.feedback.beep(true)
+            } else {
+                graph.feedback.beep(false)
+            }
+            return@ScanHandlerEffect true
+        }
         /* Każdy skan zostaje tutaj. Oddany dalej otworzyłby kartę towaru
            ze stanem, czyli podpowiedź, której liczenie na ślepo nie zna. */
         if (zdjecieDla != null) {
@@ -692,6 +765,7 @@ fun LiczenieScreen(graph: AppGraph) {
                 props = props,
                 czynnosci = czynnosci,
                 zdjecie = zdjecie,
+                onAdresy = ::otworzAdresy,
                 onKod = { kodNaRegale(it, reczny = true) },
                 wybor = wybor?.let { Wybor(it, wyborPrzyblizony, ::naWybor, onZamknij = { wybor = null }) },
             )
@@ -704,7 +778,7 @@ fun LiczenieScreen(graph: AppGraph) {
             }
             val t = towar.biezacy
             if (t != null) {
-                TrybTowaru(towar, t, props, czynnosci, zdjecie, w)
+                TrybTowaru(towar, t, props, czynnosci, zdjecie, w, onAdresy = ::otworzAdresy)
             } else {
                 StartLiczenia(
                     towar = towar,
@@ -718,6 +792,37 @@ fun LiczenieScreen(graph: AppGraph) {
                     zajety = sprawdzanieKodu,
                 )
             }
+        }
+    }
+
+    if (adresyOtwarte) {
+        val r = regal
+        val p = r?.biezaca
+        val t = towar.biezacy
+        // towar zniknął spod arkusza (zapis, cofnięcie): arkusz nie ma już czego zmieniać
+        val dane = when {
+            r != null && p != null -> Triple(p.symbol, adresyNaRegale(r.kod, p, r.biezacaSpozaRegalu), r.kod)
+            r == null && t != null -> Triple(t.symbol, t.adresy, null)
+            else -> null
+        }
+        if (dane == null) {
+            LaunchedEffect(Unit) { adresyOtwarte = false }
+        } else {
+            AdresySheet(
+                symbol = dane.first,
+                adresy = dane.second,
+                kodRegalu = dane.third,
+                wpis = wpisAdresu,
+                onWpis = {
+                    wpisAdresu = it
+                    adresZeSkanu = false
+                    bladAdresu = null
+                },
+                blad = bladAdresu,
+                zajety = zapisAdresu,
+                onWybor = ::zmienAdres,
+                onClose = { adresyOtwarte = false },
+            )
         }
     }
 
@@ -803,6 +908,7 @@ private fun TrybTowaru(
     czynnosci: Czynnosci,
     zdjecie: @Composable (Long, String, String) -> Unit,
     wybor: Wybor?,
+    onAdresy: () -> Unit,
 ) {
     val o = opisTowaru(t)
     PasekKontekstu(
@@ -826,6 +932,8 @@ private fun TrybTowaru(
         o.uwagi.drop(if (t.zlecenie) 1 else 0).forEach {
             Text(it, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AmberInk)
         }
+        // obchód po adresach to dokładnie chwila, w której wychodzi zły adres
+        OutlineButton("ZMIEŃ ADRESY", modifier = Modifier.fillMaxWidth(), onClick = onAdresy)
     }
     Czynnosc(
         twId = t.twId,
@@ -998,6 +1106,7 @@ private fun TrybRegalu(
     props: KrokProps,
     czynnosci: Czynnosci,
     zdjecie: @Composable (Long, String, String) -> Unit,
+    onAdresy: () -> Unit,
     onKod: (String) -> Unit,
     wybor: Wybor?,
 ) {
@@ -1022,7 +1131,7 @@ private fun TrybRegalu(
         if (czynnosci.wpisKodu) PoleKodu(onKod)
         PrzyciskWpisuRegalu(czynnosci.wpisKodu, czynnosci.onWpisKodu, "WPISZ SYMBOL LUB REGAŁ")
     } else {
-        PozycjaRegaluKarta(p, r.kod, r.biezacaSpozaRegalu, zdjecie)
+        PozycjaRegaluKarta(p, r.kod, r.biezacaSpozaRegalu, zdjecie, onAdresy)
         Czynnosc(
             twId = p.twId,
             unit = p.unit,
@@ -1052,6 +1161,7 @@ private fun PozycjaRegaluKarta(
     kodRegalu: String,
     spoza: Boolean,
     zdjecie: @Composable (Long, String, String) -> Unit,
+    onAdresy: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1098,6 +1208,9 @@ private fun PozycjaRegaluKarta(
                 color = AmberInk,
             )
         }
+        /* Przy półce widać, że kartoteka myli adres. Poprawka tutaj, bez karty
+           towaru, bo karta pokazuje stan, a liczenie jest ślepe. */
+        OutlineButton("ZMIEŃ ADRESY", modifier = Modifier.fillMaxWidth(), onClick = onAdresy)
     }
 }
 
