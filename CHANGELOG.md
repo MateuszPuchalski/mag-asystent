@@ -10,6 +10,14 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.647.0 — 18 grudnia 2026
+
+**Lokalizację towaru zmienisz bez wychodzenia z Inwentaryzacji.** Przy
+różnicach z liczenia i przy towarach półki stoi przycisk „Lokalizacja”.
+Pokazuje adresy towaru i pozwala dopisać adres, przenieść towar w całości,
+usunąć adres albo ustawić podstawowy. Zmiana idzie do Subiekta tą samą
+kolejką co z kolektora.
+
 ## 0.646.0 — 18 grudnia 2026
 
 **Postęp inwentaryzacji na górze zakładki.** Postęp cyklu dwóch lat i mapa
