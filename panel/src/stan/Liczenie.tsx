@@ -7,7 +7,7 @@ import { czasCsv, liczbaCsv, pobierzCsv, poleCsv, zbudujCsv } from "./csv";
 
 /* ── Liczenie cykliczne ─────────────────────────────────────────────────
    Hala liczy w ruchu, bez zatrzymania magazynu, po kilka towarów dziennie.
-   Sekcja stoi w karcie rekoncyliacji, bo odpowiada na to samo pytanie:
+   Sekcja stoi na ekranie „Inwentaryzacja” i odpowiada na pytanie,
    czy Subiekt ma to, co stoi na półce.
 
    PANEL NIE KORYGUJE STANU. Korektę robi się w Subiekcie, a tu odnotowuje
@@ -158,7 +158,7 @@ export function LiczenieCykliczne() {
   const d = q.data;
   return <section aria-labelledby="liczenie-cykliczne" className="mt-6">
     <div className="flex items-center justify-between gap-2">
-      <h3 id="liczenie-cykliczne" className="font-bold">Liczenie cykliczne</h3>
+      <h2 id="liczenie-cykliczne" className="font-bold">Liczenie cykliczne</h2>
       {/* Plik składa przeglądarka z tego, co już jest na ekranie: zero zapisu i zero drugiego zapytania. */}
       {d && d.roznice.length > 0 && <Przycisk
         onClick={() => pobierzCsv(csvRoznic(d.roznice), `wertis-roznice-liczenia-${dataLokalna(new Date().toISOString())}.csv`)}>

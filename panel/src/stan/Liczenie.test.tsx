@@ -7,7 +7,7 @@ import { LiczenieCykliczne, csvRoznic, rozpisOczekiwanego, tempoWystarcza, wskaz
 import type { PostepLiczenia, RoznicaLiczenia } from "../api/stan";
 import { atrapaZapisow } from "../test/zapisy";
 
-/* ── Liczenie cykliczne w karcie rekoncyliacji ─────────────────────────
+/* ── Liczenie cykliczne na ekranie inwentaryzacji ──────────────────────
    Gwarancje:
    1. Otwarcie sekcji to sam odczyt różnic, zero zapisu.
    2. Przeliczenie idzie bez ciała, rozliczenie wyłącznie z uwagą.

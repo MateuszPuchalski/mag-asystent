@@ -29,7 +29,7 @@ function Przywroc({ a }: { a: UsunietyAdres }) {
 export function UsunieteAdresy() {
   const q = useUsunieteAdresy();
   return <section aria-labelledby="usuniete-adresy" className="mt-6">
-    <h3 id="usuniete-adresy" className="font-bold">Adresy zdjęte zerem przy liczeniu</h3>
+    <h2 id="usuniete-adresy" className="font-bold">Adresy zdjęte zerem przy liczeniu</h2>
     <p className="mb-2 text-sm text-slate-600">
       Ostatnie dwa tygodnie. Przywrócenie dopisuje regał z powrotem do lokalizacji towaru.
     </p>
@@ -200,7 +200,7 @@ export function PokrycieRegalow() {
   const q = usePokrycieRegalow();
   const uklad = q.data ? ukladRegalow(q.data.regaly) : null;
   return <section aria-labelledby="pokrycie-regalow" className="mt-6">
-    <h3 id="pokrycie-regalow" className="font-bold">Regały w cyklu</h3>
+    <h2 id="pokrycie-regalow" className="font-bold">Regały w cyklu</h2>
     <p className="mb-2 text-sm text-slate-600">
       Wiersz to strefa. Kliknij, by zobaczyć jej regały, a regał, by zobaczyć półki. Im ciemniejsza zieleń, tym świeższe liczenie.
     </p>

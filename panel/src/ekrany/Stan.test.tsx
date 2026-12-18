@@ -154,9 +154,9 @@ describe("Stan systemu w panelu", () => {
     expect(kafelek("Rekoncyliacja")).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: /Sprawdź teraz/ })).toBeInTheDocument();
     /* Rozwinięcie to też patrzenie: bez zapisu i bez przebiegu rekoncyliacji.
-       Różnice liczenia cyklicznego to tani odczyt, więc przychodzą od razu. */
-    expect(await screen.findByText("Brak różnic do rozliczenia.")).toBeInTheDocument();
-    expect(odczyty).toContain("/api/liczenie/roznice");
+       Liczenie cykliczne ma własną zakładkę, więc karta go nie czyta. */
+    expect(await screen.findByText(/Nie sprawdzano w tym otwarciu ekranu/)).toBeInTheDocument();
+    expect(odczyty).not.toContain("/api/liczenie/roznice");
     expect(wyslane).toEqual([]);
     expect(odczyty).not.toContain("/api/reconcile");
   });
