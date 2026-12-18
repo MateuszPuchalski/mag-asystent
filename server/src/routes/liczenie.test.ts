@@ -531,6 +531,27 @@ test("pokrycie regałów: nigdy liczone pierwsze, potem najdawniej liczone", asy
   assert.equal(reg.find((x) => x.kod === "A01-01-01")?.ostatnio, null);
 });
 
+test("półka z mapy: towary kartoteki, ostatnia liczba tu i porównanie towaru, tylko dla biura", async () => {
+  towar(5, "RP-5", "B02-01-01", 2);
+  const m = login("magazynier", "Marek"), b = login("biuro", "Anna");
+  await policz(m, { twId: 1, ilosc: 3, lokalizacja: "B02-01-01" });
+  await policz(m, { twId: 1, ilosc: 3, lokalizacja: null });
+  assert.equal((await app.inject({ method: "GET", url: "/api/liczenie/polka/B02-01-01", headers: m })).statusCode, 403);
+  const r = await app.inject({ method: "GET", url: "/api/liczenie/polka/b02-01-01", headers: b });
+  assert.equal(r.statusCode, 200, r.body);
+  const { kod, towary } = r.json() as { kod: string; towary: Array<Record<string, any>> };
+  assert.equal(kod, "B02-01-01");
+  assert.deepEqual(towary.map((t) => t.symbol).sort(), ["RP-5", "SEK-01"]);
+  const t1 = towary.find((t) => t.twId === 1)!;
+  assert.equal(t1.stanSgt, 10);
+  assert.equal(t1.tu.ilosc, 3);
+  assert.equal(t1.tu.przez, "Marek");
+  assert.equal(t1.porownanie.policzono, 3);
+  const t2 = towary.find((t) => t.twId === 5)!;
+  assert.equal(t2.tu, null);
+  assert.equal(t2.porownanie, null);
+});
+
 /* ── Pierwszeństwo bez rezerwacji i dostawa nierozłożona ──────────────── */
 function dostawa(twId: number, dok: number, odlozona: number, status = "todo") {
   const id = Number(db().prepare(

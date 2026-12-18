@@ -7,7 +7,7 @@ import { LiczenieCykliczne, csvRoznic, rozpisOczekiwanego, tempoWystarcza, wskaz
 import type { PostepLiczenia, RoznicaLiczenia } from "../api/stan";
 import { atrapaZapisow } from "../test/zapisy";
 
-/* ── Liczenie cykliczne w karcie rekoncyliacji ─────────────────────────
+/* ── Liczenie cykliczne na ekranie inwentaryzacji ──────────────────────
    Gwarancje:
    1. Otwarcie sekcji to sam odczyt różnic, zero zapisu.
    2. Przeliczenie idzie bez ciała, rozliczenie wyłącznie z uwagą.
@@ -26,7 +26,7 @@ let roznice: RoznicaLiczenia[] = [WIERSZ, ZLECONY];
 const POSTEP: PostepLiczenia = { wCyklu: 40, policzone30d: 12, zgodne30d: 10, pokryte: 10, nigdy: 30,
   cyklOd: "2026-12-01T09:00:00.000Z", termin: "2028-11-30T09:00:00.000Z", tempo: 0.4, potrzeba: 1 };
 function pokaz() {
-  const stan = atrapaZapisow((url) => url === "/api/liczenie/roznice"
+  const stan = atrapaZapisow((url) => /^\/api\/products\/\d+\/zdjecie$/.test(url) ? {} : url === "/api/liczenie/roznice"
     ? { roznice, podsumowanie: POSTEP } : undefined);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={qc}><LiczenieCykliczne /></QueryClientProvider>);

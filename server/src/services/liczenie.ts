@@ -1019,6 +1019,53 @@ export function pokrycieRegalow(): PokrycieRegalu[] {
     .sort((a, b) => (a.ostatnio ?? "").localeCompare(b.ostatnio ?? "") || a.kod.localeCompare(b.kod, "pl"));
 }
 
+/* ── TOWARY PÓŁKI DLA BIURA ──────────────────────────────────────────────────
+   Biuro klika półkę na mapie i widzi, co na niej stoi według kartoteki,
+   ile hala tu ostatnio naliczyła i z jakim skutkiem. Sprawdza miejsce bez
+   wychodzenia do hali. Biuro nie liczy, więc stan Subiekta może tu stać:
+   ślepe liczenie dotyczy kolektora. Porównanie w `liczenie_cykliczne` jest
+   dla całego towaru ze wszystkich miejsc, więc różnica stoi jako różnica
+   towaru, nie tej półki. */
+export interface TowarPolki {
+  twId: number;
+  symbol: string;
+  nazwa: string;
+  unit: string;
+  /** Stan na MAG w Subiekcie teraz. */
+  stanSgt: number;
+  /** Ostatnia część z tej półki: ile hala tu naliczyła; `null` = nigdy. */
+  tu: { ilosc: number; at: string; przez: string } | null;
+  /** Ostatnie porównanie całego towaru; `null` = towar nigdy nie zamknięty liczeniem. */
+  porownanie: { policzono: number; oczekiwano: number; at: string } | null;
+}
+
+export function towaryPolki(kodPolki: string): { kod: string; towary: TowarPolki[] } {
+  const kod = kodPolki.trim().toUpperCase();
+  if (!kod) throw new Error("Podaj kod półki");
+  const jednostka = db().prepare("SELECT unit FROM sgt_towar WHERE tw_id = ?");
+  const stan = db().prepare("SELECT stan FROM sgt_stan WHERE tw_id = ? AND mag_id = ?");
+  const tu = db().prepare(
+    `SELECT ilosc, at, przez FROM liczenie_czesc WHERE tw_id = ? AND mag_id = ? AND UPPER(lokalizacja) = ?
+     ORDER BY at DESC, id DESC LIMIT 1`);
+  const porownanie = db().prepare(
+    "SELECT policzono, oczekiwano, at FROM liczenie_cykliczne WHERE tw_id = ? AND mag_id = ? ORDER BY id DESC LIMIT 1");
+  /* Towar, który właśnie z tej półki schodzi, już tu nie stoi. */
+  const towary = getProductsByLocation(kod).filter((p) => p.pendingHere !== "remove").map((p) => {
+    const t = tu.get(p.id, mag(), kod) as { ilosc: number; at: string; przez: string } | undefined;
+    const c = porownanie.get(p.id, mag()) as { policzono: number; oczekiwano: number; at: string } | undefined;
+    return {
+      twId: Number(p.id),
+      symbol: p.sym,
+      nazwa: p.name,
+      unit: (jednostka.get(p.id) as { unit: string } | undefined)?.unit ?? "szt.",
+      stanSgt: Number((stan.get(p.id, mag()) as { stan: number } | undefined)?.stan ?? 0),
+      tu: t ? { ilosc: Number(t.ilosc), at: t.at, przez: t.przez } : null,
+      porownanie: c ? { policzono: Number(c.policzono), oczekiwano: Number(c.oczekiwano), at: c.at } : null,
+    };
+  });
+  return { kod, towary };
+}
+
 /**
  * Czy część towaru czeka w otwartej dostawie, nierozłożona. Te sztuki stoją
  * przy rampie albo w alejce, nie na regale, więc kolektor mówi, żeby ich
