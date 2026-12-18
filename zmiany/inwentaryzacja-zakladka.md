@@ -13,3 +13,6 @@ przyciski półek. Klik pokazuje towary z kartoteki, ostatnią liczbę z tej
 półki, stan w Subiekcie i ostatnią różnicę towaru.
 
 **Pusta sekcja „Adresy zdjęte zerem” zajmuje jedną linię.**
+
+**Zdjęcia towarów na ekranie inwentaryzacji.** Różnice, zdjęte adresy
+i towary półki mają miniaturę zdjęcia z kartoteki.

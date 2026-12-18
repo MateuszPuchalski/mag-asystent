@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,6 +24,7 @@ let adresy: UsunietyAdres[] = [ADRES];
 function pokaz(el: React.ReactElement) {
   const stan = atrapaZapisow((url) => {
     if (url === "/api/liczenie/usuniete-adresy") return { adresy };
+    if (/^\/api\/products\/\d+\/zdjecie$/.test(url)) return {};
     if (url === "/api/liczenie/polka/B02-01-01") return { kod: "B02-01-01", towary: [
       { twId: 5, symbol: "DON-30", nazwa: "Donica 30 cm", unit: "szt.", stanSgt: 6,
         tu: { ilosc: 4, at: "2026-12-16T08:00:00.000Z", przez: "Marek" },
@@ -108,6 +109,7 @@ describe("Liczenie regałami w panelu", () => {
     expect(wiersz).toHaveTextContent("4 szt.");
     expect(wiersz).toHaveTextContent("Marek");
     expect(wiersz).toHaveTextContent("−2 szt.");
+    await waitFor(() => expect(within(wiersz).getByRole("img", { name: "Donica 30 cm" })).toBeTruthy());
     const pusty = within(mapa).getByText("DON-40").closest("tr") as HTMLElement;
     expect(pusty).toHaveTextContent("nigdy");
     expect(pusty).toHaveTextContent("jeszcze nie porównano");

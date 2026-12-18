@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { useRozliczRoznice, useRozniceLiczenia, useZlecPrzeliczenie, type PostepLiczenia, type RoznicaLiczenia } from "../api/stan";
 import { Blad, Pole, Przycisk, czas, dataLokalna, ile } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
+import { Zdjecie } from "../towar/Zdjecie";
 import { czasCsv, liczbaCsv, pobierzCsv, poleCsv, zbudujCsv } from "./csv";
 
 /* ── Liczenie cykliczne ─────────────────────────────────────────────────
@@ -175,7 +176,11 @@ export function LiczenieCykliczne() {
       <Tabela naglowki={["Towar", "Lokalizacja", "Policzono / oczekiwano", "Różnica", "Liczył", { ukryty: "Działania" }]}
         pusto="Brak różnic do rozliczenia.">
         {d.roznice.map((r) => <tr key={r.id}>
-          <Td><div className="font-semibold">{r.symbol}</div><div className="text-xs text-slate-600">{r.nazwa}</div></Td>
+          {/* Zdjęcie, bo różnicę rozlicza ktoś, kto towaru nie liczył: obraz mówi szybciej niż symbol. */}
+          <Td><div className="flex items-center gap-3">
+            <Zdjecie twId={r.twId} rozmiar={44} nazwa={r.nazwa} />
+            <div><div className="font-semibold">{r.symbol}</div><div className="text-xs text-slate-600">{r.nazwa}</div></div>
+          </div></Td>
           <Td className="whitespace-nowrap">{r.lokalizacja}</Td>
           <Td className="tabular-nums">
             <div>{liczba(r.policzono)} / {liczba(r.oczekiwano)} {r.unit}</div>

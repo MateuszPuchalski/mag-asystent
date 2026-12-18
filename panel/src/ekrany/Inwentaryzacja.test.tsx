@@ -15,6 +15,7 @@ import { Inwentaryzacja } from "./Inwentaryzacja";
 
 function pokaz() {
   const stan = atrapaZapisow((url) => {
+    if (/^\/api\/products\/\d+\/zdjecie$/.test(url)) return {};
     if (url === "/api/liczenie/roznice") return { roznice: [], podsumowanie: {
       wCyklu: 0, policzone30d: 0, zgodne30d: 0, pokryte: 0, nigdy: 0,
       cyklOd: "2026-12-01T09:00:00.000Z", termin: "2028-11-30T09:00:00.000Z", tempo: 0, potrzeba: 0 } };

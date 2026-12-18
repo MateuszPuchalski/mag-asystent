@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { usePokrycieRegalow, usePrzywrocAdres, useTowaryPolki, useUsunieteAdresy, type PokrycieRegalu, type UsunietyAdres } from "../api/stan";
 import { Blad, Przycisk, czas, dataLokalna } from "../ui";
 import { Tabela, Td } from "../ui/wglad";
+import { Zdjecie } from "../towar/Zdjecie";
 
 /* ── Adresy zdjęte zerem ────────────────────────────────────────────────
    Zero przy regale usuwa ten adres z lokalizacji towaru od razu (decyzja
@@ -46,7 +47,10 @@ export function UsunieteAdresy() {
     {q.data && <Tabela naglowki={["Towar", "Regał", "Kto i kiedy", "W Subiekcie", { ukryty: "Działania" }]}
       pusto="Żadne zero nie zdjęło adresu.">
       {q.data.adresy.map((a) => <tr key={a.czescId}>
-        <Td><div className="font-semibold">{a.symbol}</div><div className="text-xs text-slate-600">{a.nazwa}</div></Td>
+        <Td><div className="flex items-center gap-3">
+          <Zdjecie twId={a.twId} rozmiar={44} nazwa={a.nazwa} />
+          <div><div className="font-semibold">{a.symbol}</div><div className="text-xs text-slate-600">{a.nazwa}</div></div>
+        </div></Td>
         <Td className="whitespace-nowrap font-semibold">{a.lokalizacja}</Td>
         <Td className="text-slate-600"><div>{a.przez}</div><div className="whitespace-nowrap text-xs">{czas(a.at)}</div></Td>
         <Td className={a.status === "error" ? "text-ranga-zle" : "text-slate-600"}>{NAZWA_STATUSU[a.status] ?? a.status}</Td>
@@ -206,7 +210,12 @@ export function TowaryPolki({ kod }: { kod: string }) {
       : <Tabela naglowki={[`Towar na ${kod}`, "Ostatnio liczone tutaj", "Stan w Subiekcie", "Ostatnia różnica towaru"]}
           pusto="Kartoteka nie ma na tej półce żadnego towaru.">
           {q.data.towary.map((t) => <tr key={t.twId}>
-            <Td><div className="font-semibold">{t.symbol}</div><div className="text-xs text-slate-600">{t.nazwa}</div></Td>
+            {/* Zdjęcie, bo półkę sprawdza się wzrokiem: „czy to ta donica”
+                rozstrzyga obraz szybciej niż symbol. */}
+            <Td><div className="flex items-center gap-3">
+              <Zdjecie twId={t.twId} rozmiar={44} nazwa={t.nazwa} />
+              <div><div className="font-semibold">{t.symbol}</div><div className="text-xs text-slate-600">{t.nazwa}</div></div>
+            </div></Td>
             <Td className="tabular-nums">{t.tu
               ? <><div>{LICZBA.format(t.tu.ilosc)} {t.unit}</div>
                 <div className="text-xs text-slate-600">{t.tu.przez}, {czas(t.tu.at)}</div></>
