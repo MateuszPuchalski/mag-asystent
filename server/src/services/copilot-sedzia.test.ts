@@ -17,6 +17,9 @@ process.env.LOG_LEVEL = "silent";
 let db: typeof import("../db/db.js").db;
 let J: typeof import("./copilot-sedzia.js");
 let K: typeof import("./klasyfikator-zestaw.js");
+let Z: typeof import("./copilot-zestaw.js");
+let S: typeof import("./copilot-szkic.js");
+let U: typeof import("./uwagi-agenta.js");
 let BladLimituCopilota: typeof import("../adapters/copilot.js").BladLimituCopilota;
 
 type Sprawa = import("./copilot-zestaw.js").SprawaZestawu;
@@ -33,6 +36,9 @@ before(async () => {
   ({ BladLimituCopilota } = await import("../adapters/copilot.js"));
   J = await import("./copilot-sedzia.js");
   K = await import("./klasyfikator-zestaw.js");
+  Z = await import("./copilot-zestaw.js");
+  S = await import("./copilot-szkic.js");
+  U = await import("./uwagi-agenta.js");
 });
 
 beforeEach(() => {
@@ -216,4 +222,33 @@ test("wynik evala i dziennik niosą oceny przypięte do właściwej sprawy, bez 
     assert.ok(!tekst.includes(TAJNE_UZASADNIENIE));
     assert.ok(!tekst.includes(TRESC_SZKICU));
   }
+});
+
+test("wariant bez lekcji zdejmuje sam fakt lekcji, reszta faktów trzyma numery", () => {
+  const zLekcja = sprawa(21, "bez_zmian");
+  zLekcja.wejscie.fakty = [
+    "F1: Gaźnik W09-0211",
+    `F2: ${U.WSTEP_LEKCJI}(1) zaproponuj filtr powietrza`,
+    `F3: ${S.WSTEP_WSKAZOWEK}Pisz krótko.`,
+  ].join("\n") as never;
+  const bezLekcji = sprawa(22, "bez_zmian");
+  const pelne = Z.wariantFaktow([zLekcja, bezLekcji], { bez: new Set(), tylkoZ: new Set(["lekcja"]) });
+  /* Tylko sprawa z lekcją, w obu wariantach ta sama: pary muszą się zgadzać. */
+  assert.deepEqual(pelne.map((s) => s.wejscie.id), [21]);
+  assert.equal(String(pelne[0]!.wejscie.fakty), String(zLekcja.wejscie.fakty));
+  const bez = Z.wariantFaktow([zLekcja, bezLekcji], { bez: new Set(["lekcja"]), tylkoZ: new Set(["lekcja"]) });
+  assert.deepEqual(bez.map((s) => s.wejscie.id), [21]);
+  assert.deepEqual(S.faktyZTekstu(String(bez[0]!.wejscie.fakty)).map((f) => [f.id, f.rodzaj]),
+    [["F1", "nieznany"], ["F3", "wskazowka"]]);
+  const bezWskazowek = Z.wariantFaktow([zLekcja, bezLekcji], { bez: new Set(["wskazowka"]), tylkoZ: new Set() });
+  assert.deepEqual(bezWskazowek.map((s) => s.wejscie.id), [21, 22]);
+  assert.deepEqual(S.faktyZTekstu(String(bezWskazowek[0]!.wejscie.fakty)).map((f) => f.id), ["F1", "F2"]);
+  /* Zapisane wejście zostaje nietknięte: wariant to kopia. */
+  assert.ok(String(zLekcja.wejscie.fakty).includes(U.WSTEP_LEKCJI));
+});
+
+test("raport evala mówi, które fakty zdjęto", () => {
+  const w = wynik(new Map([[1, [1]]]), { fakty: "bez lekcji" });
+  assert.match(J.raportEvalu(w), /Fakty: bez lekcji\./);
+  assert.match(J.raportEvalu(wynik(new Map([[1, [1]]]))), /Fakty: pełne\./);
 });

@@ -82,8 +82,9 @@ właściciel. *Strażnik: konwencja.*
 okazja), dzieli sprawy na naukę i sprawdzian i porównuje warianty
 (`--wynik`, `--porownaj`). `--kalibracja` ocenia szkice, które biuro już
 oceniło, i liczy zgodność. Najpierw kalibracja, bo sędzia niezgodny z biurem
-mierzy własny gust. Zmiana rubryki (`INSTRUKCJA_OCENY`) albo jej enumów
-podnosi `PROMPT_OCENY`. *Strażnik: `copilot-sedzia.test.ts` pilnuje liczenia
+mierzy własny gust. Czy lekcje biura pomagają, mówi para przebiegów
+`--tylko-z-lekcjami` z `--bez-lekcji` i bez niego. Zmiana rubryki
+(`INSTRUKCJA_OCENY`) albo jej enumów podnosi `PROMPT_OCENY`. *Strażnik: `copilot-sedzia.test.ts` pilnuje liczenia
 i tego, że treść nie wychodzi, a `wersje-instrukcji.test.ts` tekstu rubryki.
 Kolejność „najpierw kalibracja" i enumy rubryki: konwencja.*
 

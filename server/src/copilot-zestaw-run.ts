@@ -14,7 +14,7 @@ import {
 } from "./services/copilot-sedzia.js";
 import {
   opisPominietych, paryZestawu, podsumujZestaw, przebiegZestawu, raportZestawu, sprawyZestawu,
-  wycenaZestawu, type Przebieg,
+  wariantFaktow, wycenaZestawu, type Przebieg,
 } from "./services/copilot-zestaw.js";
 
 /* ── Zestaw testowy Copilota: polecenie ──────────────────────────────────────
@@ -50,6 +50,13 @@ import {
    z biurem. Dalsze: --model-sedziego, --ziarno wertis (podział na naukę
    i sprawdzian), --oceny plik.md (uzasadnienia sędziego z nauki, treść).
 
+   CZY LEKCJE BIURA POMAGAJĄ: te same sprawy z lekcjami i bez nich.
+     npm run copilot:zestaw -- --sedzia --pusc --tylko-z-lekcjami --powtorzen 2 --wynik z.json
+     npm run copilot:zestaw -- --sedzia --pusc --tylko-z-lekcjami --powtorzen 2 --bez-lekcji \
+       --wynik bez.json --porownaj z.json
+   Werdykt „regres” znaczy tu, że BEZ lekcji jest gorzej, czyli lekcje
+   pomagają. `--bez-wskazowek` zdejmuje tak samo wskazówki właściciela.
+
    Tekst do poprawiania daje `--pokaz-instrukcje nowa.txt`: zapisuje bieżącą
    instrukcję szkicu do pliku i kończy, bez bazy i bez modelu. Do pliku, nie
    na ekran, bo przekierowanie ekranu dokleja nagłówek npm, a PowerShell
@@ -70,7 +77,7 @@ const arg = (nazwa: string): string | null => {
 const ZNANE = new Set([
   "--pusc", "--model", "--instrukcja", "--pary", "--raport", "--limit", "--od", "--pokaz-instrukcje",
   "--sedzia", "--kalibracja", "--model-sedziego", "--powtorzen", "--ziarno", "--wynik", "--porownaj",
-  "--porazki", "--oceny",
+  "--porazki", "--oceny", "--bez-lekcji", "--bez-wskazowek", "--tylko-z-lekcjami",
 ]);
 const nieznane = process.argv.slice(2).filter((a) => a.startsWith("--") && !ZNANE.has(a));
 if (nieznane.length) {
@@ -117,6 +124,15 @@ const plikWyniku = arg("--wynik");
 const plikBazowy = arg("--porownaj");
 const plikPorazek = arg("--porazki");
 const plikOcen = arg("--oceny");
+const bezFaktow = new Set<string>([
+  ...(process.argv.includes("--bez-lekcji") ? ["lekcja"] : []),
+  ...(process.argv.includes("--bez-wskazowek") ? ["wskazowka"] : []),
+]);
+const tylkoZ = new Set<string>(process.argv.includes("--tylko-z-lekcjami") ? ["lekcja"] : []);
+/* Etykieta wariantu faktów do wyniku i raportu; `undefined` = pełne fakty. */
+const opisFaktow = bezFaktow.size
+  ? [...bezFaktow].map((r) => (r === "lekcja" ? "bez lekcji" : "bez wskazówek")).join(", ")
+  : undefined;
 if (!Number.isInteger(powtorzen) || powtorzen < 1 || powtorzen > 5) {
   console.error("--powtorzen oczekuje liczby od 1 do 5.");
   process.exit(2);
@@ -134,7 +150,14 @@ if (!sedzia && tylkoZSedzia.length) {
   console.error(`${tylkoZSedzia.join(", ")} działa tylko z --sedzia.`);
   process.exit(2);
 }
-const zKazdymSedzia = ["--oceny", "--model-sedziego", "--ziarno"].filter((o) => process.argv.includes(o));
+if (kalibracja && bezFaktow.size) {
+  /* Kalibracja ocenia szkice zapisane, które powstały z pełnymi faktami.
+     Sędzia z obciętymi faktami oceniałby je wobec innego wejścia. */
+  console.error("--bez-lekcji i --bez-wskazowek nie mają sensu przy --kalibracja.");
+  process.exit(2);
+}
+const zKazdymSedzia = ["--oceny", "--model-sedziego", "--ziarno", "--bez-lekcji", "--bez-wskazowek",
+  "--tylko-z-lekcjami"].filter((o) => process.argv.includes(o));
 if (!sedzia && !kalibracja && zKazdymSedzia.length) {
   console.error(`${zKazdymSedzia.join(", ")} działa tylko z --sedzia albo --kalibracja.`);
   process.exit(2);
@@ -177,7 +200,9 @@ const wersja = instrukcja === undefined ? PROMPT_SZKICU
 bezMigracji();
 
 async function main(): Promise<void> {
-  const sprawy = sprawyZestawu(db(), { od, limit });
+  const sprawy = wariantFaktow(sprawyZestawu(db(), { od, limit }), { bez: bezFaktow, tylkoZ });
+  if (tylkoZ.size) console.error(`Spraw z lekcjami biura w faktach: ${sprawy.length}.`);
+  if (opisFaktow) console.error(`Fakty: ${opisFaktow}.`);
   if (kalibracja) {
     await przebiegKalibracji(sprawyKalibracji(sprawy));
     return;
@@ -251,7 +276,10 @@ async function main(): Promise<void> {
 
   const wynik = wynikEvalu(powtorzenia, {
     ziarno, at: new Date(),
-    wariant: { model, instrukcja: wersja, sedzia: modelSedziego, rubryka: PROMPT_OCENY },
+    wariant: {
+      model, instrukcja: wersja, sedzia: modelSedziego, rubryka: PROMPT_OCENY,
+      ...(opisFaktow ? { fakty: opisFaktow } : {}),
+    },
     usdSzkicow: powtorzenia.reduce((s, p) => s + podsumujZestaw(p.przebieg).usdPrzebiegu, 0),
   });
   zapiszEvalWDzienniku(db(), wynik);

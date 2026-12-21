@@ -10,6 +10,14 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.655.1 — 21 grudnia 2026
+
+Zestaw testowy szkiców umie sprawdzić, czy lekcje z ocen biura pomagają.
+`--tylko-z-lekcjami` bierze sprawy, w których szkic dostał lekcję, a
+`--bez-lekcji` puszcza je jeszcze raz bez niej. Para wyników z `--porownaj`
+mówi, czy różnica wychodzi poza szum. `--bez-wskazowek` robi to samo ze
+wskazówkami właściciela. Agent przy kliencie działa bez zmian.
+
 ## 0.655.0 — 21 grudnia 2026
 
 **Odpowiedź ze szkicem Copilota jest prostsza.** Pod szkicem stoi jedna

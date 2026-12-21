@@ -258,7 +258,11 @@ export interface SprawaEvalu {
 export interface WynikEvalu {
   rodzaj: "eval_szkicow";
   ziarno: string;
-  wariant: { model: string; instrukcja: string; sedzia: string; rubryka: string };
+  wariant: {
+    model: string; instrukcja: string; sedzia: string; rubryka: string;
+    /** Które fakty zdjęto z wejścia, np. „bez lekcji”; brak = pełne. */
+    fakty?: string;
+  };
   powtorzen: number;
   at: string;
   /** Koszt szkiców i sędziego razem. */
@@ -378,6 +382,7 @@ export function zapiszEvalWDzienniku(database: DatabaseSync, w: WynikEvalu): voi
   logEvent("copilot_eval", "system", null, {
     spraw: w.sprawy.length, powtorzen: w.powtorzen, ziarno: w.ziarno,
     model: w.wariant.model, instrukcja: w.wariant.instrukcja, sedzia: w.wariant.sedzia,
+    fakty: w.wariant.fakty ?? "pełne",
     wynikNauka: ocenCzescEvalu(w, "nauka").wynik, wynikSprawdzian: ocenCzescEvalu(w, "sprawdzian").wynik,
     usd: w.usd,
   }, null, database);
@@ -441,6 +446,7 @@ export function raportEvalu(w: WynikEvalu, porownanie?: PorownanieEvalu | null):
     "# Eval szkiców",
     "",
     `Model szkicu: ${w.wariant.model}. Instrukcja: ${w.wariant.instrukcja}. `
+      + `Fakty: ${w.wariant.fakty ?? "pełne"}. `
       + `Sędzia: ${w.wariant.sedzia}, rubryka ${w.wariant.rubryka}. Ziarno: ${w.ziarno}. Powtórzeń: ${w.powtorzen}.`,
     "",
     tabela(["część", "spraw", "wynik", "odpadło na sicie", "błąd faktów", "ton do poprawy", "pominięta okazja"],
