@@ -167,7 +167,7 @@ fakcie. Dwie prawdy rozjeżdżają się przy pierwszej poprawce jednej z nich.
 
 ### S4. Jedno „Moje" dla trzech kolejek i spraw klienta
 
-> **Usunięte (@wydanie): ekran „Moje” i trasa `/api/obsluga/moje`**, bo
+> **Usunięte (0.656.0): ekran „Moje” i trasa `/api/obsluga/moje`**, bo
 > obsługę prowadzi agent, a człowiek zatwierdza. Lista spraw z terminem nie
 > ma dziś ekranu. Gdzie ją pokazać, zdecyduje właściciel; ta decyzja jest
 > otwarta. Do tego czasu `mojaLista` i `mojeSprawy` zostają w serwisach bez
@@ -218,7 +218,7 @@ droga nie działa.
 
 ### S6. Sprawa klienta i jej zakończenie
 
-> **Usunięte (@wydanie): ekran „Moje”**, bo obsługę prowadzi agent, a człowiek
+> **Usunięte (0.656.0): ekran „Moje”**, bo obsługę prowadzi agent, a człowiek
 > zatwierdza. Sprawę niesie dziś profil i historia klienta. Gdzie stanie
 > lista spraw z mijającym terminem, zdecyduje właściciel (S4). „Moje” niżej
 > znaczy listę `mojaLista`, która dziś nie ma ekranu.
