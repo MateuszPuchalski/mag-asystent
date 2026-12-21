@@ -10,6 +10,12 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.656.1 — 21 grudnia 2026
+
+Porządki bez zmiany działania. Trzy okna zdjęć mają jeden wspólny przebieg
+importu zamiast trzech kopii. Listy „Zdjęcia” i „Wymiary” oraz załączniki
+odpowiedzi dzielą wspólny kod. Znika też kod, którego nic nie woła.
+
 ## 0.656.0 — 21 grudnia 2026
 
 **Ekran startowy bez „Moje" i „Wzmianek", za to z „Terminami".** Na górze
