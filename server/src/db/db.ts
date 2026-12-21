@@ -2083,7 +2083,7 @@ function wiadomoscInboxuMaKsztaltAllegro(database: DatabaseSync) {
  * danych, którego nikt nie utrzymuje, i uzna go za obowiązujący.
  *
  * KTO CHCE TYCH LICZB, robi kopię bazy PRZED aktualizacją — mówi o tym
- * DEPLOY.md, a `npm run inwentarz` czyta taką kopię i wypisuje z niej raport.
+ * DEPLOY.md.
  *
  * Kolejność kasowania wynika z kluczy obcych: najpierw dzieci. `kosz_pozycja`
  * przebudowujemy, bo jej `zwrot_id` wskazywał na znikającą tabelę — SQLite

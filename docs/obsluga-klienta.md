@@ -29,12 +29,10 @@ Nowe zasady wyprowadza się z trzech źródeł, nie ze starych zasad.
    w [`services/ksztalt.ts`](../server/src/services/ksztalt.ts). Wynik to
    OBSERWACJA z datą (`allegro-sonda.md`). KONTRAKT mapowania, pisany ze
    specyfikacji, to `allegro-ksztalt.md`; raport sondy go nie nadpisuje.
-2. **Jaka praca przychodzi** — `npm run inwentarz`
-   ([`server/src/inwentarz-run.ts`](../server/src/inwentarz-run.ts)). Odczyt
-   z naszej bazy: wpływ po miesiącach, udział pytań z numerem oferty, trafienia
-   w kartotekę, szkice bez edycji, czasy odpowiedzi, decyzje przy zwrotach,
-   wyniki reklamacji i drogi napełniania koszy. Wynik trafia do
-   `obsluga-stan-zastany.md`.
+2. **Jaka praca przychodzi** — jednorazowy raport z naszej bazy, zdjęty
+   przed cięciem starej obsługi: wpływ po miesiącach, udział pytań z numerem
+   oferty, trafienia w kartotekę, szkice bez edycji, czasy odpowiedzi,
+   decyzje przy zwrotach, wyniki reklamacji i drogi napełniania koszy.
 3. **Czego nie wolno zgubić** — lista blizn niżej.
 
 ## Osiem pytań
