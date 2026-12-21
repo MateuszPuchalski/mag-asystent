@@ -10,6 +10,12 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.652.0 — 21 grudnia 2026
+
+**Automat podpowiada przypomnienia w reklamacji.** Gdy klient nie przysłał
+zdjęć albo nie nadał paczki, a termin decyzji się zbliża, karta mówi, co
+automat napisałby teraz. Nic nie wychodzi do klienta samo.
+
 ## 0.651.0 — 21 grudnia 2026
 
 **Reklamacja śledzi paczkę od klienta.** Gdy klient ma odesłać towar do nas,

@@ -5016,7 +5016,7 @@ Numer wpisany ręką to droga zapasowa. Kolejka woła, gdy numeru brak ponad
 pięć dni, gdy przewoźnika nie rozpoznano i gdy paczka doszła przed werdyktem.
 Trasy: `POST /api/obsluga/reklamacje/:id/paczka` i `…/paczka/numer`.
 
-**Przypomnienia automatu w cieniu (@wydanie).** Automat ma kiedyś sam
+**Przypomnienia automatu w cieniu (0.652.0).** Automat ma kiedyś sam
 przypominać klientowi, ale najpierw tylko liczy, co by napisał. Reguły bez
 modelu stoją w `services/przypomnienia-automatu.ts`. Do klienta poszłyby dwa
 rodzaje. „Dowody” to prośba o zdjęcia, gdy klient nie przysłał żadnego obrazu.
