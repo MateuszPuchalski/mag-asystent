@@ -6,8 +6,10 @@ import { config } from "../config.js";
 import { db } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { BladReklamacji } from "./reklamacje.js";
-import { LIMIT_ZALACZNIKA, TYPY_ZALACZNIKA, type WgrajZalacznik } from "./allegro-wysylka.js";
-import { DOZWOLONE_PO_LUDZKU, LIMIT_NASZ, MAKS_ZALACZNIKOW } from "./zalaczniki-wysylki.js";
+import type { WgrajZalacznik } from "./allegro-wysylka.js";
+import {
+  sprawdzLiczbeZalacznikow, sprawdzPlik, zalacznikZWiersza, type ZalacznikDoWyslania,
+} from "./zalaczniki-wysylki.js";
 
 /* ── Załączniki WYCHODZĄCE w sprawie posprzedażowej ──────────────────────────
    Decyzja właściciela z 7 września brzmiała „sam tekst" i trzymała się cztery
@@ -31,14 +33,7 @@ import { DOZWOLONE_PO_LUDZKU, LIMIT_NASZ, MAKS_ZALACZNIKOW } from "./zalaczniki-
    niewysłany zostaje u Allegro jako deklaracja bez wiadomości. To śmieć po
    ICH stronie i nie ma końcówki, którą dałoby się go sprzątnąć.             */
 
-export interface ZalacznikSprawy {
-  id: number;
-  allegroId: string;
-  nazwa: string;
-  typ: string;
-  rozmiar: number;
-  dodal: string | null;
-}
+export type ZalacznikSprawy = ZalacznikDoWyslania;
 
 /**
  * Wgranie pliku do Allegro: deklaracja, potem bajty.
@@ -88,14 +83,7 @@ export function zalacznikiDoWyslania(
   return (database.prepare(`SELECT z.id, z.allegro_id, z.nazwa, z.typ, z.rozmiar, u.name AS dodal
     FROM reklamacja_zalacznik_wysylki z LEFT JOIN app_user u ON u.user_id = z.dodal_user_id
     WHERE z.reklamacja_id = ? ORDER BY z.id`).all(reklamacjaId) as Array<Record<string, unknown>>)
-    .map((w) => ({
-      id: Number(w.id),
-      allegroId: String(w.allegro_id),
-      nazwa: String(w.nazwa),
-      typ: String(w.typ),
-      rozmiar: Number(w.rozmiar),
-      dodal: w.dodal == null ? null : String(w.dodal),
-    }));
+    .map(zalacznikZWiersza);
 }
 
 /**
@@ -137,29 +125,13 @@ export async function dodajZalacznikSprawy(
      do Allegro. */
   wymagajReklamacji(database, z.reklamacjaId);
 
-  const nazwa = z.nazwa.trim();
-  if (!nazwa) throw new Error("Załącznik bez nazwy pliku");
-  if (!(TYPY_ZALACZNIKA as readonly string[]).includes(z.typ)) {
-    throw new Error(
-      `Allegro przyjmuje przy wiadomości tylko ${DOZWOLONE_PO_LUDZKU} — ten plik jest typu ${z.typ}`);
-  }
-  if (z.dane.byteLength === 0) throw new Error("Pusty plik nie idzie do klienta");
-  if (z.dane.byteLength > LIMIT_NASZ) {
-    /* Zdanie mówi OBIE liczby, bo różnica progów jest nasza, nie Allegro.
-       Przy sprawach schemat deklaracji nie podaje maksimum WCALE, więc próg
-       Allegro jest tu tylko punktem odniesienia z sąsiedniej rodziny. */
-    throw new Error(
-      `Plik ma ${(z.dane.byteLength / 1024 / 1024).toFixed(1)} MB, a przyjmujemy ` +
-      `${LIMIT_NASZ / 1024 / 1024} MB (Centrum Wiadomości bierze ` +
-      `${LIMIT_ZALACZNIKA / 1024 / 1024} MB, różnica to koszt kodowania w naszym API)`);
-  }
-
+  /* Przy sprawach schemat deklaracji nie podaje maksimum WCALE, więc próg
+     Allegro jest tu tylko punktem odniesienia z sąsiedniej rodziny. */
+  const nazwa = sprawdzPlik(z, "Centrum Wiadomości");
   const ile = database.prepare(
     "SELECT count(*) n FROM reklamacja_zalacznik_wysylki WHERE reklamacja_id=?")
     .get(z.reklamacjaId) as { n: number };
-  if (Number(ile.n) >= MAKS_ZALACZNIKOW) {
-    throw new Error(`Do jednej odpowiedzi wolno dołączyć najwyżej ${MAKS_ZALACZNIKOW} plików`);
-  }
+  sprawdzLiczbeZalacznikow(Number(ile.n));
 
   const { id: allegroId } = await wgraj(nazwa, z.typ, z.dane);
 

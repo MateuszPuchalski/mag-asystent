@@ -49,20 +49,69 @@ const PO_LUDZKU: Record<string, string> = {
 
 export const DOZWOLONE_PO_LUDZKU = TYPY_ZALACZNIKA.map((t) => PO_LUDZKU[t]).join(", ");
 
+/** Wiersz załącznika wychodzącego; obie tabele mają te same kolumny. */
+export function zalacznikZWiersza(w: Record<string, unknown>): ZalacznikDoWyslania {
+  return {
+    id: Number(w.id),
+    allegroId: String(w.allegro_id),
+    nazwa: String(w.nazwa),
+    typ: String(w.typ),
+    rozmiar: Number(w.rozmiar),
+    dodal: w.dodal == null ? null : String(w.dodal),
+  };
+}
+
+/**
+ * Plik z ciała żądania. `Buffer.from(..., "base64")` MILCZY przy śmieciach:
+ * oddaje krótszy bufor zamiast rzucić. Pusty wynik przy niepustym wejściu
+ * znaczy więc „to nie jest base64", i tak trzeba to nazwać.
+ */
+export function plikZBase64(dane: string | undefined): Uint8Array {
+  const surowe = String(dane ?? "");
+  const bajty = Buffer.from(surowe, "base64");
+  if (surowe.length > 0 && bajty.byteLength === 0) throw new Error("Treść pliku nie jest poprawnym base64");
+  return bajty;
+}
+
+/**
+ * Walidacja pliku przed wgraniem, wspólna skrzynce i sprawom: agent nie uczy
+ * się dwóch limitów dla dwóch ekranów tej samej pracy. Oddaje nazwę bez
+ * spacji na końcach. `ktoBierze` mówi, czyj jest wyższy próg w zdaniu.
+ */
+export function sprawdzPlik(z: { nazwa: string; typ: string; dane: Uint8Array }, ktoBierze: string): string {
+  const nazwa = z.nazwa.trim();
+  if (!nazwa) throw new Error("Załącznik bez nazwy pliku");
+  if (!(TYPY_ZALACZNIKA as readonly string[]).includes(z.typ)) {
+    throw new Error(
+      `Allegro przyjmuje przy wiadomości tylko ${DOZWOLONE_PO_LUDZKU} — ten plik jest typu ${z.typ}`);
+  }
+  if (z.dane.byteLength === 0) throw new Error("Pusty plik nie idzie do klienta");
+  if (z.dane.byteLength > LIMIT_NASZ) {
+    /* Zdanie mówi OBIE liczby, bo różnica między naszym progiem a progiem
+       Allegro jest nasza, nie ich — agent ma wiedzieć, że plik 4,5 MB nie
+       odpadł przez Allegro. */
+    throw new Error(
+      `Plik ma ${(z.dane.byteLength / 1024 / 1024).toFixed(1)} MB, a przyjmujemy ` +
+      `${LIMIT_NASZ / 1024 / 1024} MB (${ktoBierze} bierze ${LIMIT_ZALACZNIKA / 1024 / 1024} MB, ` +
+      "różnica to koszt kodowania w naszym API)");
+  }
+  return nazwa;
+}
+
+/** Odmowa, gdy przy odpowiedzi wisi już komplet plików. */
+export function sprawdzLiczbeZalacznikow(ile: number): void {
+  if (ile >= MAKS_ZALACZNIKOW) {
+    throw new Error(`Do jednej odpowiedzi wolno dołączyć najwyżej ${MAKS_ZALACZNIKOW} plików`);
+  }
+}
+
 export function zalacznikiRozmowy(
   database: DatabaseSync, conversationId: number,
 ): ZalacznikDoWyslania[] {
   return (database.prepare(`SELECT z.id, z.allegro_id, z.nazwa, z.typ, z.rozmiar, u.name AS dodal
     FROM wysylka_zalacznik z LEFT JOIN app_user u ON u.user_id = z.dodal_user_id
     WHERE z.conversation_id = ? ORDER BY z.id`).all(conversationId) as Array<Record<string, unknown>>)
-    .map((w) => ({
-      id: Number(w.id),
-      allegroId: String(w.allegro_id),
-      nazwa: String(w.nazwa),
-      typ: String(w.typ),
-      rozmiar: Number(w.rozmiar),
-      dodal: w.dodal == null ? null : String(w.dodal),
-    }));
+    .map(zalacznikZWiersza);
 }
 
 /** Ile załączników wolno powiesić przy jednej odpowiedzi. */
@@ -89,28 +138,10 @@ export async function dodajZalacznik(z: ZadanieZalacznika): Promise<ZalacznikDoW
   const database = z.database ?? db();
   const wgraj = z.wgraj ?? wgrajZalacznikDoAllegro;
 
-  const nazwa = z.nazwa.trim();
-  if (!nazwa) throw new Error("Załącznik bez nazwy pliku");
-  if (!(TYPY_ZALACZNIKA as readonly string[]).includes(z.typ)) {
-    throw new Error(
-      `Allegro przyjmuje przy wiadomości tylko ${DOZWOLONE_PO_LUDZKU} — ten plik jest typu ${z.typ}`);
-  }
-  if (z.dane.byteLength === 0) throw new Error("Pusty plik nie idzie do klienta");
-  if (z.dane.byteLength > LIMIT_NASZ) {
-    /* Zdanie mówi OBIE liczby, bo różnica między naszym progiem a progiem
-       Allegro jest nasza, nie ich — agent ma wiedzieć, że plik 4,5 MB nie
-       odpadł przez Allegro. */
-    throw new Error(
-      `Plik ma ${(z.dane.byteLength / 1024 / 1024).toFixed(1)} MB, a przyjmujemy ` +
-      `${LIMIT_NASZ / 1024 / 1024} MB (Allegro bierze ${LIMIT_ZALACZNIKA / 1024 / 1024} MB, ` +
-      "różnica to koszt kodowania w naszym API)");
-  }
-
+  const nazwa = sprawdzPlik(z, "Allegro");
   const ile = database.prepare("SELECT count(*) n FROM wysylka_zalacznik WHERE conversation_id=?")
     .get(z.conversationId) as { n: number };
-  if (Number(ile.n) >= MAKS_ZALACZNIKOW) {
-    throw new Error(`Do jednej odpowiedzi wolno dołączyć najwyżej ${MAKS_ZALACZNIKOW} plików`);
-  }
+  sprawdzLiczbeZalacznikow(Number(ile.n));
 
   const { id: allegroId } = await wgraj(nazwa, z.typ, z.dane);
 

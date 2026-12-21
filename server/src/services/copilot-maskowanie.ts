@@ -39,13 +39,13 @@ export type TrescBezpieczna = string & { readonly __zamaskowana: unique symbol }
    Adres e-mail idzie pierwszy, bo zawiera kropki i cyfry, które łapałyby się
    niżej. Numer konta przed telefonem, bo dwadzieścia sześć cyfr zawiera w sobie
    dziewięć. Linia adresowa przed kodem pocztowym, bo zwykle go w sobie ma. */
-const WZORCE: Array<{ nazwa: string; re: RegExp; znacznik: string }> = [
-  { nazwa: "e-mail", znacznik: "[e-mail]",
+const WZORCE: Array<{ re: RegExp; znacznik: string }> = [
+  { znacznik: "[e-mail]",
     re: /[\w.+-]+@[\w-]+\.[\w.-]+/g },
   /* Linia adresowa: marker pewny plus reszta linii. Sam marker nie wystarczy —
      „ul." bez numeru i miasta nie jest daną osobową, a z nimi jest.
      „kod pocztowy" jest tu, a nie przy wzorcu cyfr — patrz akapit niżej. */
-  { nazwa: "adres", znacznik: "[adres]",
+  { znacznik: "[adres]",
     re: /\b(?:ul\.|ulica|al\.|aleja|os\.|osiedle|pl\.|kod\s+pocztow\p{L}*)\s*[^\n]{2,80}/giu },
   /* KOD POCZTOWY TYLKO Z MIASTEM — i to jest najtrudniejsza decyzja tego pliku.
 
@@ -62,11 +62,11 @@ const WZORCE: Array<{ nazwa: string; re: RegExp; znacznik: string }> = [
      Gołe `62-030` bez miasta i bez markera PRZECHODZI i to jest zapisana cena:
      sam kod pocztowy wskazuje miejscowość liczoną w tysiącach osób, a numer
      modelu wskazuje, o co klient pyta. */
-  { nazwa: "adres", znacznik: "[adres]",
+  { znacznik: "[adres]",
     re: /\b\d{2}-\d{3}\s+\p{Lu}[\p{L}.-]*/gu },
   /* Numer konta: co najmniej szesnaście cyfr w jednym ciągu, z separatorami
      albo bez, z opcjonalnym „PL" z przodu. */
-  { nazwa: "konto", znacznik: "[konto]",
+  { znacznik: "[konto]",
     re: /\b(?:PL\s*)?(?:\d[\s-]?){16,}\d?/gi },
   /* Telefon: dziewięć cyfr, z prefiksem kraju albo bez, ze spacjami
      i myślnikami. Granice po obu stronach, żeby nie wyjadać środka
@@ -79,7 +79,7 @@ const WZORCE: Array<{ nazwa: string; re: RegExp; znacznik: string }> = [
      telefonem. Cena zapisana świadomie: „nr 532199377" podany jako telefon
      bez słowa „tel" przejdzie do dostawcy; „nr tel. 532…" znika dalej, bo
      tuż przed cyframi stoi „tel", nie „nr". */
-  { nazwa: "telefon", znacznik: "[telefon]",
+  { znacznik: "[telefon]",
     re: /(?<![\d-])(?<!\b(?:oem|nr|numer|symbol|kod)\s*[:.]?\s*)(?:(?:\+|00)\s?48[\s-]?)?(?:\d[\s-]?){8}\d(?![\d-])/gi },
 ];
 
@@ -106,104 +106,6 @@ export function zamaskuj(tresc: string, login: string | null): TrescBezpieczna {
   for (const w of WZORCE) out = out.replace(w.re, w.znacznik);
   out = bezLoginu(out, login);
   return out as TrescBezpieczna;
-}
-
-/* ── MASKOWANIE ODWRACALNE: SZKIC Z POLA AGENTA ─────────────────────────────
-   Dziś bez wołającego w kodzie; służyło poprawce tekstu, który agent ma
-   w polu odpowiedzi, a model oddaje go CAŁY. Ten tekst niesie to samo, co nasze wychodzące w wątku:
-   agent przepisuje klientowi jego adres albo telefon. Do dostawcy idzie więc
-   zamaskowany jak wątek, ale wrócić musi z wartościami, bo trafia z powrotem
-   do pola, a stamtąd do klienta.
-
-   KAŻDA RÓŻNA WARTOŚĆ DOSTAJE WŁASNY NUMER, bo wzorce łapią też nasze numery
-   części: dziewięć cyfr bez „nr" czy „OEM" to dla nich telefon, a „46-450
-   Husqvarna" to kod z miastem. Szkic z dwoma takimi numerami pod jednym gołym
-   `[telefon]` nie dałby się odmaskować bez zgadywania, który był który.
-
-   Znacznik, którego nie wydaliśmy, oznacza daną, której model nie widział.
-   `odmaskuj` go nie zgaduje: zwraca go w `obce`, a serwis odrzuca wersję. */
-
-/**
- * Kształt znacznika danych, także cudzego: goły `[telefon]` z wątku, numer,
- * którego nie wydaliśmy, i dopisek w rodzaju `[telefon klienta]`.
- */
-const ZNACZNIK_DANYCH = /\[(?:telefon|e-mail|email|adres|konto|login)\b[^\]\n]{0,20}\]/gi;
-
-/** Klucz znacznika: model bywa zmienia wielkość liter albo odstęp, a to ten sam znacznik. */
-const kluczZnacznika = (z: string) => z.toLowerCase().replace(/\s+/g, " ");
-
-export interface MaskaOdwracalna {
-  tresc: TrescBezpieczna;
-  /**
-   * Wydane znaczniki z powrotem na wartości. Każdy inny znacznik danych
-   * zostaje w tekście i trafia do `obce`: tej wartości model nie widział.
-   */
-  odmaskuj(s: string): { tresc: string; obce: string[] };
-}
-
-/**
- * Maskowanie z pamięcią: te same wzorce w tej samej kolejności co `zamaskuj`,
- * ale każda różna wartość dostaje numerowany znacznik, a powtórzona ten sam.
- */
-export function zamaskujOdwracalnie(tresc: string, login: string | null): MaskaOdwracalna {
-  /* Klucz znacznika → oryginał. Znacznik stojący w tekście JUŻ PRZED
-     maskowaniem jest tekstem, nie daną, więc wraca sam za siebie, a numeracja
-     go omija. Inaczej `[telefon 1]` wpisany ręcznie dostałby cudzą wartość. */
-  const wartosci = new Map<string, string>();
-  for (const z of tresc.match(ZNACZNIK_DANYCH) ?? []) wartosci.set(kluczZnacznika(z), z);
-  const wydane = new Map<string, string>();
-  const licznik = new Map<string, number>();
-
-  /* Linia adresowa zjada resztę linii, a w niej bywa wydany już znacznik
-     e-maila. Wartość zapisujemy więc w pełni rozwiniętą: odmaskowanie ma być
-     jednym przebiegiem, a ta sama wartość ma dostać ten sam numer. */
-  const rozwin = (s: string) => s.replace(ZNACZNIK_DANYCH, (z) => wartosci.get(kluczZnacznika(z)) ?? z);
-  const wydaj = (nazwa: string, trafienie: string): string => {
-    const oryginal = rozwin(trafienie);
-    const k = `${nazwa}\u0000${oryginal}`;
-    const jest = wydane.get(k);
-    if (jest) return jest;
-    let n = licznik.get(nazwa) ?? 0;
-    let znacznik: string;
-    do { n += 1; znacznik = `[${nazwa} ${n}]`; } while (wartosci.has(kluczZnacznika(znacznik)));
-    licznik.set(nazwa, n);
-    wartosci.set(kluczZnacznika(znacznik), oryginal);
-    wydane.set(k, znacznik);
-    return znacznik;
-  };
-
-  let out = tresc;
-  for (const w of WZORCE) out = out.replace(w.re, (m) => wydaj(w.nazwa, m));
-
-  /* Login jak w `bezLoginu`, z tym samym progiem trzech znaków, ale omija
-     wydane znaczniki: login „adres" nie ma prawa rozciąć `[adres 1]`.
-     `[login]` wraca do pierwszej spotkanej pisowni; gdy loginu w tekście nie
-     było, znacznik jest cudzy, bo model wziął go z wątku, nie z pola. */
-  const l = (login ?? "").trim();
-  if (l.length >= 3) {
-    const esc = l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    let pierwszy = null as string | null;
-    out = out.replace(new RegExp(`(${ZNACZNIK_DANYCH.source})|${esc}`, "gi"), (m, znacznik?: string) => {
-      if (znacznik) return m;
-      pierwszy ??= m;
-      return "[login]";
-    });
-    if (pierwszy !== null) wartosci.set("[login]", pierwszy);
-  }
-
-  return {
-    tresc: out as TrescBezpieczna,
-    odmaskuj(s: string) {
-      const obce: string[] = [];
-      const t = s.replace(ZNACZNIK_DANYCH, (z) => {
-        const w = wartosci.get(kluczZnacznika(z));
-        if (w !== undefined) return w;
-        if (!obce.includes(z)) obce.push(z);
-        return z;
-      });
-      return { tresc: t, obce };
-    },
-  };
 }
 
 /**

@@ -107,11 +107,6 @@ export function zapiszReguly(
   cache = null;
 }
 
-/** Wyłącznie dla testów — reguły czytane od nowa przy następnym pytaniu. */
-export function zresetujCacheStrefy(): void {
-  cache = null;
-}
-
 /** Numer regału bez litery — do porównań zakresu (`D05` → 5). */
 const nr = (regal: string): number => Number(regal.slice(1));
 

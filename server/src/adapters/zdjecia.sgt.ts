@@ -253,13 +253,6 @@ export async function pobierzZeZrodla(twId: number, symbol: string): Promise<Zdj
   return wybierzObraz(kandydaci, twId);
 }
 
-/** Wyłącznie dla testów: kasuje bezpiecznik między przypadkami. */
-export function zresetujBezpiecznik(): void {
-  bledowZRzedu = 0;
-  odciecieDo = 0;
-  brakDostepuDoZdjec = null;
-}
-
 /* ── Kartoteki BEZ zdjęcia — lista dla biura ────────────────────────────────
    Biuro dokłada zdjęcia z panelu i potrzebuje wiedzieć, KTÓRYM towarom ich
    brakuje. Pytamy Subiekt wprost, nie nasz cache: cache zna tylko kartoteki,

@@ -4,7 +4,8 @@ import { db as defaultDb, transaction, type Db } from "../db/db.js";
 import {
   ODSWIEZENIE_NA_STRONE, urlListyZwrotow, urlOdswiezeniaZwrotow, zapytajAllegro,
 } from "../adapters/allegro.http.js";
-import { BladLimituAllegro, BladOdpowiedziAllegro } from "../adapters/allegro.js";
+import { BladLimituAllegro, licznikAllegro, tablicaAllegro } from "../adapters/allegro.js";
+import { porazkaPrzebiegu, zapiszPorazkePrzebiegu } from "./allegro-inbox-sync-state.js";
 import { kontoKanalu } from "./kanal-konto.js";
 import { stanZwrotow } from "./allegro-zwroty-sync-state.js";
 import { oczyscSurowy } from "./allegro-oczyszczanie.js";
@@ -59,10 +60,6 @@ type Zwrot = {
   status?: string;
 };
 
-/* Kod bierze się z KLASY błędu, nie z jego zdania — jak w skrzynce. */
-const kodHttp = (error: unknown): number | null =>
-  error instanceof BladOdpowiedziAllegro ? error.status : null;
-
 /**
  * Ile stron wolno przejść w jednym przebiegu.
  *
@@ -85,26 +82,6 @@ export interface ZwrotySyncDeps {
   accountId?: string;
   /** Próg bezwzględny; `null` znaczy „bez granicy". Patrz `config.allegro.zwrotyOd`. */
   zwrotyOd?: string | null;
-}
-
-function tablica<T>(value: unknown, pole: string): T[] {
-  if (!value || typeof value !== "object" || !Array.isArray((value as Record<string, unknown>)[pole])) {
-    throw new Error(`Odpowiedź Allegro nie ma tablicy ${pole} opisanej w docs/allegro-ksztalt.md`);
-  }
-  return (value as Record<string, unknown>)[pole] as T[];
-}
-
-/**
- * `count` z odpowiedzi — ile zwrotów pasuje do zapytania W CAŁOŚCI.
- *
- * Schemat `CustomerReturnResponse` wymienia to pole w `required` obok
- * `customerReturns`, więc mamy prawo go oczekiwać. Brak NIE WYWRACA przebiegu:
- * pobranie zwrotów jest ważniejsze od licznika, a `null` umie powiedzieć
- * „nie wiem" — w przeciwieństwie do zera, które kłamałoby, że nic nie zostało.
- */
-function liczba(value: unknown): number | null {
-  const n = (value as Record<string, unknown> | null)?.count;
-  return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 
 /**
@@ -185,8 +162,8 @@ export async function synchronizujAllegroZwroty(deps: ZwrotySyncDeps = {}): Prom
   try {
     for (let strona = 0; strona < MAKS_STRON; strona++) {
       const body = await query(urlListyZwrotow(apiUrl, odKiedy, strona * NA_STRONE, start.cursorId));
-      const partia = tablica<Zwrot>(body, "customerReturns");
-      if (strona === 0) wszystkich = liczba(body);
+      const partia = tablicaAllegro<Zwrot>(body, "customerReturns");
+      if (strona === 0) wszystkich = licznikAllegro(body);
       pobrano += partia.length;
       /* Zwrot BEZ daty przepuszczamy — `createdAt` jest w schemacie opcjonalne,
          a cicha utrata zwrotu kosztuje więcej niż jeden rekord za progiem. */
@@ -292,16 +269,7 @@ export async function synchronizujAllegroZwroty(deps: ZwrotySyncDeps = {}): Prom
         error instanceof Error ? error.message : error);
     }
   } catch (error) {
-    const wait = error instanceof BladLimituAllegro
-      ? Math.max(interval, error.poIluMs ?? interval * 2)
-      : interval;
-    const next = new Date(now().getTime() + wait).toISOString();
-    const kod = error instanceof BladLimituAllegro ? 429 : kodHttp(error);
-    database.prepare(`INSERT INTO allegro_zwroty_sync_state
-      (id,error_count,last_attempt_at,last_error_code,next_attempt_at)
-      VALUES(1,1,?,?,?) ON CONFLICT(id) DO UPDATE SET error_count=error_count+1,
-      last_attempt_at=excluded.last_attempt_at,last_error_code=excluded.last_error_code,
-      next_attempt_at=excluded.next_attempt_at`).run(now().toISOString(), kod, next);
+    zapiszPorazkePrzebiegu(database, "allegro_zwroty_sync_state", porazkaPrzebiegu(error, now(), interval));
     throw error;
   }
 }
@@ -359,7 +327,7 @@ async function odswiezZnane(
 
   const zebrane: Zwrot[] = [];
   for (let strona = 0; strona < MAKS_STRON_ODSWIEZENIA; strona++) {
-    const partia = tablica<Zwrot>(
+    const partia = tablicaAllegro<Zwrot>(
       await query(urlOdswiezeniaZwrotow(apiUrl, odKiedy, strona * ODSWIEZENIE_NA_STRONE)),
       "customerReturns");
     zebrane.push(...partia.filter((z) => typeof z?.id === "string" && doOdswiezenia.has(z.id)));
@@ -470,7 +438,7 @@ export async function dociagnijZwrotPoLiscie(
   if (!kod) return 0;
 
   const body = await query(urlListyZwrotow(apiUrl, null, 0, null, kod));
-  const partia = tablica<Zwrot>(body, "customerReturns")
+  const partia = tablicaAllegro<Zwrot>(body, "customerReturns")
     .filter((z) => typeof z?.id === "string" && !(od && z.createdAt && z.createdAt < od));
   if (!partia.length) return 0;
 
