@@ -10,6 +10,11 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.656.2 — 21 grudnia 2026
+
+Porządki bez zmiany działania. Trzy największe pliki pracy biura i hali miały
+razem ponad 6200 linii. Teraz każda czynność ma swój plik, a kolejki tylko czytają.
+
 ## 0.656.1 — 21 grudnia 2026
 
 Porządki bez zmiany działania. Trzy okna zdjęć mają jeden wspólny przebieg
