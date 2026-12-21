@@ -3,13 +3,13 @@ import { transaction } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { publishConversationEvent } from "./conversation-realtime.js";
 import { ustawPriorytet } from "./conversations.js";
-import { zlecPomiar } from "./skrzynka.js";
+import { zlecPomiar } from "./rozmowa-pomiar.js";
 import { biezacaDecyzja, naPropozycje, type PropozycjaPrzeplywu } from "./przeplyw-kategorii.js";
 
 /* ── Werdykt agenta o propozycji przepływu (tryb cienia) ────────────────────
    Osobno od `przeplyw-kategorii.ts`, bo zgoda wykonuje krok przez
-   `skrzynka.ts` i `conversations.ts`. Obie czytają stałe klasyfikatora już
-   przy ładowaniu, a klasyfikator czyta przepływy do pomiaru. W jednym
+   `rozmowa-pomiar.ts` i `conversations.ts`. Oba importują `rozmowa-status.ts`,
+   który czyta stałe klasyfikatora już przy ładowaniu, a klasyfikator czyta przepływy do pomiaru. W jednym
    module dałoby to cykl, który wywraca start serwera. */
 
 /** Błąd z kodem HTTP — trasa tłumaczy go bez zgadywania po treści. */

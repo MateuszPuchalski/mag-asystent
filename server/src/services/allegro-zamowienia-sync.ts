@@ -105,7 +105,7 @@ export interface ZamowieniaSyncDeps {
   /**
    * Pomiń pamięć negatywu i zapytaj o WSZYSTKO, co brakuje.
    *
-   * Wyłącznie dla ręcznego „dociągnij zamówienia" (`routes/zwroty.ts`).
+   * Wyłącznie dla ręcznego „dociągnij zamówienia" (`routes/zwroty-paczka.ts`).
    * Ten przycisk istnieje po to, żeby ktoś patrzący na produkcję rozstrzygnął,
    * czy problem jest w danych, czy w kodzie — a przycisk, który przez tydzień
    * cicho oddaje `pobrano: 0`, nie rozstrzyga niczego. Ticker chodzi bez tej

@@ -24,8 +24,9 @@ import { trybAgenta } from "./tryby-agenta.js";
    UWAGA NA CYKL IMPORTÓW. `copilot-klasyfikacja.ts` czyta ten moduł, a on
    czyta jej `CEL_KLASYFIKACJI`. Dlatego stała idzie wyłącznie do wnętrza
    funkcji: na poziomie modułu wiązanie bywa jeszcze niezainicjowane.
-   Werdykt agenta mieszka w `przeplyw-werdykt.ts`, bo woła `skrzynka.ts`,
-   która używa tej stałej już przy ładowaniu. */
+   Werdykt agenta mieszka w `przeplyw-werdykt.ts`, bo woła
+   `rozmowa-pomiar.ts`, a ten przez `rozmowa-status.ts` używa tej stałej już
+   przy ładowaniu. */
 
 export type RodzajPropozycji = "wyslij" | "krok" | "pilne";
 

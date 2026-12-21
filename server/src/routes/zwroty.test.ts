@@ -288,7 +288,12 @@ test("zwroty mają czterdzieści trzy trasy POST, każda z uzasadnieniem", async
      oddaje całą aplikację (siedemdziesiąt kilka POST-ów), więc licznik z niego
      mierzyłby cokolwiek, tylko nie tę umowę. Ten sam wzorzec co licznik
      `method:` po źródle `biuro.html`. */
-  const zrodlo = fs.readFileSync(new URL("./zwroty.ts", import.meta.url), "utf8");
+  /* Wzorcem nazwy, nie listą: nowy plik `zwroty-*.ts` wchodzi do licznika sam,
+     więc trasa dopisana obok nie ominie tej umowy. */
+  const katalog = new URL("./", import.meta.url);
+  const zrodlo = fs.readdirSync(katalog)
+    .filter((n) => /^zwroty(-[a-z]+)*\.ts$/.test(n)).sort()
+    .map((n) => fs.readFileSync(new URL(n, katalog), "utf8")).join("\n");
   const posty = zrodlo.match(/app\.post[<(]/g) ?? [];
   /* Dwudziesta trzecia i czwarta: zapis przelewu oddanego poza
      Allegro i jego cofnięcie. Przy pobraniu to JEDYNY ślad po wypłacie —

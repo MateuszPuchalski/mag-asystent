@@ -120,7 +120,7 @@ function Autoodpowiedz({ wpis }: { wpis: WpisOsi }) {
    Godzina wpisu mówi, czy między pytaniem a odpowiedzią minęła minuta, czy
    trzy dni. */
 /* ── OŚ ZJEŻDŻA NA DÓŁ SAMA ──────────────────────────────────────────────────
-   Serwer oddaje wpisy od najstarszego (`services/skrzynka.ts`, `ORDER BY m.id`).
+   Serwer oddaje wpisy od najstarszego (`services/rozmowa-os.ts`).
    Bez przewinięcia rozmowa dłuższa niż okno stawiałaby agenta na NAJSTARSZEJ
    wiadomości. Przycisk „Pokaż" pod banerem nowej wiadomości obiecuje ten sam
    ruch.

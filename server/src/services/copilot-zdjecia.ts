@@ -174,7 +174,7 @@ export function kandydaci(database: DatabaseSync, reklamacjaId: number): Kandyda
  * DWA ZAWĘŻENIA, oba świadome:
  *
  * `status='SAFE'` — ta sama reguła, którą oś rozmowy stosuje do podglądu
- * (`skrzynka.ts`). `UNSAFE` znaczy, że Allegro uznało plik za niebezpieczny;
+ * (`rozmowa-os.ts`). `UNSAFE` znaczy, że Allegro uznało plik za niebezpieczny;
  * wysłanie go dostawcy modelu byłoby wpuszczeniem pliku tylnymi drzwiami
  * dokładnie tam, gdzie front go nie wpuszcza.
  *

@@ -2,7 +2,8 @@ import fs from "node:fs";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { sesjaZadania } from "../context.js";
 import { logEvent } from "../services/events.js";
-import { listaRozmow, osRozmowy, stanSkrzynki, zlecPomiar } from "../services/skrzynka.js";
+import { listaRozmow, osRozmowy, stanSkrzynki } from "../services/skrzynka.js";
+import { zlecPomiar } from "../services/rozmowa-pomiar.js";
 import { SUFIT_PODGLADU_BAJTOW, typPodgladuOsi } from "../services/typ-podgladu.js";
 import { ConversationConflict } from "../services/rozmowa-wspolne.js";
 import {
