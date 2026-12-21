@@ -51,11 +51,13 @@ export const doSprawdzenia = (t: TwierdzenieCopilota) => t.zrodlo !== "fakty";
  * każde z cichym źródłem. Szkic w całości z bazy nie rysuje niczego, bo
  * wtedy nie ma czego sprawdzać.
  */
-export function SprawdzPrzedWyslaniem({ zastrzezenia, twierdzenia }: {
+export function SprawdzPrzedWyslaniem({ zastrzezenia, twierdzenia, potrzebne = [] }: {
   zastrzezenia: string[]; twierdzenia: TwierdzenieCopilota[];
+  /** Czego agent potrzebuje, żeby być pewnym. Stoi w tej samej ramce, bo to ta sama robota: domknąć lukę. */
+  potrzebne?: string[];
 }) {
   const spozaBazy = twierdzenia.filter(doSprawdzenia);
-  if (zastrzezenia.length === 0 && spozaBazy.length === 0) return null;
+  if (zastrzezenia.length === 0 && spozaBazy.length === 0 && potrzebne.length === 0) return null;
   return <section aria-label="Do sprawdzenia przed wysłaniem"
     className="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
     <b className="font-semibold">Sprawdź przed wysłaniem</b>
@@ -64,6 +66,14 @@ export function SprawdzPrzedWyslaniem({ zastrzezenia, twierdzenia }: {
       {spozaBazy.map((t, i) => <li key={`t${i}`}>{t.teza}
         <span className="text-amber-900"> · {ZRODLA[t.zrodlo].etykieta}</span></li>)}
     </ul>
+    {/* Właściciel: „niech agent też pisze, czego potrzebuje do bycia pewnym
+        odpowiedzi”. Osobny podtytuł, bo to prośba agenta, a nie luka w tekście. */}
+    {potrzebne.length > 0 && <>
+      <b className="mt-2 block font-semibold">Żeby być pewnym, agent potrzebuje</b>
+      <ul className="mt-1 space-y-0.5 list-disc pl-4" aria-label="Czego agent potrzebuje">
+        {potrzebne.map((p, i) => <li key={`p${i}`}>{p}</li>)}
+      </ul>
+    </>}
   </section>;
 }
 

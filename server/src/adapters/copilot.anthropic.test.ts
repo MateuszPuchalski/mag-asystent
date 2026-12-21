@@ -216,7 +216,7 @@ test("schemat i instrukcja szkicu nie znają danych doboru ani pasowania", async
     const p = wyslane as unknown as { system: Array<{ text: string }>; output_config: { format: { schema: unknown } } };
     const schemat = JSON.stringify(p.output_config.format.schema);
     assert.deepEqual(Object.keys((p.output_config.format.schema as { properties: object }).properties).sort(),
-      ["odczytZeZdjec", "tresc", "twierdzenia", "uzyteFakty", "zastrzezenia"]);
+      ["odczytZeZdjec", "potrzebne", "tresc", "twierdzenia", "uzyteFakty", "zastrzezenia"]);
     assert.doesNotMatch(schemat, /daneDoboru|pasowanie/);
     assert.doesNotMatch(p.system[0]!.text, /daneDoboru|`pasowanie`|kandydat/i);
   } finally {
@@ -388,7 +388,7 @@ test("dopytanie bez zestawu nie wysyła narzędzi, a ucięta odpowiedź niesie k
    to, co szkic wysyłał przed narzędziami. */
 
 const SZKIC = JSON.stringify({
-  tresc: "Pasuje (N1).", uzyteFakty: ["N1"], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [],
+  tresc: "Pasuje (N1).", uzyteFakty: ["N1"], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [], potrzebne: [],
 });
 
 test("szkic: sufit rund kończy pętlę rundą bez narzędzi, a koszt to suma rund", async () => {
@@ -569,7 +569,7 @@ test("dopytanie: wersja z odpowiedzi trafia do `szkic`, notka do `tresc`", async
     odpowiedz: "Dodałem numer.", twierdzenia: [],
     szkic: {
       tresc: "Pasuje (F1).", uzyteFakty: ["F1"], zastrzezenia: [], twierdzenia: [],
-      odczytZeZdjec: [{ zdjecie: " Z1 ", tekst: " HONDA GX160 " }, { zdjecie: "Z2", tekst: "  " }],
+      odczytZeZdjec: [{ zdjecie: " Z1 ", tekst: " HONDA GX160 " }, { zdjecie: "Z2", tekst: "  " }], potrzebne: [],
     },
   }));
   assert.equal(o.tresc, "Dodałem numer.");
@@ -660,7 +660,7 @@ test("wariant szkicu podmienia model i instrukcję, a wersja idzie do odpowiedzi
     wyslane = p;
     return {
       content: [{ type: "text", text: JSON.stringify({
-        tresc: "Dzień dobry.", uzyteFakty: [], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [],
+        tresc: "Dzień dobry.", uzyteFakty: [], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [], potrzebne: [],
       }) }],
       model: "claude-sonnet-5-5", stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 },
     };

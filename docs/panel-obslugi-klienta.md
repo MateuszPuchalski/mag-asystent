@@ -1368,6 +1368,23 @@ Copilota jest sygnałem, że agent nie zrozumiał, czego oczekuje klient”.
   Powiązanie kartoteki po SKU nie ma podpisu, a ostrzeżenie o zmienionej
   sygnaturze i wskazanie człowieka zostają. Linia „brak: …” odeszła.
 
+**Uwaga dla agenta (@wydanie).** Właściciel o kierunku „agent pierwszy”: od
+razu uczymy agenta, czy odpowiada dobrze, czy źle. Chciał też uwagi, czy
+szkic pominął okazję do zaproponowania produktu. Usług nie sprzedajemy.
+
+- **Trzeci cichy odnośnik pod szkicem.** „Ocena dla agenta” ma trzy
+  przełączniki: pominięta okazja do sprzedaży, błąd w faktach i zły ton.
+  Do tego zwykłe pole komentarza, które wystarcza też samo, i jawny zapis.
+- **Uwaga wraca jako lekcja.** Szkice tej samej kategorii dostają pięć
+  najnowszych uwag z 90 dni jako fakt „lekcja” (`services/uwagi-agenta.ts`).
+- **Lekcja to wskazówka, nie baza.** Twierdzenie na niej oparte schodzi do
+  „niepewne”, a numery z komentarza są zamazane. Towar do propozycji ma
+  przyjść z faktów tej rozmowy, nie z cudzej uwagi.
+- **Agent mówi, czego potrzebuje, żeby być pewnym.** Właściciel: „niech
+  agent też pisze, czego potrzebuje do bycia pewnym odpowiedzi”. Szkic ma
+  listę `potrzebne`: dana i kto ją ma. Stoi w ramce „Sprawdź przed
+  wysłaniem” pod osobnym podtytułem.
+
 **Rzędy edytora (0.249.0).** Właściciel: „niepotrzebnie ułóż odpowiedź i add
 attachment mają swój własny rząd". Miał rację — dwa rzędy szły na pomoc przy
 pisaniu i na czynność od święta. Copilot wraca do rzędu przełącznika trybu,

@@ -85,4 +85,12 @@ describe("lista „Sprawdź przed wysłaniem”", () => {
     const { container } = render(<SprawdzPrzedWyslaniem zastrzezenia={[]} twierdzenia={[t()]} />);
     expect(container.firstChild).toBeNull();
   });
+
+  test("pokazuje, czego agent potrzebuje, żeby być pewnym, także przy szkicu z samej bazy", () => {
+    render(<SprawdzPrzedWyslaniem zastrzezenia={[]} twierdzenia={[t()]}
+      potrzebne={["model silnika z tabliczki — od klienta"]} />);
+    expect(screen.getByText("Żeby być pewnym, agent potrzebuje")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Czego agent potrzebuje" }))
+      .toHaveTextContent("model silnika z tabliczki — od klienta");
+  });
 });

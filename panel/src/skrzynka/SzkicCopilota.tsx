@@ -5,6 +5,7 @@ import { OdczytZdjec } from "./OdczytZdjec";
 import { ProcesCopilota, SprawdzPrzedWyslaniem } from "./ProcesCopilota";
 import type { OsRozmowy, StanCopilota, SzkicCopilota, WymianaCopilota } from "../api/typy";
 import { Dopytanie } from "./Dopytanie";
+import { UwagaDlaAgenta } from "./UwagaDlaAgenta";
 import { wersjaWPolu, wersjeSzkicu } from "./wersjeSzkicu";
 import { LiniaPoprawki, ListaUsunietych } from "./PoprawkaWPolu";
 import type { MiejsceZmiany } from "./roznica";
@@ -61,6 +62,8 @@ export interface PropsSzkicuCopilota {
     /** Wersja Copilota do pola — ekran stawia przy tym pasek „Cofnij”. */
     onWstaw: (tresc: string) => void;
   };
+  /** Rozmowa szkicu. Bez niej karta nie pokazuje „Uwagi dla agenta”, bo nie ma czego podpisać. */
+  rozmowaId?: number;
   onUloz: () => void;
   /** Treść szkicu do pola agenta — wstawia przy pustym, zastępuje przy pełnym. */
   onPopraw: () => void;
@@ -275,7 +278,10 @@ export function KartaSzkicu({ p, wPolu = false, zwinieta = false }: {
         twierdzeniem i ramka „Szkic bez zmian” z tymi samymi twierdzeniami po
         raz drugi. Agent ma tu jedno zadanie: zweryfikować to, czego baza nie
         potwierdza. Lista niesie więc tylko to, a pełny rachunek czeka zwinięty. */}
-    <SprawdzPrzedWyslaniem zastrzezenia={zastrzezenia} twierdzenia={twierdzenia} />
+    {/* „Czego potrzebuję” z oryginału także przy poprawionej wersji w polu:
+        mówi o sprawie klienta, nie o brzmieniu zdań, więc poprawka go nie unieważnia. */}
+    <SprawdzPrzedWyslaniem zastrzezenia={zastrzezenia} twierdzenia={twierdzenia}
+      potrzebne={s.potrzebne ?? []} />
     {/* Rachunek POD tekstem, nie w nim: klient ma dostać gładką
         odpowiedź, a agent — to, na czym ona stoi. Klucz z czasu szkicu, żeby
         nowy szkic otwierał okno od nowa wg własnych twierdzeń. */}
@@ -303,6 +309,7 @@ export function KartaSzkicu({ p, wPolu = false, zwinieta = false }: {
         pracuje={p.dopytanie.pracuje}
         onPytaj={p.dopytanie.onPytaj}
         limitZnakow={p.dopytanie.limitZnakow} />}
+      {p.rozmowaId !== undefined && !p.wylaczony && <UwagaDlaAgenta key={p.rozmowaId} rozmowaId={p.rozmowaId} />}
     </div>
   </section>;
 }

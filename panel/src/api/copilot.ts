@@ -119,6 +119,18 @@ export function useOcenSzkic() {
   });
 }
 
+/** Znacznik uwagi: co w szkicu było nie tak. Słownik stoi w `services/uwagi-agenta.ts`. */
+export type ZnacznikUwagi = "okazja" | "fakty" | "ton";
+
+/** Uwaga dla agenta: co było nie tak. Wraca do kolejnych szkiców kategorii jako lekcja. */
+export function useUwagaDlaAgenta() {
+  return useMutation({
+    mutationFn: (v: { rozmowaId: number; tagi: ZnacznikUwagi[]; komentarz: string }) =>
+      api<{ uwaga: { id: number } }>(`/api/obsluga/copilot/szkic/${v.rozmowaId}/uwaga`,
+        { method: "POST", body: JSON.stringify({ tagi: v.tagi, komentarz: v.komentarz }) }),
+  });
+}
+
 /* ── Dopytanie Copilota ──────────────────────────────────────────────────────
    Agent wydaje polecenie albo zadaje pytanie o tekst z pola odpowiedzi.
    Polecenie daje nową wersję szkicu, pytanie samą odpowiedź dla agenta.

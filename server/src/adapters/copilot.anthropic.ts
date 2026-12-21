@@ -261,6 +261,14 @@ const Szkic = z.object({
   odczytZeZdjec: z.array(OdczytZdjecia),
 });
 
+/* Szkic na kliknięcie i z taktu mówi dodatkowo, CZEGO POTRZEBUJE, żeby być
+   pewnym odpowiedzi. Właściciel: „niech agent też pisze, czego potrzebuje do
+   bycia pewnym odpowiedzi”. Osobno od `zastrzezenia`: tamte mówią, czego
+   zabrakło, a ta lista mówi, co by lukę zamknęło i kto to ma. Poprawka
+   z dopytania ma to samo pole, bo czyta tę samą instrukcję, ale ekran go
+   nie pokazuje: tam agent sam rozmawia z modelem. */
+const SzkicZPotrzebami = Szkic.extend({ potrzebne: z.array(z.string()) });
+
 /* Instrukcja stoi PIERWSZA i jest STAŁA — na tym stoi cache (patrz wyżej).
    Tu prefiks jest już dość długi, żeby cache się włączył; sprawdzisz to
    w księdze po `cache_read_input_tokens`.
@@ -573,6 +581,8 @@ export const INSTRUKCJA_SZKICU = [
   `o firmie. Najwyżej ${LIMIT_ZNAKOW - 200} znaków. Jedno twierdzenie na zdanie.`,
   "Pola odpowiedzi: `tresc` (szkic), `uzyteFakty` (lista",
   "identyfikatorów faktów, które cytujesz), `zastrzezenia` (czego zabrakło),",
+  "`potrzebne` (czego potrzebujesz, żeby być pewnym odpowiedzi: konkretna dana",
+  "i kto ją ma, klient, magazyn albo biuro; pusta lista, gdy jesteś pewny),",
   "`twierdzenia` (skąd wiesz to, co napisałeś, wg reguł 1 i 2a; agent czyta",
   "tę listę obok szkicu) oraz",
   "`odczytZeZdjec` (co widać na zdjęciach, wg reguły 8a; pusta lista bez zdjęć).",
@@ -584,7 +594,7 @@ export const INSTRUKCJA_SZKICU = [
  * pomiar oddzielił szkice starej instrukcji od nowej. Zmieniasz tekst
  * albo opis narzędzia, podnosisz numer. Pilnuje skrót w `wersje-instrukcji.test.ts`.
  */
-export const PROMPT_SZKICU = "s2";
+export const PROMPT_SZKICU = "s3";
 
 /* Ile rund narzędzi na jeden szkic. Mniej niż przy dopytaniu, bo szkic
    ma już fakty, a sięga po bazę tylko o towar spoza nich: znajdź symbol,
@@ -619,7 +629,7 @@ export const nadawcaSzkicuZ = (wariant: WariantSzkicu = {}): NadawcaSzkicu =>
   const r = await rozmowaZNarzedziami({
     model: wariant.model,
     system: wariant.instrukcja ?? INSTRUKCJA_SZKICU,
-    format: zodOutputFormat(Szkic),
+    format: zodOutputFormat(SzkicZPotrzebami),
     narzedzia,
     sufitRund: SUFIT_RUND_SZKICU,
     /* Szkic ma do 1800 znaków polskiego tekstu plus JSON wokół.
@@ -668,6 +678,7 @@ export const nadawcaSzkicuZ = (wariant: WariantSzkicu = {}): NadawcaSzkicu =>
   return {
     tresc: w.tresc, uzyteFakty: w.uzyteFakty, zastrzezenia: w.zastrzezenia,
     twierdzenia: w.twierdzenia,
+    potrzebne: w.potrzebne.map((p) => p.trim()).filter(Boolean),
     /* Wpis bez numeru albo bez treści wypada tu, nie w serwisie: to kształt,
        nie treść. Serwis sprawdza, czy numer jest NASZ — a to co innego. */
     odczytZeZdjec: w.odczytZeZdjec
@@ -704,7 +715,8 @@ export const nadawcaSzkicuAnthropic: NadawcaSzkicu = nadawcaSzkicuZ();
 const OdpowiedzPytania = z.object({
   odpowiedz: z.string(),
   twierdzenia: z.array(Twierdzenie),
-  szkic: Szkic.nullable(),
+  /* Ten sam kształt co szkic, bo dopytanie czyta tę samą instrukcję szkicu. */
+  szkic: SzkicZPotrzebami.nullable(),
 });
 
 /* ── POWODY REGUŁ POPRAWIANIA ────────────────────────────────────────────────
@@ -834,7 +846,7 @@ export const INSTRUKCJA_DOPYTANIA = [
  * szkicu zmienia też tę, bo wchodzi do niej bajt w bajt, więc podnosisz
  * oba numery. Powód i strażnik jak przy `PROMPT_SZKICU`.
  */
-export const PROMPT_DOPYTANIA = "d2";
+export const PROMPT_DOPYTANIA = "d3";
 
 /* Ile rund narzędzi na jedno dopytanie. Pytanie o towar to zwykle dwie:
    znajdź symbol, otwórz kartę. Sufit zatrzymuje pętlę, w której model

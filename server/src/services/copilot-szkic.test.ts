@@ -49,7 +49,7 @@ before(async () => {
 beforeEach(() => {
   const d = db();
   /* Kolejność to dziecko przed rodzicem, bo klucze obce. */
-  for (const t of ["szkic_copilota", "copilot_wywolanie", "towar_identyfikator",
+  for (const t of ["uwaga_agenta", "szkic_copilota", "copilot_wywolanie", "towar_identyfikator",
     "conversation_event", "message", "conversation", "offer_snapshot", "allegro_inbox_thread",
     "zamowienie_klienta_pozycja", "zamowienie_klienta", "channel_account", "events", "app_user"]) {
     d.prepare(`DELETE FROM ${t}`).run();
@@ -807,6 +807,32 @@ test("rozpoznanie wchodzi do faktów, a pytanie o paczkę nie dostaje intake o m
   assert.equal(k.fakty.some((f) => f.rodzaj === "intake"), false);
 });
 
+test("uwagi biura tej kategorii wchodzą jako lekcja, bez numerów i bez cudzej kategorii", async () => {
+  const U = await import("./uwagi-agenta.js");
+  rozpoznaj("PRODUCT_COMPATIBILITY", "CHECK_COMPATIBILITY");
+  const kto = { id: biuro, name: "A. Lewandowska" };
+  U.zapiszUwage(db(), rozmowa, { tagi: ["okazja"], komentarz: "mógł zaproponować filtr 17211-ZE1-517" }, kto);
+  /* Uwaga innej kategorii nie wchodzi: wzorzec paczki nie pomaga przy pasowaniu części. */
+  db().prepare(`INSERT INTO uwaga_agenta(conversation_id,kategoria,tagi,komentarz,przez)
+    VALUES (?,'ORDER_STATUS','["ton"]','za sucho','Ala')`).run(rozmowa);
+  const k = S.kontekstSzkicu(rozmowa, subiekt);
+  const l = k.fakty.find((f) => f.rodzaj === "lekcja");
+  assert.ok(l, "brak faktu lekcji");
+  assert.match(l.zdanie, /pominął okazję do zaproponowania towaru/);
+  assert.match(l.zdanie, /mógł zaproponować filtr \[numer\]/);
+  assert.doesNotMatch(l.zdanie, /17211|za sucho/);
+  /* Zestaw testowy poznaje lekcję w tekście, a twierdzenie na niej schodzi do „niepewne". */
+  assert.equal(S.faktyZTekstu(k.tekstFaktow).find((f) => f.id === l.id)?.rodzaj, "lekcja");
+  const [t] = S.zRozpoznaniaNiepewne([{ teza: "x", zrodlo: "fakty", odwolanie: l.id, pewnosc: "pewne", obnizona: false }], k.fakty);
+  assert.equal(t!.pewnosc, "niepewne");
+});
+
+test("bez rozpoznania szkic nie dostaje lekcji", async () => {
+  const U = await import("./uwagi-agenta.js");
+  U.zapiszUwage(db(), rozmowa, { tagi: ["okazja"] }, { id: biuro, name: "Ala" });
+  assert.equal(S.kontekstSzkicu(rozmowa, subiekt).fakty.some((f) => f.rodzaj === "lekcja"), false);
+});
+
 test("przy pytaniu o towar intake zostaje obok rozpoznania", () => {
   rozpoznaj("PRODUCT_COMPATIBILITY", "CHECK_COMPATIBILITY");
   const k = S.kontekstSzkicu(rozmowa, subiekt);
@@ -1042,4 +1068,15 @@ test("szkic odrzucony sitem ma kod sita, a błąd dostawcy kod klasy błędu", a
   z = znaczniki();
   assert.deepEqual([z.kod_bledu, z.rund, z.narzedzi, z.wersja_instrukcji, z.zrodlo, z.twierdzen],
     ["przeciazenie", 2, 1, "s1", "klik", null], "porażka niesie to, co adapter dopiął, a twierdzeń nie zna");
+});
+
+/* ── Czego agent potrzebuje, żeby być pewnym ────────────────────────────────
+   Właściciel: „niech agent też pisze, czego potrzebuje do bycia pewnym
+   odpowiedzi”. Lista idzie z modelu do szkicu i wraca w odczycie. */
+test("szkic zapisuje, czego model potrzebuje, żeby być pewnym, a stary szkic czyta pustą listę", async () => {
+  const s = await S.ulozSzkic(rozmowa, KTO(),
+    nadawca({ potrzebne: ["model silnika z tabliczki — od klienta"] }), subiekt);
+  assert.deepEqual(s.potrzebne, ["model silnika z tabliczki — od klienta"]);
+  db().prepare("UPDATE szkic_copilota SET potrzebne='[]' WHERE conversation_id=?").run(rozmowa);
+  assert.deepEqual(S.szkicCopilota(rozmowa)?.potrzebne, []);
 });
