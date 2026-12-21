@@ -1,10 +1,9 @@
-import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./klient";
 import type {
   KartaTowaru, OsRozmowy, PokrycieSygnatur,
-  DokumentySprzedazy, HistoriaKlienta, MiesiacEskalacji, MojaSprawa,
-  Rozmowa, StanPrzesylki, StanSkrzynki, StatusRozmowy, WpisWzmianki,
+  DokumentySprzedazy, HistoriaKlienta, MiesiacEskalacji,
+  Rozmowa, StanPrzesylki, StanSkrzynki, StatusRozmowy,
   WynikWysylki, Zadanie, Zdrowie,
 } from "./typy";
 
@@ -17,8 +16,6 @@ export const klucze = {
   zadania: ["zadania"] as const,
   ja: ["ja"] as const,
   zdrowie: ["zdrowie"] as const,
-  wzmianki: ["wzmianki"] as const,
-  moje: ["mojeSprawy"] as const,
   sygnatury: ["sygnatury"] as const,
   eskalacja: ["eskalacja"] as const,
   towar: (twId: number) => ["towar", twId] as const,
@@ -52,56 +49,11 @@ export function useRozmowa(id: number | null) {
   });
 }
 
-/**
- * Skrzynka wzmianek (§6.4).
- *
- * Odpytujemy zegarem, bo wzmianka przychodzi od KOLEGI, a nie z akcji tego
- * ekranu — panel nie ma po czym poznać, że w innej rozmowie ktoś właśnie
- * poprosił o pomoc. Trzydzieści sekund to rytm plakietki synchronizacji obok.
- */
-export function useWzmianki() {
-  return useQuery({
-    queryKey: klucze.wzmianki,
-    queryFn: () => api<{ wzmianki: WpisWzmianki[]; nowe: number }>("/api/obsluga/wzmianki"),
-    refetchInterval: 30_000,
-  });
-}
-
-/**
- * Jedno „Moje" ponad kolejkami (S4 spoiwa, `docs/obsluga-klienta-calosc.md`).
- *
- * Tożsamość bierze SERWER z sesji — parametru tu nie ma i mieć nie będzie.
- * `?userId=` pozwalałby czytać listę pracy kolegi, czyli monitoring
- * pracowniczy pod inną nazwą.
- *
- * Ten sam rytm co przy wzmiankach: sprawa z terminem ma dojechać do agenta,
- * który akurat siedzi na innym ekranie.
- */
 /** Miara eskalacji za zębatką (S5 spoiwa) — odczyt bez osi osobowej. */
 export function useEskalacja() {
   return useQuery({
     queryKey: klucze.eskalacja,
     queryFn: () => api<{ miesiace: MiesiacEskalacji[] }>("/api/obsluga/eskalacja"),
-  });
-}
-
-export function useMojeSprawy() {
-  return useQuery({
-    queryKey: klucze.moje,
-    /* `lista` to kolejki razem ze sprawami klientów; `sprawy`
-       zostaje samymi kolejkami dla starszych kart. */
-    queryFn: () => api<{ sprawy: MojaSprawa[]; lista?: MojaSprawa[] }>("/api/obsluga/moje"),
-    refetchInterval: 30_000,
-  });
-}
-
-/** Odhaczenie jest JAWNE — otwarcie listy niczego nie kasuje (§ zero zapisu). */
-export function useOdhaczWzmianke() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { commentId: number }) =>
-      api(`/api/obsluga/wzmianki/${v.commentId}/odhacz`, { method: "POST" }),
-    onSettled: () => qc.invalidateQueries({ queryKey: klucze.wzmianki }),
   });
 }
 
@@ -255,22 +207,6 @@ export function useSynchronizuj() {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: klucze.zdrowie });
       qc.invalidateQueries({ queryKey: klucze.rozmowy });
-    },
-  });
-}
-
-/** Wymuszone przekazanie — odebranie rozmowy komuś z rąk. Powód obowiązkowy. */
-export function usePrzekaz() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { id: number; doUserId: number | null; powod: string; expectedVersion: number }) =>
-      api(`/api/conversations/${v.id}/assign`, {
-        method: "POST",
-        body: JSON.stringify({ doUserId: v.doUserId, powod: v.powod, expectedVersion: v.expectedVersion }),
-      }),
-    onSettled: (_d, _e, v) => {
-      qc.invalidateQueries({ queryKey: klucze.rozmowy });
-      qc.invalidateQueries({ queryKey: klucze.rozmowa(v.id) });
     },
   });
 }
@@ -478,7 +414,7 @@ export function useWyslij() {
     mutationFn: (v: {
       id: number; body: string; expectedVersion: number;
       expectedLastMessageId: number | null;
-      mimoNowejWiadomosci?: boolean; mimoObecnosci?: boolean;
+      mimoNowejWiadomosci?: boolean;
       /** „Wyślij i zakończ" — werdykt w tej samej transakcji co wiadomość. */
       zakoncz?: boolean;
       /** Ms od otwarcia rozmowy do kliknięcia „Wyślij" — pomiar tarcia. */
@@ -489,7 +425,6 @@ export function useWyslij() {
         body: v.body, expectedVersion: v.expectedVersion,
         expectedLastMessageId: v.expectedLastMessageId,
         mimoNowejWiadomosci: Boolean(v.mimoNowejWiadomosci),
-        mimoObecnosci: Boolean(v.mimoObecnosci),
         zakoncz: Boolean(v.zakoncz),
         msOdOtwarcia: v.msOdOtwarcia,
       }),
@@ -526,10 +461,9 @@ export function zglosCofnietaWysylke(id: number, msOdKolejki?: number): void {
 export function useDodajKomentarz() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { rozmowaId: number; body: string; mentionedUserIds: number[] }) =>
+    mutationFn: (v: { rozmowaId: number; body: string }) =>
       api<{ id: number }>(`/api/conversations/${v.rozmowaId}/comments`,
-        { method: "POST", body: JSON.stringify({
-          body: v.body, mentionedUserIds: v.mentionedUserIds }) }),
+        { method: "POST", body: JSON.stringify({ body: v.body }) }),
     onSettled: (_d, _e, v) => {
       qc.invalidateQueries({ queryKey: klucze.rozmowa(v.rozmowaId) });
     },
@@ -537,7 +471,7 @@ export function useDodajKomentarz() {
 }
 
 /**
- * Konta do wzmianek — z istniejącej trasy `/api/users`.
+ * Konta biura do filtra osoby w dzienniku — z istniejącej trasy `/api/users`.
  *
  * Bez własnej końcówki: lista kont jest już wystawiona biuru i adminowi,
  * a drugi adres na te same dane znaczyłby dwa miejsca do pilnowania przy
@@ -548,91 +482,10 @@ export function useAgenci() {
     queryKey: ["agenci"],
     queryFn: () => api<{ users: Array<{ userId: number; name: string; role: string }> }>("/api/users"),
     staleTime: 5 * 60_000,
-    /* Hala nie dostaje listy kont (403) i to jest poprawne — wtedy po prostu
-       nie ma kogo wzmiankować, a ekran nie ma prawa się o to wywrócić. */
+    /* Hala nie dostaje listy kont (403) i to jest poprawne — wtedy filtr
+       zostaje pusty, a ekran nie ma prawa się o to wywrócić. */
     retry: false,
   });
-}
-
-/* ── Uchwyt rozmowy ──────────────────────────────────────────────────────────
-   Samo wejście w pytanie przydziela je agentowi NA CZAS SIEDZENIA; odpowiedź
-   przydziela na stałe. Uchwyt żyje w pamięci serwera i wygasa bez znaku
-   życia, więc panel musi bić sercem i musi się wymeldować przy wyjściu.
-
-   Odstęp jest TRZYKROTNIE krótszy od czasu życia uchwytu po stronie serwera:
-   jedno zgubione żądanie nie ma prawa oddać rozmowy komuś innemu w połowie
-   pisania odpowiedzi. */
-const BICIE_MS = 15_000;
-
-export function useUchwytRozmowy(id: number | null) {
-  useEffect(() => {
-    if (id === null) return;
-    const melduj = (obecny: boolean) => api(`/api/conversations/${id}/presence`, {
-      method: "POST", body: JSON.stringify({ obecny }),
-      /* `keepalive` po to, żeby wymeldowanie doszło także wtedy, gdy karta
-         znika. Bez niego przeglądarka przerywa żądanie w locie, a rozmowa
-         zostaje zablokowana do końca czasu życia uchwytu. */
-      keepalive: !obecny,
-    }).catch(() => {});
-
-    void melduj(true);
-    const zegar = setInterval(() => void melduj(true), BICIE_MS);
-    const naZamkniecie = () => void melduj(false);
-    window.addEventListener("pagehide", naZamkniecie);
-
-    return () => {
-      clearInterval(zegar);
-      window.removeEventListener("pagehide", naZamkniecie);
-      void melduj(false);
-    };
-  }, [id]);
-}
-
-/* ── „Pisze" (§6.3) ──────────────────────────────────────────────────────────
-   Trasa `presence` przyjmuje `typing` obok obecności.
-
-   RYTM JEST INNY NIŻ BICIE SERCA UCHWYTU. Serwer gasi „pisze" po 12 s
-   (`TYPING_TTL_MS`), więc odświeżamy co 5 s. Po 3 s ciszy mówimy WPROST, że
-   agent przestał — bez tego znak wisiałby do wygaśnięcia i przez kilka sekund
-   kłamałby o człowieku, który już nie pisze.
-
-   Zgłoszenie idzie z klawisza, ale NIE z każdego: między odświeżeniami wpada
-   do dławika. Żądanie na znak zrobiłoby z pisania odpowiedzi pętlę HTTP. */
-const PISZE_ODSTEP_MS = 5_000;
-const PISZE_CISZA_MS = 3_000;
-
-export function usePisze(id: number | null) {
-  const ostatnie = useRef(0);
-  const cisza = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const biezaca = useRef<number | null>(id);
-  biezaca.current = id;
-
-  const melduj = (rozmowaId: number, typing: boolean) =>
-    api(`/api/conversations/${rozmowaId}/presence`, {
-      method: "POST", body: JSON.stringify({ typing }),
-    }).catch(() => {});
-
-  /* Zmiana rozmowy gasi znak w TAMTEJ rozmowie. Bez tego agent zostawiałby za
-     sobą „pisze" wiszące do wygaśnięcia w każdym pytaniu, przez które przeszedł. */
-  useEffect(() => () => {
-    if (cisza.current) clearTimeout(cisza.current);
-    if (ostatnie.current && biezaca.current !== null) void melduj(biezaca.current, false);
-    ostatnie.current = 0;
-  }, [id]);
-
-  return () => {
-    if (id === null) return;
-    const teraz = Date.now();
-    if (teraz - ostatnie.current > PISZE_ODSTEP_MS) {
-      ostatnie.current = teraz;
-      void melduj(id, true);
-    }
-    if (cisza.current) clearTimeout(cisza.current);
-    cisza.current = setTimeout(() => {
-      ostatnie.current = 0;
-      void melduj(id, false);
-    }, PISZE_CISZA_MS);
-  };
 }
 
 /**

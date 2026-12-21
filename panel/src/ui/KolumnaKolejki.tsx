@@ -18,7 +18,7 @@ import { Pusto } from "./index";
    przy ciasnym oknie kurczyłyby się wyłącznie one.
 
    KOLUMNA NIE ZNA KOLEJKI. Kubełki, szukanie i filtr wchodzą jako gotowe
-   elementy, bo każda kolejka ma inne zasady (skaner zwrotów, sito „Moje").
+   elementy, bo każda kolejka ma inne zasady (skaner zwrotów, sito „Moje” reklamacji).
    Wspólny jest kształt, a nie treść. */
 
 export function KolumnaKolejki({

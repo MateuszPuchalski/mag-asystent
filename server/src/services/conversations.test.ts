@@ -93,7 +93,7 @@ test("każda z trzech mutacji zostawia wpis w dzienniku, podpisany kontem", () =
   const { d, ala, rozmowa, pytanie } = stanowisko();
   przejmijRozmowe(rozmowa, ala, 1, d);
   zapiszSzkic(rozmowa, ala, "Dzień dobry, pasuje.", pytanie, null, d);
-  dodajKomentarz(rozmowa, ala, "Sprawdzić rozstaw przed wysłaniem.", [], d);
+  dodajKomentarz(rozmowa, ala, "Sprawdzić rozstaw przed wysłaniem.", d);
 
   for (const type of ["rozmowa_przejeta", "rozmowa_szkic_zapisany", "rozmowa_komentarz"]) {
     const wpisy = zdarzenia(d, type);
@@ -107,7 +107,7 @@ test("dziennik niesie wersję przed i po, ale NIGDY treści", () => {
   przejmijRozmowe(rozmowa, ala, 1, d);
   const tajne = "Numer seryjny klienta LS19-0042";
   zapiszSzkic(rozmowa, ala, tajne, pytanie, null, d);
-  dodajKomentarz(rozmowa, ala, tajne, [], d);
+  dodajKomentarz(rozmowa, ala, tajne, d);
 
   const przejecie = JSON.parse(zdarzenia(d, "rozmowa_przejeta")[0].payload!);
   assert.equal(przejecie.wersjaPrzed, 1);
@@ -150,14 +150,15 @@ test("szkic odpada, gdy zmienił go inny agent", () => {
   assert.throws(() => zapiszSzkic(rozmowa, ala, "Znowu Ala", pytanie, 1, d), ConversationConflict);
 });
 
-test("komentarz zapisuje wzmianki bez duplikatów i odrzuca pustą treść", () => {
-  const { d, ala, marek, rozmowa } = stanowisko();
-  const wynik = dodajKomentarz(rozmowa, ala, "  Pytanie do @Marka  ", [marek, marek], d);
+test("komentarz przycina treść, nie zakłada wzmianek i odrzuca pustą treść", () => {
+  /* Notatka z „@" zostaje zwykłą notatką: skrzynki wzmianek nie ma, więc
+     wiersz w `conversation_mention` nie miałby kto przeczytać. */
+  const { d, ala, rozmowa } = stanowisko();
+  const wynik = dodajKomentarz(rozmowa, ala, "  Pytanie do @Marka  ", d);
   assert.equal(wynik.body, "Pytanie do @Marka", "treść jest przycinana");
-  assert.deepEqual(wynik.mentionedUserIds, [marek]);
-  assert.equal((d.prepare("SELECT count(*) n FROM conversation_mention").get() as {n:number}).n, 1);
+  assert.equal((d.prepare("SELECT count(*) n FROM conversation_mention").get() as {n:number}).n, 0);
 
-  assert.throws(() => dodajKomentarz(rozmowa, ala, "   ", [], d), /nie może być pusty/);
+  assert.throws(() => dodajKomentarz(rozmowa, ala, "   ", d), /nie może być pusty/);
 });
 
 /* ── Statusy rozmowy §7 ──────────────────────────────────────────────────────

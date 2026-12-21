@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./klient";
-import { miniaturaJpeg, naBase64 } from "./plik";
 import { klucze } from "./rozmowy";
 import type {
   Kategoria, OcenaSzkicu, PomiarCopilota, PropozycjaPrzeplywu, StanCopilota, SzkicCopilota,
-  WymianaCopilota, WynikPartii, ZdjeciePytania,
+  WynikPartii,
 } from "./typy";
 
 /* ── Copilot: rozpoznanie, o co pyta klient (§14, etap F) ────────────────────
@@ -16,7 +15,6 @@ import type {
 export const kluczeCopilota = {
   stan: ["copilot"] as const,
   pomiar: ["copilot-pomiar"] as const,
-  pytania: (rozmowaId: number) => ["copilot-pytania", rozmowaId] as const,
 };
 
 /**
@@ -114,95 +112,6 @@ export function useOcenSzkic() {
         { method: "POST", body: JSON.stringify({ ocena: v.ocena }) }),
     onSettled: (_d, _e, v) => {
       qc.invalidateQueries({ queryKey: klucze.rozmowa(v.rozmowaId) });
-      qc.invalidateQueries({ queryKey: kluczeCopilota.pomiar });
-    },
-  });
-}
-
-/* ── Dopytanie Copilota ──────────────────────────────────────────────────────
-   Agent wydaje polecenie albo zadaje pytanie o tekst z pola odpowiedzi.
-   Polecenie daje nową wersję szkicu, pytanie samą odpowiedź dla agenta.
-   Nowa wersja wchodzi do pola po stronie ekranu, jako stan, nie zapis.
-
-   Wymiany trzymamy pod WŁASNYM kluczem, nie w `rozmowa(id)`. Wymiana nie
-   zmienia osi rozmowy ani zapisanego szkicu Copilota. Doklejenie jej do
-   tamtego klucza kazałoby przy każdym pytaniu odświeżać całą oś, z migotaniem
-   listy wiadomości pod ręką agenta. */
-
-/**
- * Ile znaków może mieć pytanie.
- *
- * DRUGA KOPIA `LIMIT_PYTANIA` z serwera i to jest świadome, nie przeoczenie.
- * Ta gasi przycisk, zanim żądanie poleci; tamta odrzuca żądanie, zanim
- * poleci do dostawcy. Panel bez własnej liczby musiałby pytać serwer o to,
- * czy wolno zapytać.
- */
-export const LIMIT_PYTANIA = 600;
-
-/**
- * Zdjęcia agenta przy jednym pytaniu: ile, jak duże i jakie.
- *
- * DRUGA KOPIA granic serwera, z tego samego powodu co `LIMIT_PYTANIA`.
- * Ta mówi agentowi zdaniem, czemu plik nie wszedł, ZANIM poleci kilka
- * megabajtów. Tamta sprawdza typ po sygnaturze pliku, bo typ podany przez
- * przeglądarkę wynika z rozszerzenia. Rozjazd liczb kończy się odmową
- * serwera z jego zdaniem, a nie zdjęciem zgubionym po cichu.
- */
-export const ZDJECIA_PYTANIA = {
-  najwiecej: 3,
-  /* Megabajt dziesiętny, jak w `SUFIT_ZDJEC` serwera. Binarny przepuściłby
-     tu zdjęcie, którego serwer nie przyjmie. */
-  bajtow: 7_000_000,
-  /* Suma sprawdzana tu, bo „Zapytaj” czyści listę przed odpowiedzią serwera:
-     jego odmowa sumy kazałaby wybierać wszystkie pliki od nowa. */
-  lacznie: 20_000_000,
-  typy: ["image/jpeg", "image/png", "image/webp", "image/gif"] as readonly string[],
-};
-
-/**
- * Pliki agenta w kształcie ciała pytania: oryginał base64 dla modelu
- * i miniatura JPEG do historii. Miniatura bywa `null`, bo pytanie bez
- * miniatury jest lepsze niż pytanie, które nie poszło.
- */
-export async function zdjeciaPytania(pliki: File[]): Promise<ZdjeciePytania[]> {
-  return Promise.all(pliki.map(async (plik) => ({
-    nazwa: plik.name,
-    dane: await naBase64(plik),
-    miniatura: await miniaturaJpeg(plik),
-  })));
-}
-
-export function useWymianyCopilota(rozmowaId: number) {
-  return useQuery({
-    queryKey: kluczeCopilota.pytania(rozmowaId),
-    queryFn: () => api<WymianaCopilota[]>(`/api/obsluga/copilot/pytania/${rozmowaId}`),
-    staleTime: 30_000,
-    /* Bez rozmowy nie ma czego pobierać — inaczej ekran bez wybranej rozmowy
-       strzelałby po `/pytania/0` przy każdym wejściu. */
-    enabled: rozmowaId > 0,
-  });
-}
-
-/**
- * Polecenie albo pytanie do Copilota, z tekstem pola odpowiedzi.
- *
- * `szkic` to pole w chwili kliknięcia, także puste. Model poprawia TEN tekst,
- * z ręcznymi zmianami agenta, a nie zapisany szkic Copilota. Inaczej
- * poprawka kasowałaby to, co agent dopisał przed zadaniem polecenia.
- */
-export function useZadajPytanie() {
-  const qc = useQueryClient();
-  return useMutation({
-    /* `zdjecia` tylko wtedy, gdy są. Pytanie bez nich ma ciało bez tego
-       pola, więc starszy serwer przyjmie je bez zmian. */
-    mutationFn: (v: { rozmowaId: number; pytanie: string; szkic: string; zdjecia?: ZdjeciePytania[] }) =>
-      api<{ wymiana: WymianaCopilota }>("/api/obsluga/copilot/pytanie",
-        { method: "POST", body: JSON.stringify(v) }),
-    onSettled: (_d, _e, v) => {
-      qc.invalidateQueries({ queryKey: kluczeCopilota.pytania(v.rozmowaId) });
-      /* Pomiar TAK, oś rozmowy NIE. Każde wywołanie kosztuje i ma stanąć
-         w rachunku. Zapisany szkic Copilota zostaje bez zmian, bo nowa
-         wersja żyje w wymianie i w polu agenta. */
       qc.invalidateQueries({ queryKey: kluczeCopilota.pomiar });
     },
   });

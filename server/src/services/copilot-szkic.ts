@@ -866,8 +866,8 @@ export type WynikSit =
 
 /**
  * Sita szkicu, czyli wszystko, co stoi między odpowiedzią modelu a tekstem
- * dla klienta. Czysta funkcja: szkic na kliknięcie i poprawka z dopytania
- * przechodzą te same sita, więc stoją raz, a nie w dwóch kopiach.
+ * dla klienta. Czysta funkcja, bo sita mają się dać sprawdzić bez dostawcy
+ * modelu i bez bazy.
  *
  * `material` to fakty i wątek. Odczyty zdjęć i wyniki narzędzi dokleja ta
  * funkcja, bo stają się materiałem dopiero po sprawdzeniu tożsamości zdjęć.
@@ -911,7 +911,7 @@ export function sitaSzkicu(s: SzkicSurowy, m: {
   return { ok: true, tresc: bezZnacznikow(s.tresc), twierdzenia };
 }
 
-/** Zdanie dla agenta przy szkicu na kliknięcie. Poprawka z dopytania ma własne. */
+/** Zdanie dla agenta, gdy sito odrzuciło szkic: mówi, co poszło nie tak, bez treści szkicu. */
 function zdanieOdrzucenia(w: { kod: KodSita; lista: string[] }, znakow: number): string {
   switch (w.kod) {
     case "zdjecie_spoza_listy":
@@ -1052,8 +1052,8 @@ export async function ulozSzkic(
     throw new Error("Maskowanie nie oczyściło rozmowy — nic nie wyszło do dostawcy");
   }
 
-  /* NARZĘDZIA KARTOTEKI: szkic
-     sięga do bazy jak dopytanie. Bez zapisu do sprawy, a jedyny odczyt
+  /* NARZĘDZIA KARTOTEKI: szkic sięga do bazy, bo klient pyta o towar spoza
+     faktów. Bez zapisu do sprawy, a jedyny odczyt
      sieciowy to link oferty po sygnaturze; granica stoi w `copilot-narzedzia`.
      Przełącznik zostaje, bo każda runda to żądanie. */
   const narzedzia = config.copilot.szkicNarzedzia ? zestawNarzedzi(subiekt) : undefined;

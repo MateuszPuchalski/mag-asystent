@@ -219,6 +219,11 @@ którym cytują je komentarze w kodzie.
 
 ### Copilot: co wychodzi do dostawcy modelu
 
+**Dopytania Copilota już nie ma (@wydanie).** Obsługę prowadzi agent,
+a człowiek zatwierdza, więc rozmowa agenta z modelem przy szkicu zniknęła.
+Zasady niżej o dopytaniu opisują stare wiersze `copilot_wejscie`
+i `copilot_pytanie`, które zostają w bazie.
+
 Copilot jest wyłączony domyślnie. Bez `COPILOT_MODE=anthropic` i bez klucza
 z firmy nie wychodzi ani jeden znak. Klasyfikacja nie pisze do klienta.
 

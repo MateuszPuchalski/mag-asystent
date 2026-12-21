@@ -325,7 +325,9 @@ export interface MojaSprawa {
 /**
  * Wszystko, co prowadzi jedna osoba — kolejki jedną listą (S4 spoiwa).
  * Sprawy klienta (S6) dokłada do niej `mojaLista`
- * w `prowadzenie-klienta.ts` i to ją woła trasa „Moje”, nie tę funkcję.
+ * w `prowadzenie-klienta.ts`. Ekranu „Moje” nie ma, a obie funkcje zostają
+ * bez trasy celowo: właściciel ma zdecydować, gdzie pokazać sprawy
+ * z mijającym terminem.
  *
  * ODCZYT Z DWÓCH ZAPYTAŃ, nie piąta kolejka i nie nowa tabela. Kliknięcie
  * prowadzi na ekran właściwy dla rodzaju sprawy, bo to tam stoją jej bramki.

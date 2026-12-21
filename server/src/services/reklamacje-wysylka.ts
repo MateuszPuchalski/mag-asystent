@@ -20,8 +20,7 @@ import { przypomnieniaZFaktow } from "./przypomnienia-automatu.js";
       wysyłamy żądanie, o którym z góry wiadomo, że wróci z 409.
    2. BRAK BRAMKI WŁAŚCICIELA. `prowadzi` to ZNACZNIK trzymający imię tekstem,
       nie `assigned_user_id`, a `stempelProwadzi` jest przełącznikiem. Cudza
-      sprawa nie blokuje odpowiedzi — reklamacja nie ma też uchwytu obecności,
-      bo nie ma szyny zdarzeń.
+      sprawa nie blokuje odpowiedzi.
    3. ŚWIEŻOŚĆ LICZY SIĘ OD OSTATNIEJ NIE NASZEJ wiadomości, a nie od
       „przychodzącej": `reklamacja_wiadomosc` nie ma kolumny kierunku, ma rolę
       autora. Doradca Allegro (`ADMIN`) odpisał w 61 sprawach na 100 w sondzie

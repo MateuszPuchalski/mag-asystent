@@ -315,8 +315,6 @@ export function Os({
       ? <article key={w.id} className="ml-6 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-3">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-800">
             <Lock size={12} />NOTATKA WEWNĘTRZNA · {w.autor}
-            {w.wzmianki?.length ? <span className="font-normal">
-              · dla: {w.wzmianki.map((m) => m.name).join(", ")}</span> : null}
           </div>
           <p className="mt-1 whitespace-pre-wrap text-tresc">{w.tresc}</p>
         </article>

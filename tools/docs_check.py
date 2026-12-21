@@ -55,6 +55,8 @@ ALLOWED_MISSING = {
     # swoje zadanie. CHANGELOG nazywa je, bo opisuje wydania z ich czasu.
     "docs/projekt-widokow-jeden-front/",
     "docs/projekt-widokow-biuro/",
+    # Makiety skrzynki sprzed uproszczenia panelu dla agenta.
+    "docs/projekt-widokow/Main.dc.html",
     "docs/porownanie-asystent.md",
 }
 

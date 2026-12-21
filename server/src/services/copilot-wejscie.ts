@@ -7,7 +7,7 @@ import type { ZdjecieZBramki } from "./copilot-zdjecia.js";
 import type { WynikWywolania } from "./copilot-narzedzia.js";
 
 /* ── Wejście Copilota: zestaw testowy na 90 dni ──────────────────────────────
-   Decyzja właściciela: szkic i dopytanie zostawiają DOKŁADNIE to, co poszło
+   Decyzja właściciela: szkic zostawia DOKŁADNIE to, co poszło
    do dostawcy modelu, i surową odpowiedź przed sitami. Z tego powstanie zestaw
    do porównania instrukcji i modeli przed wydaniem. Księga mówi, ile wywołanie
    kosztowało i czy wyszło, ale tej samej sprawy drugi raz z niej nie puścisz.
@@ -16,10 +16,11 @@ import type { WynikWywolania } from "./copilot-narzedzia.js";
    i `szkicWejscie` muszą być `TrescBezpieczna`, `fakty` muszą być
    `FaktyBezpieczne`: surowego tekstu kompilator tam nie wpuści.
    `wyjscie`, `historia` i `pytanie` przyjmą WSZYSTKO. Że `wyjscie` niesie
-   odpowiedź sprzed odmaskowania, pilnuje test „dopytanie zapisuje
-   ZAMASKOWANE pole” w `copilot-wejscie.test.ts`. Pytanie agenta idzie do
-   dostawcy bez maskowania z zasady (powód w `copilot-pytania`), więc stoi
-   tu tak, jak poszło.
+   odpowiedź sprzed sit i odmaskowania, pilnuje test „udany szkic zostawia
+   wejście” w `copilot-wejscie.test.ts`. Pola `pytanie`, `szkicWejscie`
+   i `historia` wypełniały tylko stare wiersze rozmowy z Copilotem. Dziś nikt
+   ich nie ustawia, ale kolumny i odczyt zostają, bo tamte wiersze żyją do
+   końca retencji.
 
    Zdjęcia w kolumnie `zdjecia` bez bajtów i bez nazw plików. Nazwa bywa
    daną osobową, a bajty to piksele, których nie zamaskujemy. Nazwy zostają
@@ -59,15 +60,15 @@ export interface WpisWejscia {
   fakty: FaktyBezpieczne;
   zdjecia: readonly ZdjecieZBramki[];
   wynikiNarzedzi?: readonly WynikWywolania[] | null;
-  /** Dopytanie: pytanie agenta, jak poszło do dostawcy. Bez zamka w typie. */
+  /** Stare wiersze: pytanie agenta, jak poszło do dostawcy. Dziś nikt go nie ustawia. */
   pytanie?: string | null;
-  /** Dopytanie: tekst pola po maskowaniu. Tylko ta wersja ma tu wstęp. */
+  /** Stare wiersze: tekst pola po maskowaniu. Tylko ta wersja ma tu wstęp. */
   szkicWejscie?: TrescBezpieczna | null;
-  /** Dopytanie: historia wymian wysłana modelowi. Bez zamka w typie. */
+  /** Stare wiersze: historia wymian wysłana modelowi. Bez zamka w typie. */
   historia?: unknown;
   /**
    * Surowa odpowiedź przed sitami i przed odmaskowaniem; brak przy błędzie
-   * dostawcy. Bez zamka w typie: pilnuje go test dopytania, nie kompilator.
+   * dostawcy. Bez zamka w typie: pilnuje go test szkicu, nie kompilator.
    */
   wyjscie?: unknown;
   /** `ok` albo kod sita; brak, gdy sita nie miały czego sprawdzać. */
@@ -144,7 +145,7 @@ export interface WejscieSzkicu {
   wynikSit: string | null;
 }
 
-/** Zadania, które układają szkic na kliknięcie albo z taktu. Dopytanie ma inne wejście. */
+/** Zadania, które układają szkic na kliknięcie albo z taktu. Stare wiersze `pytanie` odpadają z filtra. */
 export const ZADANIA_SZKICU = ["szkic", "szkic_przed_praca"] as const;
 
 const lista = <T>(json: unknown): T[] => {

@@ -116,7 +116,7 @@ const dane = (kandydaci: unknown[]): OsRozmowy => ({
   rozmowa: {
     id: 4821, klient: "ogrodnik_janusz", ostatniaWiadomosc: "", ostatniaWiadomoscAt: "2026-10-04T07:43:00.000Z",
     ostatniaOdKlienta: true, nieprzeczytana: false, wlascicielId: null, wlasciciel: null, wersja: 3,
-    status: "waiting_for_us", odlozoneDo: null, poTerminie: false, podziekowal: false, oglada: null,
+    status: "waiting_for_us", odlozoneDo: null, poTerminie: false, podziekowal: false,
     priorytet: "normalny", czekaOdMs: null, reklamacyjna: false, nowychOdOdpowiedzi: 1, zadanieWToku: false,
     kopilot: { kategoria: "PRODUCT_QUESTION", dodatkowe: [], zrodlo: "MODEL", status: "SUCCESS",
       nieaktualna: false, kategoriaCzlowieka: null },

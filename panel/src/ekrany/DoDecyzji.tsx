@@ -3,17 +3,14 @@ import { Link } from "react-router-dom";
 import {
   AlertTriangle, Barcode, ChevronRight, CircleCheck, Inbox, ListChecks, MessageSquareReply,
   FlaskConical, Package, PackageSearch, PlugZap, ShieldQuestion, Truck, Undo2,
-  ClipboardList, AtSign, Briefcase, PackageX, ExternalLink,
+  ClipboardList, PackageX, ExternalLink,
 } from "lucide-react";
 import {
   useDoDecyzji, useKlientPowiadomiony, type AkcjaDecyzji, type Obszar, type PozycjaDecyzji, type ZrodloDecyzji,
 } from "../api/decyzje";
-import { useMojeSprawy, useWzmianki } from "../api/rozmowy";
 import { useSledzDosylkeZwrotu } from "../api/zwroty";
 import type { DosylkaZalozona } from "../api/typy";
 import { Blad, FiltrSegmentowy, Karta, NaglowekSekcji, Przycisk, Pusto, wiek } from "../ui";
-import { Moje, widoczneSprawy } from "./Moje";
-import { Wzmianki } from "./Wzmianki";
 
 /* ── DO DECYZJI — ekran startowy biura ─────────────────────────────────────
    Cel biura z `docs/obsluga-klienta.md` §7: rozstrzyga to, czego hala nie
@@ -24,7 +21,7 @@ import { Wzmianki } from "./Wzmianki";
    decyzji: wyjątek dostawy rozstrzyga się przy fakturze i jej zdjęciach,
    reklamację przy czacie z kupującym. Przycisk „uznaj" na tej liście
    kazałby decydować bez dowodów — a to jest dokładnie to, czego biuro
-   robić nie powinno. Ta sama zasada co w „Moje".
+   robić nie powinno.
 
    DWA WYJĄTKI, decyzją właściciela. Pierwszy:
    „Śledź dosyłkę” przy odmowie złożonej w panelu Allegro. Decyzja już zapadła —
@@ -80,8 +77,7 @@ function Wiek({ p }: { p: PozycjaDecyzji }) {
      a sama funkcja ma osiem innych wołających (alarm synchronizacji liczy minuty). */
   const godzin = Math.floor(ms / 3_600_000);
   const napis = godzin >= 1 && godzin < 24 ? `${godzin} godz.` : wiek(ms);
-  /* Czerwień TYLKO przy pilnym — kolor zapalany zawsze uczy go ignorować
-     (ta sama reguła co przy terminie w „Moje"). */
+  /* Czerwień TYLKO przy pilnym — kolor zapalany zawsze uczy go ignorować. */
   return <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-bold tabular-nums ${
     p.pilne ? "bg-red-100 text-ranga-zle" : "bg-slate-100 text-slate-600"}`}
     title={p.pilne ? "Termin minął albo mija" : "Od kiedy czeka"}>{napis}</span>;
@@ -219,13 +215,12 @@ function WierszBraku({ p, akcja, onZalozona }: {
 }
 
 /* ── JEDNA LISTA „DO ZROBIENIA" ─────────────────────────────────────────────
-   „Do decyzji", „Moje" i „Wzmianki" odpowiadają na to samo pytanie — co mam
-   teraz zrobić — więc stoją jedna pod drugą, nie w trzech zakładkach:
-   najpierw to, o co prosi człowiek, potem moje sprawy, na końcu decyzje biura.
+   Ekran odpowiada na jedno pytanie: co czeka na decyzję biura. Spraw
+   prowadzonych i wzmianek tu nie ma, bo pracę na sprawach prowadzi agent,
+   a człowiek rozstrzyga to, czego agent rozstrzygnąć nie może.
 
-   TO DALEJ SĄ TRZY ODCZYTY, nie piąta kolejka. Każda sekcja czyta swoją trasę
-   i prowadzi na ekran, gdzie sprawę się załatwia; wspólnego statusu nie ma.
-   Pusta sekcja zajmuje jedną linijkę, więc nie spycha decyzji pod krawędź. */
+   TO JEST ODCZYT, nie kolejna kolejka. Wiersz prowadzi na ekran, gdzie
+   sprawę się załatwia; wspólnego statusu nie ma. */
 export function DoDecyzji() {
   const dane = useDoDecyzji();
   const [filtr, setFiltr] = useState<Filtr>("wszystko");
@@ -245,48 +240,12 @@ export function DoDecyzji() {
     .filter((p) => filtr === "wszystko" || p.obszar === filtr);
   const l = dane.data?.liczniki;
 
-  /* ── PUSTE SEKCJE JEDNĄ LINIJKĄ ───────────────────────────────────────
-     Dwie puste karty z nagłówkiem zabierałyby 170 px tylko po to, żeby
-     powiedzieć „nic". Pusta sekcja schodzi do jednej linijki nad decyzjami;
-     pełna wraca w swoim kształcie.
-
-     Te same zapytania co w sekcjach, więc żadnego żądania więcej. Sekcja
-     wczytywana albo z błędem zostaje pełna: błąd ma być widać, a „pusto"
-     przed odpowiedzią serwera byłoby nieprawdą. */
-  const wzmianki = useWzmianki();
-  const mojeSprawy = useMojeSprawy();
-  const [historiaWzmianek, setHistoriaWzmianek] = useState(false);
-  const odhaczonych = (wzmianki.data?.wzmianki ?? []).filter((w) => w.odhaczona).length;
-  const wzmiankiPuste = wzmianki.isSuccess && !historiaWzmianek
-    && (wzmianki.data.wzmianki ?? []).every((w) => w.odhaczona);
-  const mojePuste = mojeSprawy.isSuccess && widoczneSprawy(mojeSprawy.data).length === 0;
-
   /* Własny scroller — jak w Zadaniach; rama panelu nie przewija za ekrany.
 
      BEZ TYTUŁU „Do zrobienia", bo powtarzałby podświetloną zakładkę tuż
-     nad nim.
-
-     TRZY SEKCJE, JEDEN NAGŁÓWEK. Wszystkie trzy biorą `NaglowekSekcji`
-     i licznik po kropce, jak „Zawartość · 4" w koszu. Oko czyta jeden wzór
-     zamiast trzech. */
+     nad nim. Nagłówek sekcji bierze `NaglowekSekcji` i licznik po kropce,
+     jak „Zawartość · 4" w koszu. */
   return <div className="space-y-4 lg:h-full lg:overflow-y-auto">
-    {(wzmiankiPuste || mojePuste) && <div data-puste-sekcje=""
-      className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-slate-600">
-      {wzmiankiPuste && <span className="flex flex-wrap items-center gap-x-1.5">
-        <AtSign size={14} aria-hidden /><b className="text-slate-800">Wspomniano o mnie</b>
-        · {odhaczonych ? "wszystko odhaczone" : "nikt Cię nie wzmiankował"}
-        {/* Historia to dowód „pisałam ci o tym w środę" — zostaje o jedno
-            kliknięcie, jak w pełnej sekcji. */}
-        {odhaczonych > 0 && <button type="button" onClick={() => setHistoriaWzmianek(true)}
-          className="min-h-6 underline underline-offset-2 hover:text-slate-900">
-          pokaż odhaczone ({odhaczonych})</button>}
-      </span>}
-      {mojePuste && <span className="flex items-center gap-x-1.5">
-        <Briefcase size={14} aria-hidden /><b className="text-slate-800">Moje sprawy</b>
-        · nic nie prowadzisz</span>}
-    </div>}
-    {!wzmiankiPuste && <Wzmianki zHistoriaNaStart={historiaWzmianek} />}
-    {!mojePuste && <Moje />}
     <Karta className="overflow-hidden p-0" role="region" aria-label="Do decyzji biura">
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2">
         <NaglowekSekcji jako="h3" ikona={<ListChecks size={14} />} className="mr-auto">

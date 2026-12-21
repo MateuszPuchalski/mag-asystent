@@ -120,7 +120,7 @@ czterech właścicieli danych i to jest cecha, nie usterka.
 **Zabrania** wspólnego statusu przepisanego z kolejek i ręcznego scalania
 spraw (blizny 0.130.0 i 0.140.0). Sprawa klienta z S6 nie łamie tego punktu:
 nie przepisuje statusu i nie scala bez klucza. **Pilnują**
-`droga-klienta.test.ts` (droga zakupu i „Moje" niczego nie zapisują) oraz
+`droga-klienta.test.ts` (droga zakupu i lista spraw prowadzącego niczego nie zapisują) oraz
 test „odczyty niczego nie zapisują" w `prowadzenie-klienta.test.ts`.
 
 ## Spoiwo — sześć kroków
@@ -161,7 +161,13 @@ fakcie. Dwie prawdy rozjeżdżają się przy pierwszej poprawce jednej z nich.
 
 ### S4. Jedno „Moje" dla trzech kolejek i spraw klienta
 
-`/obsluga/moje` składa rozmowy, reklamacje, dyskusje i sprawy klienta tej
+> **Usunięte (@wydanie): ekran „Moje” i trasa `/api/obsluga/moje`**, bo
+> obsługę prowadzi agent, a człowiek zatwierdza. Lista spraw z terminem nie
+> ma dziś ekranu. Gdzie ją pokazać, zdecyduje właściciel; ta decyzja jest
+> otwarta. Do tego czasu `mojaLista` i `mojeSprawy` zostają w serwisach bez
+> wołającego, z testami. Niżej „Moje” znaczy tę listę, nie ekran.
+
+Lista składa rozmowy, reklamacje, dyskusje i sprawy klienta tej
 osoby. Zwrotu tam NIE MA, bo zwrot nie ma prowadzącego; kolumn `prowadzi_*`
 w `zwrot_klienta` nikt nie pisze. Sprawy scala `mojaLista`
 w `services/prowadzenie-klienta.ts`, bo `droga-klienta.ts` nie może znać
@@ -175,7 +181,7 @@ przycisku. Kolejność ma cztery piętra:
 
 Przy równym terminie wygrywa kolejka, bo jej termin stawia Allegro albo
 ustawa. Pilnuje test kolejności „Moje" w `prowadzenie-klienta.test.ts`.
-Tożsamość idzie z sesji — test „sprawa klienta na „Moje"…" w `skrzynka.test.ts`.
+Tożsamość przychodzi jako argument; trasy, która brałaby ją z sesji, dziś nie ma.
 
 ### S5. Miara eskalacji
 
@@ -206,6 +212,11 @@ droga nie działa.
 
 ### S6. Sprawa klienta i jej zakończenie
 
+> **Usunięte (@wydanie): ekran „Moje”**, bo obsługę prowadzi agent, a człowiek
+> zatwierdza. Sprawę niesie dziś profil i historia klienta. Gdzie stanie
+> lista spraw z mijającym terminem, zdecyduje właściciel (S4). „Moje” niżej
+> znaczy listę `mojaLista`, która dziś nie ma ekranu.
+
 **Powód.** Jedna osoba w biurze prowadzi braki towaru, kontakt z klientem
 i reklamacje. Jej listą zadań były powiadomienia Allegro w Gmailu. **Kluczem
 jest klient, nie zamówienie**: pytanie o dobór przychodzi przed zamówieniem,
@@ -222,7 +233,7 @@ scalania. Tabela `klient_prowadzenie` ma wiersz na login, a regułę niesie
 sprawę. Termin leży najdalej sześćdziesiąt dni naprzód, bo na dostawcę czeka
 się tygodniami. „Zakończ sprawę" cofa przez osiem sekund pasek „Cofnij".
 Prowadzącym zostaje autor pierwszego ruchu, a „Przejmij" widać przy cudzej
-sprawie w toku. Karta stoi na profilu, a sprawę niosą też „Moje" i historia
+sprawie w toku. Karta stoi na profilu, a sprawę niesie też historia
 klienta.
 
 **Zapis sprawdza świeżość.** Każdy zapis niesie numer wersji i odcisk faktów
@@ -245,8 +256,8 @@ ignorować.
 **Obudzenie liczy się przy odczycie, bez tickera.** Wiersz trzyma odcisk
 faktów z ostatniego ruchu człowieka, a „nowe" to różnica z odciskiem teraz.
 Ticker, który raz nie wstanie, zostawiłby sprawę uśpioną na zawsze. Okno
-obudzenia to trzydzieści dni od zakończenia, bo „Moje" liczy odcisk co 30
-sekund. Miesiąc mieści ustawowe 14 dni i drogę paczki.
+obudzenia to trzydzieści dni od zakończenia, bo lista „Moje" liczy odcisk
+przy każdym odczycie. Miesiąc mieści ustawowe 14 dni i drogę paczki.
 
 **Odcisk liczy sztuki, nie daty Allegro**, bo część dat nadpisuje każda
 synchronizacja. Wiadomość idzie po NASZYM czasie wstawienia, a znacznik bez
@@ -273,7 +284,7 @@ zamówienia pytania nie gasi, bo zwrot wymiany stoi otwarty. Doba jest
 lokalna, a na czerwono stoi tylko „po terminie".
 
 **Pilnują** `prowadzenie-klienta.test.ts`, `spoiwo.test.ts`,
-`skrzynka.test.ts`, w panelu `ProfilKlienta.test.tsx`, `Moje.test.tsx`
+`skrzynka.test.ts`, w panelu `ProfilKlienta.test.tsx`
 i `Klient.test.tsx`. Dosyłkę pilnują `dosylka.test.ts`,
 `dosylka-opis.test.ts`, `zwroty.test.ts` i `zwrot-pieniedzy.test.ts`.
 
@@ -296,8 +307,8 @@ Zwrot przy wymianie nie zasłania dosyłki, jak przy podpowiedzi zakończenia.
 Zakończenie wymaga pustych kolejek i faktu z tabeli wyżej po ostatnim ruchu
 człowieka.
 
-Propozycję widać w profilu (`krokAutomatu`) i przy wierszu sprawy
-na „Moje”. Każdy krok i każde zakończenie zamraża ją w dzienniku pod kluczem
+Propozycję widać w profilu (`krokAutomatu`). Wiersz listy „Moje” też ją
+niesie, ale lista nie ma dziś ekranu. Każdy krok i każde zakończenie zamraża ją w dzienniku pod kluczem
 `automat`, z rodzajem, terminem i wersją reguł. Pomiar `zgodnoscKrokow` jedzie
 do Analizy w odpowiedzi kolejki reklamacji (`krokiAutomatu`). Liczy ruchy,
 zakończenia i terminy człowieka z tej samej doby co automatu.

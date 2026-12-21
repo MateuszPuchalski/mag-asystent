@@ -128,8 +128,8 @@ export function sprawyZestawu(
     ORDER BY id LIMIT 1`);
   /* Ostatnia ocena po tym szkicu, a przed następnym szkicem rozmowy, który
      przeszedł sita. Tylko taki szkic zastępuje poprzedni i kasuje jego ocenę.
-     Dopytanie i szkic odrzucony sitem okna nie zamykają: po nich agent dalej
-     ocenia ten sam tekst. */
+     Szkic odrzucony sitem i stare wiersze innych zadań okna nie zamykają:
+     po nich agent dalej ocenia ten sam tekst. */
   const zadania = ZADANIA_SZKICU.map((z) => `'${z}'`).join(",");
   const ocena = database.prepare(`SELECT json_extract(payload,'$.ocena') AS ocena FROM events
     WHERE type='copilot_szkic_ocena' AND json_valid(payload)

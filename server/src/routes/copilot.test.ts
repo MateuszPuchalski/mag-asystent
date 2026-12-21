@@ -87,7 +87,7 @@ test("hala nie widzi Copilota — bramka stoi też na odczycie", async () => {
   }
 });
 
-/* ── Umowa: PIĘĆ tras zapisu ─────────────────────────────────────────────
+/* ── Umowa: CZTERY trasy zapisu ──────────────────────────────────────────
    Licznik jest umową, jak przy zwrotach. Każdy nowy zapis podnosi liczbę
    i dostaje zdanie uzasadnienia.
 
@@ -108,20 +108,16 @@ test("hala nie widzi Copilota — bramka stoi też na odczycie", async () => {
    CZWARTA to werdykt agenta o szkicu: wstawił, zastąpił, odrzucił. Ten sam
    argument co przy drugiej — bez niej „szkic z AI" byłby kosztem bez miary.
 
-   PIĄTA (0.332.0) to dopytanie: trasa produkuje tekst DLA AGENTA i celowo
-   nie ma sit szkicu, więc wspólna trasa z trzecią musiałaby wybrać jedno
-   zachowanie dla dwóch różnych rzeczy.
-
    Szkic nie zapisuje niczego poza sobą: ani danych maszyny, ani par części.
    Dlatego nie ma tras na ich los. */
-test("Copilot ma PIĘĆ tras zapisu", async () => {
+test("Copilot ma CZTERY trasy zapisu", async () => {
   const zrodlo = fs.readFileSync(new URL("./copilot.ts", import.meta.url), "utf8");
   const posty = zrodlo.match(/app\.post[<(]/g) ?? [];
-  assert.equal(posty.length, 5, `tras POST jest ${posty.length}, a umowa mówi o pięciu`);
-  for (const slowo of ["klasyfikacja", "korekta", "ocena", "szkic", "pytanie"]) {
+  assert.equal(posty.length, 4, `tras POST jest ${posty.length}, a umowa mówi o czterech`);
+  for (const slowo of ["klasyfikacja", "korekta", "ocena", "szkic"]) {
     assert.equal(zrodlo.includes(slowo), true, `brak trasy ${slowo}`);
   }
-  for (const nie of ["/:id/dane", "/pasowanie", "pasowania/:nr"]) {
+  for (const nie of ["/:id/dane", "/pasowanie", "pasowania/:nr", "copilot/pytani"]) {
     assert.equal(zrodlo.includes(nie), false, `trasa ${nie} wróciła`);
   }
 });
@@ -197,27 +193,6 @@ test("wyłączony Copilot nie układa szkicu i nie wychodzi do sieci", async () 
   assert.match(r.json<{ error: string }>().error, /COPILOT_MODE|wertis\.env/);
   assert.equal(liczba("copilot_wywolanie"), 0, "odmowa nie ma prawa nic kosztować");
   assert.equal(liczba("szkic_copilota"), 0);
-});
-
-/* Dopytanie ze zdjęciami agenta ma WŁASNY limit ciała. Globalne 6 MiB
-   odrzuciłoby kodem 413 już jedno zdjęcie z telefonu, zanim serwis zdążyłby
-   powiedzieć zdaniem, czemu. Tutaj ciało przechodzi i dochodzi do bramki
-   „wyłączony", a ta sama treść na trasie szkicu dalej odpada na 6 MiB. */
-test("dopytanie przyjmuje ciało ponad globalne 6 MiB, reszta tras nie", async () => {
-  const b = login("biuro", "Ala");
-  const ciezkie = { rozmowaId: rozmowa, pytanie: "Co na kartce?",
-    zdjecia: [{ nazwa: "kartka.jpg", dane: "A".repeat(7 * 1024 * 1024) }] };
-  const pytanie = await app.inject({
-    method: "POST", url: "/api/obsluga/copilot/pytanie", headers: b.naglowki, payload: ciezkie,
-  });
-  assert.equal(pytanie.statusCode, 400, "ciało doszło do trasy, a ta odmówiła zdaniem");
-  assert.match(pytanie.json<{ error: string }>().error, /wertis\.env/);
-
-  const szkic = await app.inject({
-    method: "POST", url: "/api/obsluga/copilot/szkic", headers: b.naglowki, payload: ciezkie,
-  });
-  assert.equal(szkic.statusCode, 413, "globalny limit dalej stoi na pozostałych trasach");
-  assert.equal(liczba("copilot_wywolanie"), 0);
 });
 
 test("ocena szkicu bez szkicu odmawia zdaniem", async () => {

@@ -151,7 +151,7 @@ function LiniaSprawy({ login, sprawa: s }: { login: string; sprawa: SprawaKlient
     <span className="min-w-0">
       {s.stan === "w_toku"
         ? <>Sprawa klienta: {s.krok} · {termin(s.krokDo)}
-            {/* Czerwień wyłącznie po terminie — jak na profilu i w „Moje". */}
+            {/* Czerwień wyłącznie po terminie — jak na profilu. */}
             {s.poTerminie && <b className="text-ranga-zle"> po terminie</b>}
             {s.prowadzi && ` · prowadzi ${s.prowadzi}`}
             {dosylka && <> · <span className={barwaTonu(dosylka.ton)}>{dosylka.opis}</span></>}</>

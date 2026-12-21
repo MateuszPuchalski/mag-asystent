@@ -4,9 +4,20 @@ tytul: mniej w panelu — usunięte funkcje pracy ręcznej, które przejmuje age
 ---
 
 **Ekran startowy bez „Moje" i „Wzmianek".** Obsługę prowadzi agent, a człowiek
-zatwierdza, więc znikają też obecność przy rozmowie, znak prowadzącego,
-dialog przejęcia rozmowy i pomiar tarcia w skrzynce.
+zatwierdza, więc z panelu znikają też obecność przy rozmowie, znak
+prowadzącego i dialog przejęcia rozmowy.
 
-Z repo schodzą jednorazowe skrypty (inwentarz, sondy Jeva, Sellasist
-i załącznika, pomiar identyfikatorów, reset i sprzątanie zwrotów) oraz
-makiety `docs/projekt-widokow/`.
+**Odpowiedź w cudzej rozmowie przechodzi.** Wysyłka nie odbija się już od
+tego, że rozmowę prowadzi ktoś inny. Konflikt świeżości zostaje.
+
+**Bez „Dopytaj Copilota".** Szkic agenta poprawia się w polu albo oceną dla
+agenta.
+
+Automat wysyłki na żywo traci dwa warunki pominięcia: „ktoś siedzi przy
+rozmowie" i „dopytanie nowsze niż szkic". Pierwszego nikt już nie melduje,
+drugiego nie ma. Zapisany szkic człowieka dalej wstrzymuje automat.
+
+Pomiar tarcia zostaje, bo liczy gotowość kategorii do autowysyłki. Tabele
+usuniętych funkcji zostają w bazie. Z repo schodzą jednorazowe skrypty
+(inwentarz sprzed cięcia obsługi, pomiar identyfikatorów) i makiety
+`docs/projekt-widokow/`.

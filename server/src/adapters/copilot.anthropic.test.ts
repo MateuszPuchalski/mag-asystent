@@ -2,10 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Anthropic from "@anthropic-ai/sdk";
 import {
-  _ustawKlienta, nadawcaAnthropic, nadawcaKlasyfikacjiZ, nadawcaPytaniaAnthropic, nadawcaSzkicuAnthropic,
-  PROMPT_DOPYTANIA, PROMPT_SZKICU, SUFIT_RUND_NARZEDZI, SUFIT_RUND_SZKICU, wspieraWysilek,
+  _ustawKlienta, nadawcaAnthropic, nadawcaKlasyfikacjiZ, nadawcaSzkicuAnthropic,
+  PROMPT_SZKICU, SUFIT_RUND_SZKICU, wspieraWysilek,
 } from "./copilot.anthropic.js";
-import type { KontekstPytania } from "../services/copilot-pytania.js";
 import type { WynikNarzedzia, ZestawNarzedzi } from "../services/copilot-narzedzia.js";
 import {
   BladKluczaCopilota, BladLacznosciCopilota, BladLimituCopilota,
@@ -224,22 +223,17 @@ test("schemat i instrukcja szkicu nie znają danych doboru ani pasowania", async
   }
 });
 
-/* ── Pętla narzędzi dopytania ─────────────────────────────────────
+/* ── Pętla narzędzi ─────────────────────────────────────────────────────────
    Atrapa klienta oddaje CIĄG odpowiedzi, jak dostawca w kolejnych rundach.
    Sprawdzamy to, czego nie sprawdzi test serwisu z atrapą nadawcy: że wyniki
    narzędzi wracają do modelu w jednej wiadomości, że zdanie wstępu przed
    wywołaniem nie wywraca parsowania, że tokeny sumują się po rundach i że
    sufit rund kończy pętlę wymuszoną odpowiedzią.                          */
 
-const ODPOWIEDZ = JSON.stringify({ odpowiedz: "Pasuje do MS 230.", twierdzenia: [], szkic: null });
+const SZKIC = JSON.stringify({
+  tresc: "Pasuje (N1).", uzyteFakty: ["N1"], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [],
+});
 const zuzycieRundy = { input_tokens: 100, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 50 };
-
-function kontekstPytania(narzedzia: ZestawNarzedzi | null): KontekstPytania {
-  return {
-    watek: TRESC, fakty: FAKTY, zdjecia: [], szkic: null, historia: [],
-    pytanie: "Pasuje do MS 230?", narzedzia,
-  };
-}
 
 function atrapaNarzedzi() {
   const wywolania: Array<{ nazwa: string; wejscie: unknown }> = [];
@@ -268,7 +262,7 @@ function klientSekwencja(odpowiedzi: Array<(p: Record<string, unknown>) => Recor
   return zadania;
 }
 
-test("dopytanie: wynik narzędzia wraca do modelu, a wstęp przed wywołaniem nie wywraca parsowania", async () => {
+test("wynik narzędzia wraca do modelu, a wstęp przed wywołaniem nie wywraca parsowania", async () => {
   const { zestaw, wywolania } = atrapaNarzedzi();
   const zadania = klientSekwencja([
     () => ({
@@ -279,11 +273,11 @@ test("dopytanie: wynik narzędzia wraca do modelu, a wstęp przed wywołaniem ni
       ],
     }),
     () => ({ stop_reason: "end_turn", model: "claude-opus-5", usage: zuzycieRundy,
-      content: [{ type: "text", text: ODPOWIEDZ }] }),
+      content: [{ type: "text", text: SZKIC }] }),
   ]);
   try {
-    const o = await nadawcaPytaniaAnthropic(kontekstPytania(zestaw));
-    assert.equal(o.tresc, "Pasuje do MS 230.");
+    const o = await nadawcaSzkicuAnthropic(TRESC, FAKTY, [], zestaw);
+    assert.equal(o.tresc, "Pasuje (N1).");
     assert.deepEqual(wywolania, [{ nazwa: "karta_towaru", wejscie: { zapytanie: "GAZ-1" } }]);
     assert.deepEqual(o.narzedzia, [{ nazwa: "karta_towaru", argument: "GAZ-1", znakow: 23 }]);
     assert.deepEqual([o.zuzycie.wej, o.zuzycie.wyj, o.zuzycie.cacheOdczyt], [200, 20, 100], "suma z obu rund");
@@ -304,7 +298,7 @@ test("dopytanie: wynik narzędzia wraca do modelu, a wstęp przed wywołaniem ni
 /* Narzędzie z odczytem Allegro odpowiada dopiero po żądaniu. Pętla bez
    `await` wysłałaby modelowi obietnicę zamiast treści, a numery N# rozjechałyby
    się z kolejnością wywołań. */
-test("dopytanie: wynik narzędzia asynchronicznego trafia do następnej rundy, po kolei", async () => {
+test("wynik narzędzia asynchronicznego trafia do następnej rundy, po kolei", async () => {
   const kolejnosc: string[] = [];
   const zestaw: ZestawNarzedzi = {
     definicje: atrapaNarzedzi().zestaw.definicje,
@@ -325,10 +319,10 @@ test("dopytanie: wynik narzędzia asynchronicznego trafia do następnej rundy, p
       ],
     }),
     () => ({ stop_reason: "end_turn", model: "claude-opus-5", usage: zuzycieRundy,
-      content: [{ type: "text", text: ODPOWIEDZ }] }),
+      content: [{ type: "text", text: SZKIC }] }),
   ]);
   try {
-    await nadawcaPytaniaAnthropic(kontekstPytania(zestaw));
+    await nadawcaSzkicuAnthropic(TRESC, FAKTY, [], zestaw);
     assert.deepEqual(kolejnosc, ["A", "B"], "wywołania idą po kolei, nie naraz");
     const druga = zadania[1]!.messages as Array<{ role: string; content: unknown }>;
     const wyniki = druga[2]!.content as Array<Record<string, unknown>>;
@@ -340,40 +334,12 @@ test("dopytanie: wynik narzędzia asynchronicznego trafia do następnej rundy, p
   }
 });
 
-test("dopytanie: sufit rund kończy pętlę rundą bez narzędzi", async () => {
-  const { zestaw, wywolania } = atrapaNarzedzi();
-  const zadania = klientSekwencja([(p) => (p.tool_choice
-    ? { stop_reason: "end_turn", model: "m", usage: zuzycieRundy, content: [{ type: "text", text: ODPOWIEDZ }] }
-    : { stop_reason: "tool_use", model: "m", usage: zuzycieRundy,
-      content: [{ type: "tool_use", id: `tu_${Math.random()}`, name: "karta_towaru", input: { zapytanie: "X" } }] })]);
-  try {
-    const o = await nadawcaPytaniaAnthropic(kontekstPytania(zestaw));
-    assert.equal(o.tresc, "Pasuje do MS 230.");
-    assert.equal(wywolania.length, SUFIT_RUND_NARZEDZI, "tyle rund z narzędziami, ani jednej więcej");
-    assert.equal(zadania.length, SUFIT_RUND_NARZEDZI + 1);
-    assert.deepEqual(zadania.at(-1)!.tool_choice, { type: "none" });
-  } finally {
-    _ustawKlienta(null);
-  }
-});
-
-test("dopytanie bez zestawu nie dostaje żadnych narzędzi, także sieci", async () => {
-  const zadania = klientSekwencja([() => ({ stop_reason: "end_turn", model: "m", usage: zuzycieRundy,
-    content: [{ type: "text", text: ODPOWIEDZ }] })]);
-  try {
-    await nadawcaPytaniaAnthropic(kontekstPytania(null));
-    assert.equal(zadania[0]!.tools, undefined);
-  } finally {
-    _ustawKlienta(null);
-  }
-});
-
-test("dopytanie bez zestawu nie wysyła narzędzi, a ucięta odpowiedź niesie koszt rund", async () => {
+test("bez zestawu nie idą narzędzia, a ucięta odpowiedź niesie koszt rund", async () => {
   const zadania = klientSekwencja([() => ({
     stop_reason: "max_tokens", model: "m", usage: zuzycieRundy, content: [{ type: "text", text: "{\"tre" }],
   })]);
   try {
-    const e = await nadawcaPytaniaAnthropic(kontekstPytania(null)).then(() => null, (x: unknown) => x);
+    const e = await nadawcaSzkicuAnthropic(TRESC, FAKTY).then(() => null, (x: unknown) => x);
     assert.ok(e instanceof BladOdpowiedziCopilota);
     assert.equal((e as { zuzycie?: { wej: number } }).zuzycie?.wej, 100, "koszt uciętej rundy idzie do księgi");
     assert.equal("tools" in zadania[0]!, false);
@@ -383,13 +349,9 @@ test("dopytanie bez zestawu nie wysyła narzędzi, a ucięta odpowiedź niesie k
 });
 
 /* ── Pętla narzędzi szkicu ──────────────────────────────────────────────────
-   Szkic idzie tą samą pętlą co dopytanie, z niższym sufitem rund, bo układa
-   go też takt. Bez zestawu ma być dokładnie jedno żądanie bez `tools`, czyli
+   Sufit rund jest niski, bo szkic układa też takt. Bez zestawu ma być dokładnie jedno żądanie bez `tools`, czyli
    to, co szkic wysyłał przed narzędziami. */
 
-const SZKIC = JSON.stringify({
-  tresc: "Pasuje (N1).", uzyteFakty: ["N1"], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [],
-});
 
 test("szkic: sufit rund kończy pętlę rundą bez narzędzi, a koszt to suma rund", async () => {
   const { zestaw, wywolania } = atrapaNarzedzi();
@@ -450,136 +412,6 @@ test("szkic bez narzędzi: jedno żądanie bez tools i bez cache całości", asy
   }
 });
 
-/* Poprawka szkicu z dopytania przechodzi przez sita szkicu, a sito faktów
-   zna wyniki narzędzi tylko po numerze. Bez numeru model nie miałby czego
-   wpisać do `uzyteFakty`, a wersja oparta na kartotece wywracałaby się. */
-test("dopytanie: wynik narzędzia wraca z numerem N#, jak przy szkicu", async () => {
-  const { zestaw } = atrapaNarzedzi();
-  const zadania = klientSekwencja([
-    () => ({ stop_reason: "tool_use", model: "m", usage: zuzycieRundy,
-      content: [{ type: "tool_use", id: "tu_1", name: "karta_towaru", input: { zapytanie: "GAZ-1" } }] }),
-    () => ({ stop_reason: "end_turn", model: "m", usage: zuzycieRundy, content: [{ type: "text", text: ODPOWIEDZ }] }),
-  ]);
-  try {
-    const o = await nadawcaPytaniaAnthropic(kontekstPytania(zestaw));
-    const wyniki = (zadania[1]!.messages as Array<{ content: unknown }>)[2]!.content as Array<{ content: string }>;
-    assert.equal(wyniki[0]!.content, "[N1] Kartoteka GAZ-1: gaźnik");
-    assert.deepEqual(o.wynikiNarzedzi!.map((w) => [w.id, w.tresc]), [["N1", "Kartoteka GAZ-1: gaźnik"]],
-      "serwis dostaje czystą treść wyniku z numerem do sit");
-  } finally {
-    _ustawKlienta(null);
-  }
-});
-
-/* ── Poprawka szkicu w dopytaniu ─────────────────────────────────────────────
-   Model sam rozpoznaje pytanie i polecenie. Przy poleceniu oddaje CAŁĄ nową
-   wersję w `szkic`, przy pytaniu `null`. Instrukcja szkicu wchodzi bajt
-   w bajt, bo te same reguły formy obowiązują w tekście dla klienta. */
-
-/** Jedno żądanie dopytania z pełnym `output_config`, bez klonowania formatu. */
-async function zadanieDopytania(k: KontekstPytania, odpowiedz = ODPOWIEDZ) {
-  let wyslane: Record<string, unknown> | null = null;
-  _ustawKlienta({ messages: { create: async (p: Record<string, unknown>) => {
-    wyslane = p;
-    return { stop_reason: "end_turn", model: "m", usage: zuzycieRundy, content: [{ type: "text", text: odpowiedz }] };
-  } } } as unknown as Anthropic);
-  try {
-    const o = await nadawcaPytaniaAnthropic(k);
-    return { o, p: wyslane! as unknown as {
-      system: Array<{ text: string }>; max_tokens: number;
-      output_config: { format: { schema: { properties: Record<string, { anyOf?: Array<{ type?: string }> }> } } };
-      messages: Array<{ content: string }>;
-    } };
-  } finally {
-    _ustawKlienta(null);
-  }
-}
-
-test("dopytanie: schemat ma notkę, jej twierdzenia i szkic, który bywa null", async () => {
-  const { p } = await zadanieDopytania(kontekstPytania(null));
-  const pola = p.output_config.format.schema.properties;
-  assert.deepEqual(Object.keys(pola).sort(), ["odpowiedz", "szkic", "twierdzenia"]);
-  assert.ok(pola.szkic!.anyOf?.some((w) => w.type === "null"), "czyste pytanie nie ma wersji");
-  assert.equal(p.max_tokens, 10000,
-    "wyjście niesie cały szkic z odczytem do ośmiu zdjęć, a myślenie liczy się do sufitu");
-});
-
-test("dopytanie: instrukcja poprawia szkic i niesie instrukcję szkicu bajt w bajt", async () => {
-  const { p } = await zadanieDopytania(kontekstPytania(null));
-  const system = p.system[0]!.text;
-  assert.doesNotMatch(system, /NIE PRZEPISUJ SZKICU/);
-  assert.match(system, /wpisz do `szkic` CAŁĄ nową wersję/);
-
-  /* Instrukcję szkicu bierzemy z żądania szkicu, nie z kopii w teście. */
-  const zadania = klientSekwencja([() => ({ stop_reason: "end_turn", model: "m", usage: zuzycieRundy,
-    content: [{ type: "text", text: SZKIC }] })]);
-  try {
-    await nadawcaSzkicuAnthropic(TRESC, FAKTY);
-  } finally {
-    _ustawKlienta(null);
-  }
-  const instrukcjaSzkicu = (zadania[0]!.system as Array<{ text: string }>)[0]!.text;
-  assert.ok(system.endsWith(instrukcjaSzkicu), "reguły szkicu na końcu, bez przeróbek");
-  assert.doesNotMatch(system.slice(0, system.length - instrukcjaSzkicu.length), /[–—]/,
-    "zdania instrukcji dopytania bez półpauzy i pauzy");
-});
-
-test("dopytanie: tekst z pola idzie we własnej sekcji, a bez niego sekcja mówi, że go nie ma", async () => {
-  const z = await zadanieDopytania({ ...kontekstPytania(null), szkic: "Dzień dobry [login]." as TrescBezpieczna });
-  assert.match(z.p.messages[0]!.content, /SZKIC W POLU AGENTA \(to poprawiasz\):\nDzień dobry \[login\]\./);
-  assert.doesNotMatch(z.p.messages[0]!.content, /AKTUALNY SZKIC/);
-  const bez = await zadanieDopytania(kontekstPytania(null));
-  assert.match(bez.p.messages[0]!.content, /SZKIC W POLU AGENTA \(to poprawiasz\): \(jeszcze go nie ma\)/);
-});
-
-test("dopytanie: historia mówi o zdjęciach agenta, których w tym żądaniu nie ma", async () => {
-  /* Historia niesie sam tekst. Bez dopisku model wziąłby stare Z9 za obraz
-     z tego żądania, a sita odrzuciłyby wersję, która się na nie powoła. */
-  const { p } = await zadanieDopytania({
-    ...kontekstPytania(null),
-    historia: [
-      { pytanie: "Co na kartce?", odpowiedz: "Wymiar 42 mm.", zdjecAgenta: 2 },
-      { pytanie: "A filtr?", odpowiedz: "Nie wiem.", zdjecAgenta: 0 },
-    ],
-  });
-  const tekst = p.messages[0]!.content;
-  assert.match(tekst, /\[D1\] AGENT \(dołączył zdjęcia: 2, w tym pytaniu ich nie ma\): Co na kartce\?/);
-  assert.match(tekst, /\[D2\] AGENT: A filtr\?/, "wymiana bez zdjęć bez dopisku");
-  assert.match(p.system[0]!.text, /ZDJĘCIA OD AGENTA/);
-});
-
-test("dopytanie: zdjęcie agenta idzie obrazem jak każde, a miniatura nie wychodzi", async () => {
-  const miniatura = Buffer.from("MINIATURA-TYLKO-U-NAS");
-  const { p } = await zadanieDopytania({
-    ...kontekstPytania(null),
-    zdjecia: [{
-      numer: "Z1", zrodlo: "agent", typ: "image/jpeg", base64: "/9j/AAAA", nazwa: "kartka.jpg", bajtow: 6, miniatura,
-    }],
-  });
-  const tresc = (p.messages[0] as unknown as { content: Array<Record<string, unknown>> }).content;
-  assert.deepEqual(tresc.map((b) => b.type), ["image", "text"]);
-  const wyslane = JSON.stringify(p.messages);
-  assert.ok(wyslane.includes("/9j/AAAA"), "do modelu idzie oryginał");
-  assert.ok(!wyslane.includes(miniatura.toString("base64")) && !wyslane.includes("\"Buffer\""),
-    "miniatura zostaje u nas");
-});
-
-test("dopytanie: wersja z odpowiedzi trafia do `szkic`, notka do `tresc`", async () => {
-  const { o } = await zadanieDopytania(kontekstPytania(null), JSON.stringify({
-    odpowiedz: "Dodałem numer.", twierdzenia: [],
-    szkic: {
-      tresc: "Pasuje (F1).", uzyteFakty: ["F1"], zastrzezenia: [], twierdzenia: [],
-      odczytZeZdjec: [{ zdjecie: " Z1 ", tekst: " HONDA GX160 " }, { zdjecie: "Z2", tekst: "  " }],
-    },
-  }));
-  assert.equal(o.tresc, "Dodałem numer.");
-  assert.equal(o.szkic!.tresc, "Pasuje (F1).");
-  assert.deepEqual(o.szkic!.odczytZeZdjec, [{ zdjecie: "Z1", tekst: "HONDA GX160" }],
-    "ten sam odsiew kształtu co przy szkicu na kliknięcie");
-  const pytanie = await zadanieDopytania(kontekstPytania(null));
-  assert.equal(pytanie.o.szkic, null);
-});
-
 test("instrukcja szkicu: cena klientowi tylko z oferty, cennik kartoteki do zastrzeżeń", async () => {
   const zadania = klientSekwencja([() => ({ stop_reason: "end_turn", model: "m", usage: zuzycieRundy,
     content: [{ type: "text", text: SZKIC }] })]);
@@ -629,22 +461,13 @@ test("klasyfikacja bez rozstrzygnięcia przy max_tokens to ucięcie, nie inny", 
   }
 });
 
-test("udany szkic i udane dopytanie oddają swoją wersję instrukcji i rundy", async () => {
+test("udany szkic oddaje swoją wersję instrukcji i rundy", async () => {
   klientSekwencja([() => ({ stop_reason: "end_turn", model: "m", usage: zuzycieRundy,
     content: [{ type: "text", text: SZKIC }] })]);
   try {
     const s = await nadawcaSzkicuAnthropic(TRESC, FAKTY);
     assert.equal(s.wersjaInstrukcji, PROMPT_SZKICU);
     assert.equal(s.rund, 1);
-  } finally {
-    _ustawKlienta(null);
-  }
-  klientSekwencja([() => ({ stop_reason: "end_turn", model: "m", usage: zuzycieRundy,
-    content: [{ type: "text", text: ODPOWIEDZ }] })]);
-  try {
-    const o = await nadawcaPytaniaAnthropic(kontekstPytania(null));
-    assert.equal(o.wersjaInstrukcji, PROMPT_DOPYTANIA);
-    assert.equal(o.rund, 1);
   } finally {
     _ustawKlienta(null);
   }

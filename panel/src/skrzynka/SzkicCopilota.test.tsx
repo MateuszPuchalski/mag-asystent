@@ -30,8 +30,7 @@ const props = {
   szkic: "", cudza: false, wlasciciel: null as string | null, zapisuje: false, wysyla: false,
   onZmiana: vi.fn(), onZapisz: vi.fn(), onWyslij: vi.fn(),
   komentarz: "", onKomentarz: vi.fn(), onDodajKomentarz: vi.fn(),
-  komentuje: false, agenci: [] as Array<{ userId: number; name: string }>, wzmianki: [] as number[],
-  onWzmianki: vi.fn(),
+  komentuje: false,
   zalaczniki: [] as import("../api/rozmowy").ZalacznikSzkicu[],
   dodajeZalacznik: false, bladZalacznika: "",
   onDodajZalacznik: vi.fn(), onUsunZalacznik: vi.fn(),
@@ -275,53 +274,6 @@ describe("Szkic Copilota w edytorze", () => {
   });
 });
 
-/* ── Wersje z dopytania w polu ───────────────────────────────────────────────
-   Poprawka Copilota to dalej tekst modelu. Tarcie przy wysyłce i rachunek
-   pod polem biorą się z tej wersji, która w polu stoi, nie z oryginału.   */
-describe("wersja z dopytania w polu", () => {
-  const model = (teza: string) => ({ teza, zrodlo: "model" as const, odwolanie: null,
-    pewnosc: "prawdopodobne" as const, obnizona: false });
-  const z = szkic({ twierdzenia: [model("Nóż pasuje do WYZ18H")], zastrzezenia: ["brak tabliczki"] });
-  const PO = `${z.tresc} Druga wersja gaźnika: W09-0212.`;
-  const wymiana = {
-    id: 5, pytanie: "dodaj drugą wersję gaźnika", odpowiedz: "Dopisałem drugą wersję.", twierdzenia: [],
-    model: "m", at: "2026-09-07T10:05:00Z", przez: "A. Lewandowska",
-    szkicPrzed: z.tresc, szkicPo: PO, szkicTwierdzenia: [model("Druga wersja to W09-0212")],
-    szkicZastrzezenia: ["brak numeru seryjnego"], szkicOdrzucony: null,
-  };
-  const dopytanie = (pole: string) => ({ wymiany: [wymiana], blad: null, pracuje: false,
-    onPytaj: vi.fn(), limitZnakow: 600, pole, onWstaw: vi.fn() });
-
-  it("pole równe poprawce: „Wyślij bez zmian” z twierdzeniami tej wersji, uwagi i rachunek też jej", () => {
-    edytor(copilot({ szkic: z, wPolu: true, maSzkicAgenta: true, dopytanie: dopytanie(PO) }), { szkic: PO });
-    expect(screen.getByRole("button", { name: /Wyślij bez zmian/ })).toBeInTheDocument();
-    const lista = screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" });
-    expect(lista).toHaveTextContent("Druga wersja to W09-0212");
-    expect(lista).not.toHaveTextContent("WYZ18H");
-    expect(screen.getByLabelText("Czego model nie znalazł w faktach")).toHaveTextContent("brak numeru seryjnego");
-    /* Pierwszy rachunek to karta pod polem; drugi stoi przy wersji w dopytaniu. */
-    expect(screen.getAllByLabelText("Twierdzenia szkicu ze źródłem")[0])
-      .toHaveTextContent("Druga wersja to W09-0212");
-    expect(screen.getAllByLabelText("Twierdzenia szkicu ze źródłem")[0]).not.toHaveTextContent("WYZ18H");
-  });
-
-  it("pole równe oryginałowi przy nowszej wersji: twierdzenia oryginału", () => {
-    edytor(copilot({ szkic: z, wPolu: true, maSzkicAgenta: true, dopytanie: dopytanie(z.tresc) }),
-      { szkic: z.tresc });
-    const lista = screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" });
-    expect(lista).toHaveTextContent("WYZ18H");
-    expect(lista).not.toHaveTextContent("W09-0212");
-    expect(screen.getByLabelText("Czego model nie znalazł w faktach")).toHaveTextContent("brak tabliczki");
-  });
-
-  it("poprawka ręczna znosi tarcie, a rachunek zostaje przy najnowszej wersji", () => {
-    const tekst = `${PO} Pozdrawiamy.`;
-    edytor(copilot({ szkic: z, wPolu: true, maSzkicAgenta: true, dopytanie: dopytanie(tekst) }), { szkic: tekst });
-    expect(screen.getByRole("button", { name: /Wyślij do klienta/ })).toBeInTheDocument();
-    expect(screen.getByLabelText("Czego model nie znalazł w faktach")).toHaveTextContent("brak numeru seryjnego");
-  });
-});
-
 /* ── Świeżość szkicu w Problemie z zakupem ──────────────────────────────────
    Szkic odpowiada KUPUJĄCEMU i serwer zapisuje go pod jego wiadomością.
    Licząc świeżość od każdej przychodzącej, karta mówiłaby „nieświeży” po
@@ -341,83 +293,5 @@ describe("ostatniaKupujacego", () => {
     const { ostatniaKupujacego } = await import("./SzkicCopilota");
     expect(ostatniaKupujacego([wpis(1, true), wpis(4, true)])).toBe(4);
     expect(ostatniaKupujacego([wpis(2, false)])).toBeNull();
-  });
-});
-
-/* ── Poprawka z dopytania podświetlona w samym polu ──────────────────────────
-   Zgłoszenie właściciela: „poprawki powinny być w inteligentny sposób
-   nałożone na szkic, żeby nie tworzyć kolejnego bloku”. Pod polem leży
-   lustro z tym samym tekstem: dopisane ma zielone tło, skreślenie cienką
-   kreskę. Lustro musi trzymać DOKŁADNIE tekst pola, inaczej podświetlenie
-   rozjedzie się z literami. Pierwsza zmiana agenta zdejmuje podświetlenie,
-   bo od niej tekst jest jego.                                             */
-describe("poprawka Copilota w polu", () => {
-  const PRZED = "Dzień dobry,\n\nObecne dane mamy: Husqvarna 345 łańcuch z 64 ogniwami.\n\nPozdrawiamy";
-  const PO = "Dzień dobry,\n\ndziękujemy za link. Ten zestaw to prowadnica Oregon 15 cali.\n\nPozdrawiamy";
-
-  /** Edytor z polem, które pisze naprawdę: `onZmiana` zmienia tekst, a poprawka zostaje. */
-  function PoleZPoprawka({ przed, po }: { przed: string; po: string }) {
-    const [tekst, setTekst] = React.useState(po);
-    return <Edytor {...props} szkic={tekst} onZmiana={setTekst}
-      copilot={copilot({ szkic: szkic(), wPolu: true, maSzkicAgenta: true, poprawka: { przed, po } })} />;
-  }
-  const lustro = () => screen.queryByTestId("lustro-poprawki");
-  const podswietlone = () => Array.from(lustro()!.querySelectorAll("mark")).map((m) => m.textContent).join("");
-
-  it("lustro trzyma dokładnie tekst pola, a dopisane stoi w <mark>", () => {
-    render(<PoleZPoprawka przed={PRZED} po={PO} />);
-    expect(lustro()).toHaveAttribute("aria-hidden", "true");
-    expect(lustro()!.textContent).toBe(PO);
-    expect(screen.getByLabelText("Szkic odpowiedzi")).toHaveValue(PO);
-    expect(podswietlone()).toBe("dziękujemy za link. Ten zestaw to prowadnica Oregon 15 cali.");
-    /* Skreślenie ma kreskę przy pierwszej literze dopisanego, bez wstawiania znaków. */
-    expect(lustro()!.querySelectorAll("[data-kreska]")).toHaveLength(1);
-    expect(lustro()!.querySelector("[data-kreska]")).toHaveTextContent("d");
-  });
-
-  it("pasek nad polem mówi, ile miejsc ruszył Copilot, a „Pokaż usunięte” rozwija skreślenia", async () => {
-    render(<PoleZPoprawka przed={PRZED} po={PO} />);
-    expect(screen.getByText("Copilot zmienił 1 miejsce")).toBeInTheDocument();
-    const przycisk = screen.getByRole("button", { name: "Pokaż usunięte" });
-    expect(przycisk).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("list", { name: "Fragmenty usunięte przez Copilota" })).toBeNull();
-    await userEvent.click(przycisk);
-    const lista = screen.getByRole("list", { name: "Fragmenty usunięte przez Copilota" });
-    expect(lista.querySelector("del")).toHaveTextContent("Obecne dane mamy: Husqvarna 345 łańcuch z 64 ogniwami.");
-    expect(screen.getByRole("button", { name: "Ukryj usunięte" })).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("czytnik ekranu dostaje jedno zdanie przy polu", () => {
-    render(<PoleZPoprawka przed={PRZED} po={PO} />);
-    expect(screen.getByLabelText("Szkic odpowiedzi")).toHaveAccessibleDescription(
-      /^W polu jest poprawka Copilota: 1 zmiana, dopisane 10 słów, skreślone 9 słów\. .*Pokaż usunięte/);
-  });
-
-  it("pierwsza litera agenta zdejmuje podświetlenie i linię w pasku", async () => {
-    render(<PoleZPoprawka przed={PRZED} po={PO} />);
-    expect(lustro()).not.toBeNull();
-    await userEvent.type(screen.getByLabelText("Szkic odpowiedzi"), "!");
-    expect(lustro()).toBeNull();
-    expect(screen.queryByText(/Copilot zmienił/)).toBeNull();
-    expect(screen.getByLabelText("Szkic odpowiedzi")).not.toHaveAttribute("aria-describedby");
-  });
-
-  it("samo skreślenie: kreska i „Pokaż usunięte”; samo dopisanie: bez przycisku", () => {
-    const { unmount } = render(<PoleZPoprawka przed="Nóż chyba pasuje do kosiarki." po="Nóż pasuje do kosiarki." />);
-    expect(lustro()!.querySelector("mark")).toBeNull();
-    expect(lustro()!.querySelector("[data-kreska]")).toHaveTextContent("p");
-    expect(screen.getByRole("button", { name: "Pokaż usunięte" })).toBeInTheDocument();
-    unmount();
-
-    render(<PoleZPoprawka przed="Nóż pasuje." po="Nóż na pewno pasuje." />);
-    expect(podswietlone()).toBe("na pewno");
-    expect(screen.queryByRole("button", { name: "Pokaż usunięte" })).toBeNull();
-  });
-
-  it("pole różne od wersji Copilota nie ma lustra", () => {
-    edytor(copilot({ szkic: szkic(), wPolu: true, maSzkicAgenta: true, poprawka: { przed: PRZED, po: PO } }),
-      { szkic: `${PO} Ania` });
-    expect(lustro()).toBeNull();
-    expect(screen.queryByText(/Copilot zmienił/)).toBeNull();
   });
 });

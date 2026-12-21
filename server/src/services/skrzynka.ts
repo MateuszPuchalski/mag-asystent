@@ -1,6 +1,5 @@
 import { db } from "../db/db.js";
 import { utworzZadanie, type RodzajZadania } from "./zadania-terenowe.js";
-import { uchwyty } from "./conversation-realtime.js";
 import { klientPodziekowal, ustawStatus, wyliczStatus, type ZrodloZakonczenia } from "./conversations.js";
 import type { StatusRozmowy } from "./conversations.js";
 import { zamowienieRozmowy, type Zamowienie } from "./zamowienia.js";
@@ -125,10 +124,6 @@ export interface RozmowaSkrzynki {
     /** Kategoria modelu — zostaje obok poprawki, żeby było widać, co poprawiono. */
     kategoriaModelu: Kategoria | null;
   } | null;
-  /* Kto SIEDZI przy rozmowie teraz — przydział tymczasowy, na czas oglądania.
-     Nie ma go w bazie i nie ma prawa być (§6.3): po restarcie usługi rozmowa
-     nie może zostać zablokowana przez agenta, który dawno wyszedł. */
-  oglada: { userId: number; name: string } | null;
 }
 /** Załącznik wiadomości. `SAFE` znaczy „wolno pobrać"; reszta tylko informuje. */
 export interface ZalacznikOsi {
@@ -142,8 +137,6 @@ export interface ZalacznikOsi {
   pdf: boolean;
 }
 
-/** Wzmianka w komentarzu — kto ma to przeczytać. */
-export interface Wzmianka { userId: number; name: string }
 
 export interface WpisOsi {
   id: string;
@@ -186,7 +179,6 @@ export interface WpisOsi {
   /* Zamówienie, którego dotyczy wiadomość — gałąź `relatesTo.order`. */
   zamowienieId?: string | null;
   zalaczniki?: ZalacznikOsi[];
-  wzmianki?: Wzmianka[];
   /* Nasze automatyczne potwierdzenie „Dziękujemy za kontakt". Panel
      zwija taki wpis do jednej linijki. Flaga stoi wyłącznie przy wiadomościach
      WYCHODZĄCYCH — uzasadnienie w `czyAutoresponder`. */
@@ -353,7 +345,6 @@ const LISTA = `
 const naRozmowe = (
   w: Record<string, unknown>,
   teraz = Date.now(),
-  trzymane: Map<number, { userId: number; name: string }> = new Map(),
 ): RozmowaSkrzynki => {
   const odlozoneDo = w.odlozoneDo === null ? null : String(w.odlozoneDo);
   const minal = Boolean(odlozoneDo && Date.parse(odlozoneDo) <= teraz);
@@ -426,7 +417,6 @@ const naRozmowe = (
       kategoriaCzlowieka: w.kopCzlowiek == null ? null : String(w.kopCzlowiek) as Kategoria,
       kategoriaModelu: w.kopModel == null ? null : String(w.kopModel) as Kategoria,
     },
-    oglada: trzymane.get(Number(w.id)) ?? null,
   };
 };
 
@@ -494,9 +484,6 @@ export function stanKolejkiWysylek(database = db()) {
 }
 
 export function listaRozmow(): RozmowaSkrzynki[] {
-  /* Uchwyty bierzemy RAZ na całą listę, nie po jednym na wiersz: kolejka
-     odświeża się przy każdym zdarzeniu, a mapa i tak stoi w pamięci. */
-  const trzymane = uchwyty();
   /* PILNE na górze, potem najdłużej czekające pytanie.
      Właściciel wybrał obie drogi naraz: ręczna flaga przebija automatyczną
      kolejność. Terminu odpowiedzi nie ma (§26 zostaje bez rozstrzygnięcia),
@@ -510,7 +497,7 @@ export function listaRozmow(): RozmowaSkrzynki[] {
     ORDER BY CASE c.priorytet WHEN 'pilny' THEN 0 ELSE 1 END,
              pytanieAt IS NULL, pytanieAt ASC,
              c.updated_at DESC, c.id DESC`).all() as Array<Record<string, unknown>>)
-    .map((w) => naRozmowe(w, Date.now(), trzymane));
+    .map((w) => naRozmowe(w, Date.now()));
 }
 
 /**
@@ -590,7 +577,7 @@ export function osRozmowy(id: number): {
 } {
   const wiersz = db().prepare(`${LISTA} WHERE c.id=?`).get(id) as Record<string, unknown> | undefined;
   if (!wiersz) throw new Error("Nie znaleziono rozmowy");
-  const rozmowa = naRozmowe(wiersz, Date.now(), uchwyty());
+  const rozmowa = naRozmowe(wiersz, Date.now());
 
   /* Nazwa towaru przy ofercie: NAJPIERW snapshot oferty, a gdy go
      jeszcze nie ma — ostatnia pozycja zamówienia o tym numerze oferty.
@@ -843,18 +830,6 @@ export function osRozmowy(id: number): {
       FROM conversation_comment k JOIN app_user u ON u.user_id = k.author_user_id
      WHERE k.conversation_id=? ORDER BY k.created_at, k.id
   `).all(id) as Array<Record<string, unknown>>;
-  const wzmianki = new Map<number, Wzmianka[]>();
-  for (const w of db().prepare(`
-    SELECT m.comment_id, m.user_id, u.name
-      FROM conversation_mention m
-      JOIN conversation_comment k ON k.id = m.comment_id
-      JOIN app_user u ON u.user_id = m.user_id
-     WHERE k.conversation_id=? ORDER BY u.name
-  `).all(id) as Array<Record<string, unknown>>) {
-    const lista = wzmianki.get(Number(w.comment_id)) ?? [];
-    lista.push({ userId: Number(w.user_id), name: String(w.name) });
-    wzmianki.set(Number(w.comment_id), lista);
-  }
   for (const k of komentarze) {
     os.push({
       id: `komentarz-${k.id}`, rodzaj: "komentarz", autor: String(k.autor),
@@ -862,7 +837,6 @@ export function osRozmowy(id: number): {
          cały wygląd wpisu klienta. Komentarz, który je zapala, wyglądałby jak
          cudza wiadomość — a §6.4 żąda dokładnie odwrotnego. */
       odKlienta: false, tresc: String(k.body), at: String(k.created_at), ofertaId: null,
-      ...(wzmianki.has(Number(k.id)) ? { wzmianki: wzmianki.get(Number(k.id)) } : {}),
     });
   }
 

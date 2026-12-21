@@ -32,7 +32,7 @@ marketplace'ów oraz rozmów telefonicznych rejestrowanych ręcznie.
 
 Lista nowych rozmów, kolejka nieprzypisanych, rozmowy zalogowanego agenta,
 rozmowy innych agentów, priorytety, statusy, terminy odpowiedzi, odłożenie do
-wskazanego czasu, przekazanie, prywatne komentarze, wzmianki, historia działań,
+wskazanego czasu, przekazanie, prywatne komentarze, historia działań,
 filtrowanie i wyszukiwanie.
 
 ### 4.2. Obsługa rozmowy
@@ -164,6 +164,11 @@ a pilnuje tego `server/src/db/kasata-spraw.test.ts`.
 
 ### 6.2. Przypisanie
 
+> **Usunięte (@wydanie): przydział tymczasowy, miękka blokada wysyłki i ekran
+> przegranego przejęcia**, bo obsługę prowadzi agent, a człowiek zatwierdza.
+> Wysyłka nie odbija się od cudzego prowadzenia. Konflikt świeżości zostaje.
+> Akapity o uchwycie i „odpowiedz mimo to” niżej opisują stan sprzed zmiany.
+
 Rozmowa jest nieprzypisana, przypisana do agenta, przypisana do zespołu,
 przekazana koledze z biura, odłożona albo zakończona.
 
@@ -193,6 +198,10 @@ i wyszedł.
 
 ### 6.3. Obecność agentów
 
+> **Usunięte (@wydanie): obecność i „pisze” przy rozmowie**, bo obsługę
+> prowadzi agent, a człowiek zatwierdza. Szyna zdarzeń rozmowy zostaje,
+> bez uchwytu obecności. Rozdział niżej opisuje stan sprzed zmiany.
+
 Panel pokazuje, kto ogląda rozmowę, kto pisze, kto zmienił szkic i kto ostatnio
 wykonał działanie.
 
@@ -213,7 +222,12 @@ skrzynkę tak samo jak resztę.
 
 ### 6.4. Wewnętrzne komentarze
 
-Komentarze są widoczne wyłącznie dla pracowników, mogą zawierać wzmianki, mogą
+> **Usunięte (@wydanie): wzmianki i ich skrzynka**, bo obsługę prowadzi agent,
+> a człowiek zatwierdza. Notatka z „@” zostaje zwykłą notatką. Tabela
+> `conversation_mention` stoi w bazie, ale nikt do niej nie pisze. §6.4.1
+> opisuje stan sprzed zmiany.
+
+Komentarze są widoczne wyłącznie dla pracowników, mogą
 wskazywać produkt, zadanie lub dowód, nie mogą przypadkiem trafić do klienta
 i są wizualnie odróżnione od wiadomości klienta.
 
@@ -629,6 +643,10 @@ tej samej linii — razem z PILNE tworzy jedyną parę sygnałów, po której uk
 się kolejność pracy. Nieprzeczytana wiadomość to KROPKA, nie słowo: „NOWE"
 obok plakietki „NOWA" mówiło dwa różne fakty jednym wyrazem.
 
+> **Usunięte (@wydanie): zdarzenia obecności i znacznik „ktoś tu siedzi”**
+> w kolejce, bo obsługę prowadzi agent, a człowiek zatwierdza. Akapit niżej
+> opisuje stan sprzed zmiany.
+
 **Obecność ŁATA wiersz, nie ściąga listy (0.196.0).** Zdarzenie obecności —
 wejście, wyjście, „pisze" — zmienia w kolejce jedną rzecz: znacznik „ktoś tu
 siedzi". Do 0.195.0 robiło to przez ponowne pobranie CAŁEJ listy, a
@@ -993,9 +1011,9 @@ Zgłoszenie właściciela: „jak poprawić użyteczność”. Pięć zmian przy
 wprost.
 
 **Jedna lista „Do zrobienia”.** Trzy zakładki odpowiadały na pytanie „co
-teraz”. Są dziś trzema sekcjami ekranu startowego, w kolejności: wzmianki,
-moje sprawy, decyzje biura. To dalej trzy odczyty, nie piąta kolejka —
-każda sekcja prowadzi tam, gdzie sprawę się załatwia.
+teraz”. Ekran startowy niesie dziś jedną z nich: decyzje biura. Wzmianki
+i moje sprawy usunięto (@wydanie), bo obsługę prowadzi agent, a człowiek
+zatwierdza. Gdzie stanie lista spraw z terminem, zdecyduje właściciel.
 
 **Szukanie Ctrl+K** (`services/szukaj-wszedzie.ts`). Mostem między bytami
 jest numer zamówienia, jak w `droga-klienta.ts`. Login kupującego trafia
@@ -1447,8 +1465,9 @@ Trzy rzeczy, których szablon NIE robi:
 Zdjęty szablon idzie do archiwum, nie do kosza (§25a.5): wisi przy nim
 historia tego, co wysłaliśmy klientom.
 
-Historia wersji szkicu powstaje wyłącznie z poprawek Copilota w dopytaniu
-(§14.6, „Dopytanie poprawia szkic"). Ręcznych zmian agenta nie wersjonujemy.
+Historii wersji szkicu dziś nie ma. Powstawała z poprawek Copilota
+w dopytaniu, usuniętym (@wydanie) razem z nią. Ręcznych zmian agenta nie
+wersjonujemy.
 
 **Szkic Copilota nie wchodzi do pola sam (0.231.0).** Propozycja stoi w karcie
 pod polem, a do szkicu agenta trafia jednym przyciskiem. Od 22 września 2026
@@ -1800,6 +1819,11 @@ wskazaniem Allegro, przy których człowiek wskazał kategorię.
 
 ### 14.6. Co działa: szkic odpowiedzi z faktów (etap F, przyrost drugi)
 
+> **Usunięte (@wydanie): „Dopytaj Copilota”, poprawka szkicu z dopytania,
+> zdjęcie agenta i historia wersji**, bo obsługę prowadzi agent, a człowiek
+> zatwierdza. Akapity o dopytaniu niżej opisują stan sprzed zmiany. Tabela
+> `copilot_pytanie` stoi w bazie, ale nikt do niej nie pisze.
+
 Decyzja właściciela z 7 września 2026: „w oknie odpowiedzi powinien być
 guzik, który konstruuje odpowiedź z pomocą AI, kartotek etc.". Przycisk
 „Ułóż odpowiedź" stoi nad polem szkicu, w jednej rozmowie, na jedno
@@ -1970,8 +1994,8 @@ maszyny, o którą klient pyta.
 Trzy zawężenia, opisane w polityce danych (`docs/obsluga-klienta.md`): tylko
 `SAFE`, tylko przychodzące i sufit sztuk. Sufit jest tu, a nie przy
 reklamacji, bo tamtą ścieżkę uruchamia kliknięcie człowieka, a tę potrafi
-uruchomić takt z 0.317.0. Dopytanie Copilota klika agent, więc od 0.596.1
-bierze do ośmiu zdjęć (`SUFIT_SZTUK_DOPYTANIA`), a szkice zostają przy czterech.
+uruchomić takt z 0.317.0. Szkic bierze cztery zdjęcia
+(`SUFIT_SZTUK_ROZMOWY`).
 
 **Karta Copilota przestaje być zatłoczona (0.342.0).** Zgłoszenie właściciela
 ze zrzutu ekranu rozmowy: „panel jest zbyt zatłoczony, użyj technik, aby
@@ -1992,12 +2016,11 @@ przyciski przeniesiono NAD treść — a ograniczenie zostało. Oś chroni
 były potrzebne. Od 0.495.0 tej siatki nie ma: edytor stoi na końcu osi,
 w jednym przewijaniu z rozmową.
 
-**Bloki drugoplanowe są zwinięte.** Odczyt ze zdjęć i dopytanie zwijają się do
+**Bloki drugoplanowe są zwinięte.** Odczyt ze zdjęć zwija się do
 jednej linii, która niesie tyle, żeby dało się rozstrzygnąć bez rozwijania:
-liczbę zdjęć albo liczbę wymian. Okno „Skąd to wiem" zwijało się już wcześniej
+liczbę zdjęć. Okno „Skąd to wiem" zwijało się już wcześniej
 i zostaje przy swojej regule — otwiera się samo, gdy pada zdanie spoza bazy.
-Dopytanie z odbytą wymianą też otwiera się samo: tam jest treść, nie sama
-możliwość. To jest dekalog ergonomii, punkt 2, ten sam, który w kolektorze
+To jest dekalog ergonomii, punkt 2, ten sam, który w kolektorze
 chowa szczegóły w `Collapsible.kt`.
 
 Zwijanie ma **jedną implementację** (`skrzynka/Zwijka.tsx`), nie trzy kopie
@@ -2005,6 +2028,11 @@ Zwijanie ma **jedną implementację** (`skrzynka/Zwijka.tsx`), nie trzy kopie
 
 **Cena jest jawna.** Przy długim szkicu bloki pod nim schodzą poniżej krawędzi
 i trzeba do nich przewinąć. Właściciel wybrał to świadomie, pytany wprost.
+
+> **Usunięte (@wydanie): dopytanie Copilota** (`services/copilot-pytania.ts`,
+> `skrzynka/Dopytanie.tsx`), bo obsługę prowadzi agent, a człowiek
+> zatwierdza. Akapity do „Rachunek stoi w osobnym oknie” opisują stan
+> sprzed zmiany.
 
 **Dopytanie Copilota (0.332.0).** Właściciel: „dodaj możliwość kontynuowania
 rozmowy z modelem, możliwość dopytania, rozwiania wątpliwości". Agent czyta
@@ -2383,7 +2411,7 @@ się nie rozjadą. Plan dalszych etapów: `docs/obsluga-agent-first.md`.
 **Sufit** `PRZEPLYW_NA_ZYWO_NA_GODZINE`, domyślnie dziesięć wysyłek.
 Liczy się z bazy, więc restart usługi go nie zeruje.
 
-**Bramka cienia plus siedem warunków chwili wysyłki.** Najpierw propozycja
+**Bramka cienia plus sześć warunków chwili wysyłki.** Najpierw propozycja
 „wyslij" z §14.6e: wysoka pewność, szkic bez zastrzeżeń, nikt nie prosi
 o człowieka. Potem, w chwili wysyłki:
 
@@ -2392,8 +2420,11 @@ o człowieka. Potem, w chwili wysyłki:
 3. szkic powstał pod tę wiadomość i tę decyzję, a agent go nie odrzucił;
 4. agent nie pisze własnego szkicu;
 5. rozmowy nie prowadzi człowiek;
-6. nikt przy niej nie siedzi;
-7. sufit godzinowy nie jest wyczerpany.
+6. sufit godzinowy nie jest wyczerpany.
+
+Warunek „nikt przy niej nie siedzi” usunięto (@wydanie) razem z obecnością
+(§6.3). Warunek „szkic bez dopytania” odszedł razem z dopytaniem. Warunek K
+z §14.6g stoi w kodzie zaraz po 3.
 
 Każdy niespełniony warunek oznacza „nie wysyłaj", a rozmowa czeka na agenta
 jak dotąd.
@@ -2418,6 +2449,10 @@ tabeli nie dodałaby do tego śladu nic.
 
 ### 14.6g. Szkic sam szuka w kartotece (0.589.0)
 
+> **Usunięte (@wydanie): dopytanie**, bo obsługę prowadzi agent, a człowiek
+> zatwierdza. Narzędzia zostają przy szkicu. „Dopytanie” niżej opisuje,
+> skąd przyszły.
+
 Decyzja właściciela z 19 października 2026. Fakty szkicu znały dotąd jeden
 towar: ten z oferty rozmowy. Klient pyta jednak często numerem OEM, nazwą
 części albo inną aukcją. Szkic odpowiadał wtedy z wiedzy modelu.
@@ -2441,7 +2476,7 @@ doby. Gdy oferty nie znamy, cennik kartoteki trafia do zastrzeżeń dla agenta,
 nie do klienta.
 
 **Szkic z narzędziami nie wychodzi automatem.** Przepływ na żywo (§14.6f)
-dostał ósmy warunek. Ceny i linki z kartoteki idą do klienta dopiero po
+dostał warunek K. Ceny i linki z kartoteki idą do klienta dopiero po
 spojrzeniu człowieka.
 
 **Wyłącznik.** `COPILOT_SZKIC_NARZEDZIA=0` w `wertis.env` przywraca szkic
@@ -5309,7 +5344,7 @@ Panel liczył dwie formy i mylił się na dwa przeciwne sposoby:
 | zapis | co dawał | gdzie |
 |---|---|---|
 | forma 2–4 wszędzie | „5 pozycje", „i 5 inne" | `zwroty/Dopisz.tsx`, `zwroty/Kolejka.tsx`, `skrzynka/Sprawa.tsx` |
-| dopełniacz wszędzie | „2 pasujących zwrotów", „2 zdjęć" | `zwroty/Szukanie.tsx`, `skrzynka/Dopytanie.tsx`, `skrzynka/Copilot.tsx`, `skrzynka/OdczytZdjec.tsx`, `wiedza/Silniki.tsx` |
+| dopełniacz wszędzie | „2 pasujących zwrotów", „2 zdjęć" | `zwroty/Szukanie.tsx`, `skrzynka/Copilot.tsx`, `skrzynka/OdczytZdjec.tsx`, `wiedza/Silniki.tsx` |
 
 **Drugi błąd jest gorszy, choć wygląda niewinniej.** Dwa i trzy zdarzają się na
 ekranie o wiele częściej niż pięć, więc widziano go częściej. Wygląda przy tym
@@ -5317,8 +5352,8 @@ na świadomy wybór, bo końcówka jest poprawna — tylko nie dla tej liczby.
 
 Reguła stoi w `ui/odmien` i `ui/ile`, a pilnuje jej `ui/Odmiana.test.ts`.
 Bramka zapala się tylko tam, gdzie OBOK wyboru formy drukuje się liczba: bez
-liczebnika polski ma dwie formy i dwie wystarczą. Dlatego „ogląda"/„oglądają"
-w `skrzynka/Obecni.tsx` zostaje — czasownik ma dwie formy, nie trzy.
+liczebnika polski ma dwie formy i dwie wystarczą. Czasownik bez liczebnika,
+jak dawne „ogląda"/„oglądają", ma dwie formy, nie trzy.
 
 
 `dniSlowo` przyjechało przy okazji z trzech kolejek, gdzie stało przepisane
@@ -5521,11 +5556,11 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Lista rozmów i oś czasu | **działa** | `services/skrzynka.ts`, `panel/src/skrzynka/` |
 | Przejęcie rozmowy, właściciel | **działa** | `przejmijRozmowe`, `conversation.version` |
 | Współdzielony szkic z wersją | **działa** | `conversation_draft` |
-| Komentarze i wzmianki | **działa** | oś rozmowy, tryb w `Edytor.tsx`, wzmianki z `/api/users`; od 0.157.0 do 0.181.0 panel wołał zły adres i dostawał 404 |
-| Skrzynka wzmianek („wspomniano o mnie") | **działa** | `services/wzmianki.ts`, `panel/src/ekrany/Wzmianki.tsx` |
+| Komentarze | **działa** | oś rozmowy, tryb w `Edytor.tsx`; wzmianki **usunięte** (@wydanie): obsługę prowadzi agent, a człowiek zatwierdza; notatka z „@” to zwykła notatka |
+| Skrzynka wzmianek („wspomniano o mnie") | **usunięte** (@wydanie): obsługę prowadzi agent, a człowiek zatwierdza | tabela `conversation_mention` zostaje w bazie |
 | Oś rozmowy w kolejności czasu | **działa** | do 0.156.0 wyniki zadań doklejały się na końcu |
-| Obecność i „pisze" | **na ekranie** | serwer od 0.144.0; kolejka pokazuje trzymającego, pasek w rozmowie — resztę i piszących (`skrzynka/Obecni.tsx`, `usePisze`) |
-| Jawna zgoda „odpowiedz mimo to" przy cudzym uchwycie | **działa** | flaga `mimoObecnosci` w ciele wysyłki; do 0.224.0 trasa jej nie deklarowała i gubiła, więc miękka blokada działała jak twarda |
+| Obecność i „pisze" | **usunięte** (@wydanie): obsługę prowadzi agent, a człowiek zatwierdza | szyna zdarzeń rozmowy zostaje, bez uchwytu obecności |
+| Jawna zgoda „odpowiedz mimo to" przy cudzym uchwycie | **usunięte** (@wydanie): obsługę prowadzi agent, a człowiek zatwierdza | wysyłka nie odbija się od cudzego prowadzenia; konflikt świeżości zostaje |
 | Szyna zdarzeń do panelu | **działa** | `GET /api/conversations/events` |
 | Zadania terenowe i kolektor | **działa** | `zadanie_terenowe`, `FieldTasksScreen.kt` |
 | Droga powrotna z hali (§13.3) | **działa** | status `odeslane`, kody `brak_towaru`/`nie_da_sie`, `oddaj` i `ponow`; do 0.351.0 hala mogła odpowiedzieć wyłącznie wynikiem |
@@ -5578,10 +5613,10 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Szkic sam dla nowego pytania (§14.6) | **działa** | `services/copilot-auto-szkic.ts`, takt `copilot-auto-szkic`: wyłącznie pytania pod ofertą, limit na przebieg i sufit godzinowy z księgi wywołań, autor `automat` bez konta; domyślnie wyłączone (`COPILOT_AUTO_SZKIC`) |
 | Zdjęcia z rozmowy w szkicu (§14.6) | **działa** (od 0.330.0 do 0.484.5 każde pobranie padało 403 na zapisanym adresie) | `services/copilot-zdjecia.ts` (`kandydaciRozmowy`, `przygotujZdjeciaRozmowy`), kolumna `szkic_copilota.odczyt_zdjec`, blok `skrzynka/OdczytZdjec.tsx`; tylko `SAFE` i tylko przychodzące, sufit sztuk, źródło twierdzenia `zdjecie` z sufitem „prawdopodobne" |
 | Karta Copilota bez ścisku (§14.6) | **działa** | `skrzynka/Zwijka.tsx` jako jedno zwijanie dla trzech bloków; szkic bez własnego przewijania, trzy paski scalone w jeden, licznik znaków w nagłówku |
-| Dopytanie Copilota (§14.6) | **działa** | `services/copilot-pytania.ts`, tabela `copilot_pytanie`, siódma trasa zapisu Copilota, blok `skrzynka/Dopytanie.tsx`; notka dla agenta bez przycisku wstawiania, sufit dopytań na rozmowę |
-| Dopytanie poprawia szkic (§14.6) | **działa** | `zadajPytanie` z tekstem pola, `sitaSzkicu`, `zamaskujOdwracalnie`; wersje w `copilot_pytanie`, różnica w `skrzynka/RoznicaSzkicu.tsx`, „Cofnij" w `ekrany/Skrzynka.tsx` |
+| Dopytanie Copilota (§14.6) | **usunięte** (@wydanie): obsługę prowadzi agent, a człowiek zatwierdza | tabela `copilot_pytanie` zostaje w bazie |
+| Dopytanie poprawia szkic (§14.6) | **usunięte** (@wydanie): obsługę prowadzi agent, a człowiek zatwierdza | `sitaSzkicu` zostaje przy szkicu; `zamaskujOdwracalnie` bez wołającego |
 | Link do naszej oferty w szkicu (§14.6) | **działa** | `services/allegro-oferty-po-sygnaturze.ts`, `urlOfertPoSygnaturze`: jedno żądanie `external.id` na komplet kandydatów, tylko `ACTIVE`; fakt `oferta_link`, reguły 7d i 7e instrukcji |
-| Ekran przegranego przejęcia (§6.2) | **działa** | `skrzynka/KonfliktPrzejecia.tsx` |
+| Ekran przegranego przejęcia (§6.2) | **usunięte** (@wydanie): obsługę prowadzi agent, a człowiek zatwierdza | — |
 | Wymuszone przekazanie z powodem | **działa** | `przekazRozmowe`, rola `admin` |
 | Ręczne wskazanie oferty | **działa** | `wskazOferte`, `conversation_event` |
 | Podgląd kolejki = ostatnia wiadomość klienta | **działa** | `LISTA` w `services/skrzynka.ts`, `ostatniaOdKlienta` |
@@ -5686,6 +5721,6 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Dosyłka ze śledzeniem: numer i stan drugiej paczki przy kroku „dosłać” | **działa** (drugi przyrost S6), poprawki w 0.536.1 | `services/dosylka.ts`, czysty `services/dosylka-opis.ts`, tabela `klient_dosylka`; odmowa wypłaty z kodem `NEW_ITEM_SENT` albo `MISSING_PART_SENT` w tym samym ruchu stawia krok „dosłać” (trzy dni robocze, 8:00) tą samą drogą co „Ustaw krok” i zakłada śledzenie, a jej porażka nie psuje odmowy (`POST /api/obsluga/zwroty/:id/dosylka` ponawia); ticker `dosylki` w `main()` co 17 minut (`ALLEGRO_DOSYLKI_SYNC_MS`) wykrywa numer przy zamówieniu i śledzi paczkę tylko w sprawach w toku i w bieżącym epizodzie, a wznowienie sprawy odkłada do historii skończone dosyłki, w drodze zostawia; numer wpisany ręką (`POST …/sprawa/dosylka/numer`) i propozycja na profilu (`POST …/sprawa/dosylka`) sprawdzają wersję i odcisk; doręczenie i kłopot budzą sprawę (klucze odcisku `k`, `q`); „Moje” stawia na dziś dosyłkę bez numeru i z kłopotem; odmowa z panelu Allegro bez śledzenia staje od 0.541.0 w „Do decyzji” wierszem z przyciskiem „Śledź dosyłkę” (`odmowy-dosylki.ts`, ta sama reguła co propozycja na profilu); w dzienniku numer sprawy, nigdy numer przesyłki (`docs/obsluga-klienta-calosc.md` S6, `docs/obsluga-klienta.md`) |
 | Test na żywym Allegro | **działa** | `services/sonda-rzeczywistosci.ts`, takt dzienny w `main()`, karta `stan/Sonda.tsx`, wiersz w DO DECYZJI; drogi produkcji bez atrap, tylko odczyt z Allegro |
 | Droga zakupu przez kolejki | **działa** | `drogaZakupu`; ODCZYT z momentów otwarcia, bez zdarzenia i bez tabeli (otwarcie ekranu nic nie mutuje) |
-| Jedno „Moje" ponad kolejkami | **działa** | `mojeSprawy`, `GET /api/obsluga/moje`, `panel/src/ekrany/Moje.tsx`; TRZY kolejki — zwrot nie ma prowadzącego od 0.370.0; tożsamość z sesji, nie z zapytania; od 0.535.0 także sprawy klienta tej osoby, scalone w `mojaLista` w cztery piętra |
+| Jedno „Moje" ponad kolejkami | **usunięty ekran** (@wydanie): obsługę prowadzi agent, a człowiek zatwierdza | `mojeSprawy` i `mojaLista` zostają bez trasy; gdzie pokazać sprawy z terminem, zdecyduje właściciel |
 | Miara eskalacji po rozmowie | **działa** | `eskalacje`, `GET /api/obsluga/eskalacja`, `panel/src/ustawienia/Eskalacja.tsx`; liczy ZAKUPY, bez osi osobowej |
 | Statusy końcowe sprawy w jednym pliku | **działa** | `services/statusy-spraw.ts`; status nieznany zostaje OTWARTY |

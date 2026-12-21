@@ -342,20 +342,17 @@ export function zapiszSzkic(conversationId: number, userId: number, body: string
 }
 
 export function dodajKomentarz(conversationId: number, authorUserId: number, body: string,
-  mentionedUserIds: number[], database: DatabaseSync = db()) {
+  database: DatabaseSync = db()) {
   if (!body.trim()) throw new Error("Komentarz nie może być pusty");
   return transaction(database, () => {
     const id = Number(database.prepare(`INSERT INTO conversation_comment(conversation_id,author_user_id,body)
       VALUES (?,?,?)`).run(conversationId, authorUserId, body.trim()).lastInsertRowid);
-    const insert = database.prepare("INSERT OR IGNORE INTO conversation_mention(comment_id,user_id) VALUES (?,?)");
-    const wzmianki = new Set(mentionedUserIds);
-    for (const userId of wzmianki) insert.run(id, userId);
     /* Znowu bez treści — komentarz bywa równie wrażliwy co wiadomość klienta,
        a dziennik zdarzeń czyta się przy zupełnie innych sprawach. */
     logEvent("rozmowa_komentarz", imieAutora(database, authorUserId), null,
-      { conversationId, komentarzId: id, znakow: body.trim().length, wzmianek: wzmianki.size },
+      { conversationId, komentarzId: id, znakow: body.trim().length },
       undefined, database);
-    return { id, conversationId, authorUserId, body: body.trim(), mentionedUserIds: [...wzmianki] };
+    return { id, conversationId, authorUserId, body: body.trim() };
   })();
 }
 
@@ -458,7 +455,7 @@ const WYLICZANE_Z_WIADOMOSCI: ReadonlySet<string> = new Set([
    DWA PYTANIA, NIE JEDNO. „Kto ma ruch" liczy się z wiadomości i nikt go
    nie nadaje. „Czy sprawa jest skończona" to JEDEN werdykt — Zakończona —
    i tylko on jest w rękach agenta. Bez niego rozmowa po naszej odpowiedzi
-   stałaby w „Moje" na zawsze.
+   stałaby otwarta w kolejce na zawsze.
 
    Werdykt zapada na dwa sposoby. Ręką agenta: kolumna `resolved`. Sam,
    przy odczycie, bez tickera i bez zapisu — w trzech przypadkach, każdy
@@ -763,8 +760,7 @@ export function zakonczRozmowe(
 export function otworzRozmowe(
   database: DatabaseSync, conversationId: number, userId: number, teraz = new Date(),
   /* Otwarcie z paska „Cofnij" tuż po zakończeniu. Osobny wpis
-     w dzienniku, bo to pomyłka złapana w porę, a nie decyzja po dniach —
-     pomiar tarcia (`services/tarcie.ts`) liczy wyłącznie te pierwsze. */
+     w dzienniku, bo to pomyłka złapana w porę, a nie decyzja po dniach. */
   zCofniecia = false,
 ): { status: StatusRozmowy } {
   const wynik = transaction(database, () => {

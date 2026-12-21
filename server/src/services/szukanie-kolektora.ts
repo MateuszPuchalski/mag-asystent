@@ -11,8 +11,7 @@ import { logEvent } from "./events.js";
    serwer mógłby otworzyć. Wezwanie czeka więc tutaj, a kolektor sam pyta
    o nie co kilka sekund (`WezwanieRepository` po stronie Androida).
 
-   STAN WEZWANIA ŻYJE W PAMIĘCI PROCESU, nie w SQLite — ten sam kształt co
-   obecność w `conversation-realtime.ts`. Powody są dwa:
+   STAN WEZWANIA ŻYJE W PAMIĘCI PROCESU, nie w SQLite. Powody są dwa:
    - pytanie kolektora co 10 s nie może zapisywać do bazy, bo to jest
      patrzenie („zero zapisu przy patrzeniu"), a potwierdzenie odebrania
      jest skutkiem tego pytania;

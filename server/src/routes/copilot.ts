@@ -5,11 +5,8 @@ import { config } from "../config.js";
 import {
   poprawKlasyfikacje, pomiarCopilota, sklasyfikujRozmowy,
 } from "../services/copilot-klasyfikacja.js";
-import {
-  nadawcaPytaniaAnthropic, nadawcaSzkicuAnthropic,
-} from "../adapters/copilot.anthropic.js";
+import { nadawcaSzkicuAnthropic } from "../adapters/copilot.anthropic.js";
 import { modelKlasyfikatora, nadawcaKlasyfikacji } from "../adapters/copilot.klasyfikator.js";
-import { wymianyRozmowy, zadajPytanie } from "../services/copilot-pytania.js";
 import { czekajaNaSzkic, zlecSzkicPoRozpoznaniu } from "../services/copilot-szkic-po-rozpoznaniu.js";
 import { zapiszPropozycje } from "../services/przeplyw-kategorii.js";
 import { ocenSzkic, ulozSzkic } from "../services/copilot-szkic.js";
@@ -20,21 +17,12 @@ import {
 import { ROLE_BIUROWE } from "../services/users.js";
 
 /* ── Trasy Copilota (§14, etap F) ────────────────────────────────────────────
-   PIĘĆ TRAS ZAPISU i to jest umowa pilnowana testem: partia klasyfikacji,
+   CZTERY TRASY ZAPISU i to jest umowa pilnowana testem: partia klasyfikacji,
    etykieta człowieka o jej kategorii (do 22 września 2026 werdykt
-   „trafna/nietrafna"), szkic odpowiedzi (0.231.0), werdykt o szkicu
-   i dopytanie. Werdykty wyglądają na drobiazg, a bez nich nie da się
+   „trafna/nietrafna"), szkic odpowiedzi (0.231.0) i werdykt o szkicu.
+   Werdykty wyglądają na drobiazg, a bez nich nie da się
    policzyć, CZY Copilot jest dobry — czyli nie da się podjąć decyzji
    „zejdź na tańszy model", dla której cały pomiar powstał.
-
-   Dopytanie: agent pyta o szkic albo każe go zmienić, a model odpowiada
-   JEMU notką i, przy poleceniu, oddaje nową wersję tekstu z pola. Osobna od
-   trasy szkicu, choć obie wołają model o tej samej rozmowie. Notka jest
-   tekstem DLA AGENTA i celowo nie ma sit, żeby umiała powiedzieć „tego
-   numeru u nas nie ma". Nowa wersja idzie przez te same sita co szkic,
-   ale zostaje w polu agenta i nie rusza propozycji Copilota, na której stoi
-   automat wysyłki. Wspólna trasa musiałaby zapisać wynik w jednym z tych
-   dwóch miejsc, a każde jest złe dla drugiego zadania.
 
    Szkic dostał WŁASNĄ trasę, choć 0.191.0 obiecywało przycisk w rozmowie bez
    nowej trasy: tamta obietnica dotyczyła klasyfikacji jednej rozmowy (lista
@@ -51,16 +39,6 @@ import { ROLE_BIUROWE } from "../services/users.js";
    razem z `przez_user_id`.                                                   */
 
 const BIURO = ROLE_BIUROWE;
-
-/**
- * Ciało dopytania ze zdjęciami agenta. OSOBNY limit dla tej jednej trasy,
- * a globalne 6 MiB zostaje dla reszty. Zdjęcia jadą base64 w JSON, które
- * rozdyma bajty o jedną trzecią: sufit żądania to 20 MB surowych
- * (`SUFIT_ZDJEC.lacznie`), czyli około 26,7 MB po kodowaniu. Do tego
- * miniatury i tekst. Bez tego limitu już jedno zdjęcie z telefonu odpadałoby
- * kodem 413, zanim serwis zdążyłby powiedzieć agentowi zdaniem, czemu.
- */
-const LIMIT_CIALA_PYTANIA = 30 * 1024 * 1024;
 
 function odmowa(reply: FastifyReply) {
   const s = sesjaZadania();
@@ -218,48 +196,6 @@ export async function copilotRoutes(app: FastifyInstance) {
       return reply.code(dostawcy ? 502 : 400).send({ error: (e as Error).message });
     }
   });
-
-  /* Wymiany dopytania dla rozmowy. Czysty odczyt — „zero zapisu przy
-     patrzeniu" nie ma tu wyjątku, tak samo jak przy stanie Copilota. */
-  app.get<{ Params: { id: string } }>(
-    "/api/obsluga/copilot/pytania/:id", async (req, reply) => {
-      const nie = odmowa(reply);
-      if (nie) return nie;
-      return wymianyRozmowy(Number(req.params.id));
-    });
-
-  /**
-   * Dopytanie o szkic albo polecenie zmiany. Jedno na kliknięcie: notka dla
-   * agenta i, gdy agent o to prosi, nowa wersja tekstu z pola po sitach
-   * szkicu. `szkic` to tekst, który agent ma teraz w polu; puste pole znaczy
-   * „poprawiaj szkic Copilota". Kliknięcie jest hamulcem samo w sobie, jak
-   * przy szkicu; sufit pytań na rozmowę chroni przed pętlą, nie przed wydatkiem.
-   *
-   * `zdjecia` to obrazy z ręki agenta, base64 w JSON. Kształt i bramkę
-   * sprawdza serwis (`przyjmijZdjeciaAgenta`), bo tam stoją sufity.
-   */
-  app.post<{ Body: { rozmowaId?: number; pytanie?: string; szkic?: string; zdjecia?: unknown } }>(
-    "/api/obsluga/copilot/pytanie", { bodyLimit: LIMIT_CIALA_PYTANIA }, async (req, reply) => {
-      const nie = odmowa(reply);
-      if (nie) return nie;
-      const powod = czemuWylaczony();
-      if (powod) return reply.code(400).send({ error: powod });
-      const rozmowaId = Number(req.body?.rozmowaId);
-      if (!Number.isInteger(rozmowaId)) return reply.code(400).send({ error: "Nie podano rozmowy" });
-      const szkic = req.body?.szkic;
-      try {
-        return {
-          wymiana: await zadajPytanie(
-            rozmowaId, String(req.body?.pytanie ?? ""), kto(), nadawcaPytaniaAnthropic, subiekt,
-            { szkic: typeof szkic === "string" ? szkic : null, zdjecia: req.body?.zdjecia }),
-        };
-      } catch (e) {
-        const dostawcy = e instanceof BladLimituCopilota || e instanceof BladKluczaCopilota
-          || e instanceof BladPrzeciazeniaCopilota || e instanceof BladLacznosciCopilota
-          || e instanceof BladOdpowiedziCopilota;
-        return reply.code(dostawcy ? 502 : 400).send({ error: (e as Error).message });
-      }
-    });
 
   /** Werdykt agenta o szkicu: wstawił, zastąpił, odrzucił. To jest miernik. */
   app.post<{ Params: { id: string }; Body: { ocena?: string } }>(

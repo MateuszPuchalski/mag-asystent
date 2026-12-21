@@ -74,22 +74,19 @@ const dane = (n: Partial<Rozmowa> = {}): OsRozmowy => ({
 /* Atrapa pełnego kształtu: ekran rozmowy bierze ponad czterdzieści rekwizytów,
    a ten plik pyta tylko o kartę i oś. Procedury są puste z rozmysłem. */
 const props = (n: Partial<Rozmowa> = {}) => ({
-  dane: dane(n), mojeId: 7, obecni: [], nowaWiadomosc: false,
+  dane: dane(n), mojeId: 7, nowaWiadomosc: false,
   szkic: "", zapisuje: false, zrodloPomiaru: null, wskazowka: "", towar: null,
   onPokazNowa: vi.fn(), onSzkic: vi.fn(), onZapiszSzkic: vi.fn(), onZrodlo: vi.fn(),
   onWskazowka: vi.fn(), onTowar: vi.fn(), onZlec: vi.fn(),
   wysyla: false, onWyslij: vi.fn(),
   komentarz: "", onKomentarz: vi.fn(), onDodajKomentarz: vi.fn(), komentuje: false,
-  agenci: [], wzmianki: [], onWzmianki: vi.fn(),
   zalaczniki: [], dodajeZalacznik: false, bladZalacznika: "",
   onDodajZalacznik: vi.fn(), onUsunZalacznik: vi.fn(),
   copilot: {
     stan: undefined, szkic: null, nieswiezy: false, uklada: false, blad: "",
     maSzkicAgenta: false, wylaczony: false,
   } as never,
-  konflikt: null, mozeWymusic: false, wymusza: false, bladKonfliktu: "",
   zapisujeOferte: false, bladOferty: "",
-  onZamknijKonflikt: vi.fn(), onPoprosOPrzekazanie: vi.fn(), onWymus: vi.fn(),
   onWskazOferte: vi.fn(), onDopytajOOferte: vi.fn(), onOtworzRozmowe: vi.fn(),
   zapisujeStatus: false, onPriorytet: vi.fn(), zapisujePriorytet: false,
   bladStatusu: "", onZmienStatus: vi.fn(),
@@ -99,7 +96,7 @@ const rozmowa = (n: Partial<Rozmowa> = {}): Rozmowa => ({
   id: 4821, klient: "Andrzej8216A", ostatniaWiadomosc: "Czy pasuje?",
   ostatniaWiadomoscAt: "2026-10-03T10:00:00.000Z", ostatniaOdKlienta: true,
   nieprzeczytana: false, wlascicielId: null, wlasciciel: null, wersja: 1,
-  status: "waiting_for_us", odlozoneDo: null, poTerminie: false, oglada: null,
+  status: "waiting_for_us", odlozoneDo: null, poTerminie: false,
   priorytet: "normalny", czekaOdMs: null, reklamacyjna: false,
   nowychOdOdpowiedzi: 0, zadanieWToku: false, kopilot: null, ...n,
 } as unknown as Rozmowa);

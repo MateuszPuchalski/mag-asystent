@@ -6,9 +6,7 @@ import { listaRozmow, osRozmowy, stanSkrzynki, zlecPomiar } from "../services/sk
 import { SUFIT_PODGLADU_BAJTOW, typPodgladuOsi } from "../services/typ-podgladu.js";
 import { ConversationConflict, dodajKomentarz, odlozRozmowe, otworzRozmowe, zakonczRozmowe, przejmijRozmowe, przekazRozmowe, ustawPriorytet,
   ustawReklamacyjna, wskazKartoteke, wskazOferte, zapiszSzkic } from "../services/conversations.js";
-import {
-  onConversationEvent, przyRozmowie, setTyping, trzymajacy, wejdzDoRozmowy, wyjdzZRozmowy,
-} from "../services/conversation-realtime.js";
+import { onConversationEvent } from "../services/conversation-realtime.js";
 import { numerZamowieniaRozmowy, wskazZamowienie } from "../services/zamowienia-kandydaci.js";
 import { idZamowienia, sprawdzPrzesylke } from "../services/przesylka-zamowienia.js";
 import { autoryzuj } from "../services/auth.js";
@@ -27,11 +25,8 @@ import { bladPobrania, bladPodgladu, wyslijPodglad } from "./pobranie.js";
 import { rozpoznajMime } from "../adapters/zdjecia.sgt.js";
 import { sciezkaZdjeciaOferty, zapewnijZdjecieOferty } from "../services/zdjecia-ofert.js";
 import { kontoKanalu } from "../services/kanal-konto.js";
-import { liczbaNowychWzmianek, odhaczWzmianke, wzmiankiDlaMnie } from "../services/wzmianki.js";
 import { historiaKlienta, loginSprawyRozmowy } from "../services/klient-historia.js";
-import { mojeSprawy } from "../services/droga-klienta.js";
 import { drogaZamowienia } from "../services/droga-zakupu.js";
-import { mojaLista } from "../services/prowadzenie-klienta.js";
 import { zeSprawa } from "./spoiwo.js";
 import { dokumentySprzedazyZamowienia } from "../services/faktury.js";
 import { ROLE_BIUROWE } from "../services/users.js";
@@ -57,34 +52,6 @@ export async function skrzynkaRoutes(app: FastifyInstance) {
     ? reply.code(409).send({ error: e.message, ...e.details }) : blad(reply, e);
   app.get("/api/obsluga/rozmowy", async (_req, reply) =>
     odmowa(reply) ?? { rozmowy: listaRozmow(), stan: stanSkrzynki() });
-
-  /* JEDNO „MOJE" PONAD KOLEJKAMI (S4 spoiwa, `docs/obsluga-klienta-calosc.md`).
-     Sita „Moje" były trzy i każde trzeba było odwiedzić osobno, więc sprawa
-     z terminem w innej kolejce czekała, aż ktoś tam zajrzy.
-
-     ODCZYT, bez zapisu — ta sama umowa co przy reszcie skrzynki. Trasa stoi
-     tutaj, a nie w ustawieniach, bo to jest praca bieżąca, nie raport.
-     Tożsamość bierze z SESJI: `?userId=` pozwalałby czytać cudzą listę pracy,
-     a to monitoring pracowniczy pod inną nazwą.
-
-     Lista niesie też SPRAWY KLIENTÓW prowadzone przez tę osobę
-     (S6) — scala je `mojaLista`, bo `droga-klienta.ts` nie może znać serwisu
-     sprawy. Ta sama zasada tożsamości: cudzych spraw klienta nie widać tu
-     wcale, a ich listy per osoba nie ma nigdzie (art. 22² KP).
-
-     DWA KLUCZE NA JEDNO WYDANIE. Scalona lista idzie pod `lista`, a `sprawy`
-     zostaje samymi kolejkami. Stara karta panelu rozkłada
-     `KOLEJKI[s.kolejka]` bez zapasu i wiersz `klient` wywróciłby jej ekran
-     przy najbliższym odświeżeniu, co 30 sekund, po nocnej aktualizacji.
-     Panel nie ma granicy błędu ani sam się nie przeładowuje. `sprawy` może
-     odejść wydanie później, gdy stare karty już się przeładują. */
-  app.get("/api/obsluga/moje", async (_req, reply) => {
-    const nie = odmowa(reply);
-    if (nie) return nie;
-    const ja = sesjaZadania()!.user.userId;
-    const sprawy = mojeSprawy(db(), ja);
-    return { sprawy, lista: mojaLista(db(), ja, new Date(), sprawy) };
-  });
 
   /* Droga jednego zakupu przez kolejki, po numerze zamówienia. ODCZYT: bez
      zapisu i bez Allegro. Numer nieznany w naszej bazie to 404, nie pusta
@@ -285,34 +252,11 @@ export async function skrzynkaRoutes(app: FastifyInstance) {
         req.body?.expectedVersion ?? null); } catch (e) { return konflikt(reply, e); }
     });
 
-  app.post<{ Params: { id: string }; Body: { body?: string; mentionedUserIds?: number[] } }>(
+  app.post<{ Params: { id: string }; Body: { body?: string } }>(
     "/api/conversations/:id/comments", async (req, reply) => {
       const nie = odmowa(reply); if (nie) return nie;
       try { return dodajKomentarz(Number(req.params.id), sesjaZadania()!.user.userId,
-        req.body?.body ?? "", req.body?.mentionedUserIds ?? []); } catch (e) { return blad(reply, e); }
-    });
-
-  /* ── Obecność i uchwyt rozmowy ──────────────────────────────────
-     Ta trasa jest ZAPISEM tylko z nazwy: cały stan żyje w pamięci procesu
-     i wygasa sam (§6.3). Do bazy nie idzie nic, więc „zero zapisu przy
-     patrzeniu" obowiązuje mimo tego, że wejście na ekran ją woła.
-
-     `obecny: false` to wyjście z rozmowy i puszczenie uchwytu. Panel woła je
-     przy zmianie rozmowy i przy zamykaniu karty; gdyby nie doszło, uchwyt
-     i tak puści po swoim czasie. */
-  app.post<{ Params: { id: string }; Body: { typing?: boolean; obecny?: boolean } }>(
-    "/api/conversations/:id/presence", async (req, reply) => {
-      const nie = odmowa(reply); if (nie) return nie;
-      const user = sesjaZadania()!.user;
-      const id = Number(req.params.id);
-      if (req.body?.obecny === false) {
-        wyjdzZRozmowy(id, user.userId);
-      } else if (req.body?.typing === undefined) {
-        wejdzDoRozmowy(id, user.userId, user.name);
-      } else {
-        setTyping(id, user.userId, user.name, Boolean(req.body.typing));
-      }
-      return { presence: przyRozmowie(id), trzyma: trzymajacy(id) };
+        req.body?.body ?? ""); } catch (e) { return blad(reply, e); }
     });
 
   /* Ręczna synchronizacja (§9). NIE omija przerwy: gdy Allegro poprosiło
@@ -385,29 +329,6 @@ export async function skrzynkaRoutes(app: FastifyInstance) {
       const twId = Number(req.params.twId);
       if (!Number.isInteger(twId) || twId <= 0) return reply.code(400).send({ error: "Zły numer kartoteki" });
       return przekrojTowaru(twId);
-    });
-
-  /* SKRZYNKA WZMIANEK (§6.4). `userId` bierze się z SESJI, nigdy
-     z parametru — wzmianka niesie fragment komentarza wewnętrznego, a cudzych
-     notatek nikt tu oglądać nie ma. Trasa listy niczego nie odhacza. */
-  app.get<{ Querystring: { tylkoNowe?: string } }>("/api/obsluga/wzmianki",
-    async (req, reply) => {
-      const nie = odmowa(reply);
-      if (nie) return nie;
-      const ja = sesjaZadania()!.user.userId;
-      return {
-        wzmianki: wzmiankiDlaMnie(ja, { tylkoNowe: req.query?.tylkoNowe === "1" }),
-        nowe: liczbaNowychWzmianek(ja),
-      };
-    });
-
-  app.post<{ Params: { id: string } }>("/api/obsluga/wzmianki/:id/odhacz",
-    async (req, reply) => {
-      const nie = odmowa(reply);
-      if (nie) return nie;
-      try {
-        return odhaczWzmianke(Number(req.params.id), sesjaZadania()!.user.userId);
-      } catch (e) { return blad(reply, e); }
     });
 
   /* RĘCZNEGO STATUSU NIE MA (decyzja właściciela). Trasa
@@ -561,14 +482,13 @@ export async function skrzynkaRoutes(app: FastifyInstance) {
      domyka `odmowa()`; resztą — przypisaniem, wersją, świeżością, kluczem
      idempotencji i audytem — zajmuje się serwis.
 
-     OBIE FLAGI JAWNEJ ZGODY MUSZĄ BYĆ WYMIENIONE Z NAZWY — w typie i niżej.
-     Pole, którego trasa nie deklaruje, ginie po cichu, a wtedy miękka blokada
-     obecności zachowuje się jak twarda przez pełne TTL uchwytu. Zgoda
-     wyrażona przez człowieka i zgubiona przez kod jest gorsza niż brak
-     przycisku. */
+     FLAGA JAWNEJ ZGODY MUSI BYĆ WYMIENIONA Z NAZWY — w typie i niżej. Pole,
+     którego trasa nie deklaruje, ginie po cichu, a wtedy „wyślij mimo to"
+     odbija się od tego samego 409. Zgoda wyrażona przez człowieka i zgubiona
+     przez kod jest gorsza niż brak przycisku. */
   app.post<{ Params: { id: string }; Body: {
     body?: string; expectedVersion?: number; expectedLastMessageId?: number | null;
-    mimoNowejWiadomosci?: boolean; mimoObecnosci?: boolean; zakoncz?: boolean; msOdOtwarcia?: number;
+    mimoNowejWiadomosci?: boolean; zakoncz?: boolean; msOdOtwarcia?: number;
   } }>("/api/conversations/:id/send", async (req, reply) => {
     const nie = odmowa(reply); if (nie) return nie;
     const s = sesjaZadania()!;
@@ -580,7 +500,6 @@ export async function skrzynkaRoutes(app: FastifyInstance) {
         expectedVersion: Number(req.body?.expectedVersion),
         expectedLastMessageId: req.body?.expectedLastMessageId ?? null,
         mimoNowejWiadomosci: Boolean(req.body?.mimoNowejWiadomosci),
-        mimoObecnosci: Boolean(req.body?.mimoObecnosci),
         zakoncz: Boolean(req.body?.zakoncz),
         msOdOtwarcia: czasDoWysylki(req.body?.msOdOtwarcia),
       });
@@ -703,7 +622,7 @@ export async function skrzynkaRoutes(app: FastifyInstance) {
       return { zdjety: true };
     });
 
-  // SSE: jedna szyna dla obecności, wiadomości, przypisań i wyników magazynu.
+  // SSE: jedna szyna dla wiadomości, przypisań, klasyfikacji i wyników magazynu.
   app.get<{ Querystring: { conversationId?: string } }>("/api/conversations/events", async (req, reply) => {
     const nie = odmowa(reply); if (nie) return nie;
     const filter = req.query.conversationId ? Number(req.query.conversationId) : null;

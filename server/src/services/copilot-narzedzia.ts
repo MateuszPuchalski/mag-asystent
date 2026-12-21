@@ -12,8 +12,8 @@ import type { RawProduct } from "../adapters/subiekt.js";
 
 /* ── Narzędzia Copilota: model sam sięga do bazy ────────────────────────────
 
-   Fakty szkicu to tylko to, co `kontekstSzkicu` położył na stole. Agent
-   dopytuje często o towar spoza nich, a odpowiedź leży w bazie, obok.
+   Fakty szkicu to tylko to, co `kontekstSzkicu` położył na stole. Klient
+   pyta często o towar spoza nich, a odpowiedź leży w bazie, obok.
    Dlatego model dostaje NARZĘDZIA i sam decyduje, o co zapytać. Każde jest:
 
    - BEZ ZAPISU DO NASZYCH DANYCH I BEZ WYSYŁKI. Żadne nie zmienia sprawy,
@@ -435,7 +435,7 @@ function trescOferty(subiekt: SubiektAdapter, symbol: string, database: Database
 
 /**
  * Zestaw narzędzi dla jednego wywołania. Wykonanie nigdy nie rzuca: błąd
- * wraca do modelu jako `is_error`, bo wywrócone dopytanie kosztuje agenta
+ * wraca do modelu jako `is_error`, bo wywrócony szkic kosztuje agenta
  * więcej niż odpowiedź bez jednego sprawdzenia.
  */
 export function zestawNarzedzi(
@@ -443,7 +443,7 @@ export function zestawNarzedzi(
 ): ZestawNarzedzi {
   const pytaj: OfertyPoSygnaturze = zalezne.ofertyPoSygnaturze
     ?? ((symbole) => ofertyPoSygnaturze(symbole, { database }));
-  /* Pamięć na czas jednego zestawu, czyli jednego szkicu albo dopytania.
+  /* Pamięć na czas jednego zestawu, czyli jednego szkicu.
      Model potrafi zapytać o ten sam symbol w kolejnej rundzie, a drugie
      żądanie oddałoby to samo. Trzymamy obietnicę, więc dwa wywołania w jednej
      rundzie też pytają raz. Błąd zamienia się w „nie wiemy”, nie w wyjątek. */

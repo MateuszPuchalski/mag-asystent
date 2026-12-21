@@ -19,7 +19,6 @@ let db: typeof import("../db/db.js").db;
 let migrate: typeof import("../db/db.js").migrate;
 let config: typeof import("../config.js").config;
 let S: typeof import("./copilot-szkic.js");
-let Q: typeof import("./copilot-pytania.js");
 let W: typeof import("./copilot-wejscie.js");
 let BladOdpowiedziCopilota: typeof import("../adapters/copilot.js").BladOdpowiedziCopilota;
 let subiekt: typeof import("../context.js").subiekt;
@@ -36,7 +35,6 @@ before(async () => {
   ({ subiekt } = await import("../context.js"));
   ({ BladOdpowiedziCopilota } = await import("../adapters/copilot.js"));
   S = await import("./copilot-szkic.js");
-  Q = await import("./copilot-pytania.js");
   W = await import("./copilot-wejscie.js");
   const d = db();
   const rows = JSON.parse(fs.readFileSync(config.seedProducts, "utf8")) as string[][];
@@ -201,72 +199,6 @@ test("błąd zapisu wejścia nie wywraca szkicu ani księgi", async () => {
   assert.ok(ostrzezenia.every((m) => !m.includes(TELEFON)), "log bez treści wątku");
 });
 
-/* ── Dopytanie ─────────────────────────────────────────────────────────── */
-
-test("dopytanie zapisuje ZAMASKOWANE pole, pytanie agenta, historię i surową wersję", async () => {
-  const pole = `Dzień dobry, oddzwonimy pod ${TELEFON}.`;
-  const nadaj: import("./copilot-pytania.js").NadawcaPytania = async (k) => ({
-    tresc: "Dodałem podziękowanie.", twierdzenia: [], model: "atrapa", ms: 5, narzedzia: [],
-    zuzycie: { wej: 100, wyj: 20, cacheZapis: 0, cacheOdczyt: 0 }, wersjaInstrukcji: "p1",
-    /* Model odsyła pole ze znacznikiem, tak jak je dostał. */
-    szkic: { tresc: `${String(k.szkic)} Dziękujemy.`, uzyteFakty: [], zastrzezenia: [], twierdzenia: [],
-      odczytZeZdjec: [] },
-  });
-  const wymiana = await Q.zadajPytanie(rozmowa, "Dodaj podziękowanie", KTO(), nadaj, subiekt, { szkic: pole });
-  assert.ok(wymiana.szkicPo?.includes(TELEFON), "agent dostaje wersję z wartościami");
-
-  const [w] = wejscia();
-  assert.equal(w.pytanie, "Dodaj podziękowanie");
-  assert.equal(String(w.szkic_wejscie).includes(TELEFON), false, "surowy telefon z pola w wejściu");
-  assert.match(String(w.szkic_wejscie), /\[telefon 1\]/);
-  assert.equal(String(w.wyjscie).includes(TELEFON), false, "odmaskowana poprawka w wejściu");
-  assert.equal(String(w.watek).includes(TELEFON), false);
-  assert.deepEqual(JSON.parse(String(w.historia)), []);
-  assert.deepEqual([w.zadanie, w.zrodlo, w.wersja_instrukcji, w.wynik_sit], ["pytanie", "dopytanie", "p1", "ok"]);
-  const ksiega = db().prepare("SELECT id FROM copilot_wywolanie").get() as { id: number };
-  assert.equal(w.wywolanie_id, ksiega.id);
-});
-
-test("drugie dopytanie zapisuje historię, którą dostał model", async () => {
-  const nadaj = (tresc: string): import("./copilot-pytania.js").NadawcaPytania => async () => ({
-    tresc, twierdzenia: [], model: "atrapa", ms: 5, narzedzia: [],
-    zuzycie: { wej: 100, wyj: 20, cacheZapis: 0, cacheOdczyt: 0 },
-  });
-  await Q.zadajPytanie(rozmowa, "Pytanie pierwsze", KTO(), nadaj("Odpowiedź pierwsza"), subiekt);
-  await Q.zadajPytanie(rozmowa, "Pytanie drugie", KTO(), nadaj("Odpowiedź druga"), subiekt);
-  const [, drugie] = wejscia();
-  assert.deepEqual(JSON.parse(String(drugie!.historia)),
-    [{ pytanie: "Pytanie pierwsze", odpowiedz: "Odpowiedź pierwsza", zdjecAgenta: 0 }]);
-  assert.equal(drugie!.szkic_wejscie, null, "bez pola i bez szkicu nie ma czego poprawiać");
-  assert.equal(drugie!.wynik_sit, null, "bez wersji sita nie miały czego sprawdzać");
-});
-
-test("błąd dostawcy przy dopytaniu zostawia wejście z wynikami narzędzi", async () => {
-  const wyniki = [{ id: "N1", nazwa: "szukaj_towaru", argument: "gaźnik", tresc: "W09-0211 gaźnik" }];
-  const nadaj: import("./copilot-pytania.js").NadawcaPytania = async () => {
-    throw Object.assign(new BladOdpowiedziCopilota("Model nie oddał odpowiedzi", 200, "", "uciety"), {
-      zuzycie: { wej: 100, wyj: 10, cacheZapis: 0, cacheOdczyt: 0 }, rund: 1, narzedzi: 1, wynikiNarzedzi: wyniki,
-    });
-  };
-  await assert.rejects(Q.zadajPytanie(rozmowa, "Jaki gaźnik?", KTO(), nadaj, subiekt));
-  const [w] = wejscia();
-  assert.deepEqual(JSON.parse(String(w.wyniki_narzedzi)), wyniki);
-  assert.equal(w.wyjscie, null);
-  assert.equal(w.pytanie, "Jaki gaźnik?");
-  assert.equal(liczba("copilot_pytanie"), 0, "nieudane wywołanie nie zostawia wymiany");
-});
-
-test("przełącznik 0 przy dopytaniu: wymiana stoi, wejścia nie ma", async () => {
-  await zPrzelacznikiem(false, async () => {
-    await Q.zadajPytanie(rozmowa, "Pasuje?", KTO(), async () => ({
-      tresc: "Tak.", twierdzenia: [], model: "atrapa", ms: 5, narzedzia: [],
-      zuzycie: { wej: 1, wyj: 1, cacheZapis: 0, cacheOdczyt: 0 },
-    }), subiekt);
-  });
-  assert.equal(liczba("copilot_pytanie"), 1);
-  assert.equal(liczba("copilot_wejscie"), 0);
-});
-
 /* ── Odmowa maskowania ─────────────────────────────────────────────────
    Najgroźniejsza ścieżka: wątek z daną klienta, której maskowanie nie
    zdjęło. Nic nie wychodzi do dostawcy, więc wejścia też nie ma.
@@ -290,18 +222,6 @@ test("odmowa maskowania przy szkicu: nic do dostawcy i zero wierszy wejścia", a
   assert.equal(liczba("copilot_wejscie"), 0);
   const ks = db().prepare("SELECT kod_bledu FROM copilot_wywolanie").get() as { kod_bledu: string };
   assert.equal(ks.kod_bledu, "maskowanie", "księga zna odmowę, wejście nie");
-});
-
-test("odmowa maskowania przy dopytaniu: nic do dostawcy i zero wierszy wejścia", async () => {
-  watekNieDoMaskowania();
-  let wyslano = 0;
-  await assert.rejects(Q.zadajPytanie(rozmowa, "Pasuje?", KTO(), async () => {
-    wyslano += 1;
-    return { tresc: "Tak.", twierdzenia: [], model: "atrapa", ms: 5, narzedzia: [],
-      zuzycie: { wej: 1, wyj: 1, cacheZapis: 0, cacheOdczyt: 0 } };
-  }, subiekt), /Maskowanie nie oczyściło/);
-  assert.equal(wyslano, 0);
-  assert.equal(liczba("copilot_wejscie"), 0);
 });
 
 /* ── Retencja ──────────────────────────────────────────────────────────── */

@@ -471,9 +471,7 @@ test("ETag odpowiada 304 PRZED pójściem do Allegro", async () => {
 });
 
 test("trasa odpowiedzi PRZEKAZUJE każdą flagę z ciała", async () => {
-  /* To jest blizna znaleziona w skrzynce przy rozpoznaniu do tego wydania:
-     `mimoObecnosci` ginie tam dokładnie w tym miejscu — serwis go obsługuje,
-     panel go wysyła, a trasa ani nie deklaruje pola, ani nie podaje go niżej.
+  /* Pole, którego trasa nie deklaruje ani nie podaje niżej, ginie po cichu.
      Jawna zgoda agenta nie ma wtedy jak zadziałać, a strażnik tras pilnuje
      ADRESÓW, nie pól ciała, więc przechodzi niezauważone.
 

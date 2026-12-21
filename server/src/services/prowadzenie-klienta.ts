@@ -26,12 +26,12 @@ import { automatDoDziennika, krokAutomatu, type KrokAutomatu } from "./krok-auto
    NOWE LICZY SIĘ PRZY ODCZYCIE, nie tickerem. W wierszu leży ODCISK faktów
    po stronie klienta z chwili ostatniego ruchu człowieka (`znane_json`),
    a „nowe” to różnica między nim a odciskiem teraz. Zakończona sprawa
-   z nowym zdarzeniem wraca na „Moje” prowadzącego sama — ticker, który raz
-   nie wstanie, zostawiłby ją zakończoną na zawsze.
+   z nowym zdarzeniem wraca na listę prowadzącego (`mojaLista`) sama — ticker,
+   który raz nie wstanie, zostawiłby ją zakończoną na zawsze.
 
    OKNO OBUDZENIA: TRZYDZIEŚCI DNI OD ZAKOŃCZENIA (decyzja właściciela, S6).
-   „Moje” liczy odcisk prowadzonych spraw przy każdym
-   odświeżeniu, co 30 sekund, synchronicznie na pętli serwera. Bez granicy
+   Lista prowadzącego liczy odcisk prowadzonych spraw przy każdym odczycie,
+   synchronicznie na pętli serwera. Bez granicy
    ten koszt rósłby z każdą sprawą zakończoną kiedykolwiek. Miesiąc mieści
    ustawowe 14 dni na odstąpienie i drogę paczki z powrotem. Później nowa
    wiadomość to nowa sprawa: pokazuje ją skrzynka, a agent zaczyna od kroku.
@@ -97,7 +97,7 @@ export interface SprawaKlienta {
   dosylki: DosylkaSprawy[];
 }
 
-/** Krok to jedno zdanie na wiersz „Moje”, nie akta sprawy. */
+/** Krok to jedno zdanie na wiersz listy spraw, nie akta sprawy. */
 export const LIMIT_KROKU = 200;
 /* Dostawca potrafi czekać tygodniami, więc krok „czekamy na dostawcę” musi
    się zmieścić. Dalej niż dwa miesiące to już nie jest następny krok, tylko
@@ -178,7 +178,7 @@ interface WiadomoscKlienta { rozmowa: number; wstawiono: string; napisano: strin
  *
  * Podziękowanie sprawdza się LENIWIE, rozmowa po rozmowie, od najnowszej
  * wiadomości: zwykle wystarcza jedno pytanie, a pełny przegląd wszystkich
- * rozmów przy każdym wierszu „Moje” kosztowałby na każdym odświeżeniu.
+ * rozmów przy każdym wierszu listy spraw kosztowałby na każdym odczycie.
  */
 function ostatniaWiadomoscKlienta(database: DatabaseSync, login: string): WiadomoscKlienta | null {
   const rozmowy = new Set<number>();
@@ -216,7 +216,7 @@ type Licznik = keyof Omit<Odcisk, "m">;
 
 /**
  * Siedem liczników odcisku jako wyrażenia SQL po loginie `l` — parametrze
- * albo kolumnie. JEDNA definicja dla odcisku i dla sita „Moje” (`wierszeMoich`):
+ * albo kolumnie. JEDNA definicja dla odcisku i dla sita listy (`wierszeMoich`):
  * sito z drugiej, ręcznie przepisanej kopii mogłoby odrzucić sprawę, którą
  * odcisk budzi, a takie obudzenie przepadłoby bez śladu.
  *
@@ -296,7 +296,7 @@ function noweZdarzenia(
 ): NoweZdarzenie[] {
   const nowe: NoweZdarzenie[] = [];
   /* `chwilaUtc`, nie `Date.parse`: `created_at` bez strefy SQL czyta jako
-     UTC, a `Date.parse` jako czas maszyny — próg i sito „Moje” (`julianday`)
+     UTC, a `Date.parse` jako czas maszyny — próg i sito listy (`julianday`)
      mówiłyby wtedy o dwóch różnych chwilach. */
   const granica = Math.max(
     znane.m ? chwilaUtc(znane.m) : Number.NEGATIVE_INFINITY, chwilaUtc(zmienionoAt));
@@ -436,7 +436,7 @@ function zbudujSprawe(database: DatabaseSync, w: Wiersz, teraz: Date): SprawaKli
     prowadziId: w.prowadzi_user_id == null ? null : Number(w.prowadzi_user_id),
     zakonczonoAt: tekst(w.zakonczono_at), zakonczyl: tekst(w.zakonczyl),
     /* Poza oknem zakończona sprawa nie ma „nowego” W OGÓLE, nie tylko na
-       „Moje”: profil, linijka przy źródle i lista mówią jedno. Odcisk liczy
+       liście: profil, linijka przy źródle i lista mówią jedno. Odcisk liczy
        się dalej, bo krok od nowa i tak sprawdza świeżość ekranu. */
     nowe: stan === "w_toku" || wOknieObudzenia(w.zakonczono_at, teraz)
       ? noweZdarzenia(database, login, znane, odcisk, wiadomosc, String(w.zmieniono_at))
@@ -573,7 +573,7 @@ export function zapiszKrokSprawy(
     /* WZNOWIENIE ZAKOŃCZONEJ ZACZYNA NOWY EPIZOD. Jej SKOŃCZONE dosyłki idą
        do historii, każdą drogą — „Ustaw krok”, odmowa ze zwrotu, propozycja
        z profilu. Bez tego dosyłka sprzed miesięcy stanęłaby na karcie
-       i w „Moje” nowej sprawy z „brakiem numeru od 60 dni”. Ślad w dzienniku
+       i na liście nowej sprawy z „brakiem numeru od 60 dni”. Ślad w dzienniku
        niesie `klient_sprawa_krok` niżej: to jeden ruch, nie dwa.
 
        Skończona to doręczona, zawrócona albo spoza okna śledzenia. Dosyłka
@@ -702,7 +702,7 @@ export function wyrownajZnane(database: DatabaseSync, id: number, login: string)
  * ZAKOŃCZONĄ OBUDZONĄ kończy się znów tym samym zapisem. Inaczej jedynym
  * zapisem, który gasi obudzenie, był krok wymyślony na jutro i drugie
  * zakończenie — trzy ruchy i fałszywy wpis `klient_sprawa_krok`, a wiersz
- * stał do tego czasu na samej górze „Moje”. Zakończona BEZ „nowego” dalej
+ * stał do tego czasu na samej górze listy. Zakończona BEZ „nowego” dalej
  * dostaje 409: dwa razy tego samego się nie kończy. Wpis dziennika niesie
  * `ponownie: true`, bo z niego liczy się miara z S6 (obudzenie zgaszone
  * w ciągu dziesięciu minut).
@@ -816,7 +816,11 @@ export function przejmijSprawe(
   return sprawaKlienta(l, teraz, database)!;
 }
 
-/* ── „Moje” ─────────────────────────────────────────────────────────────── */
+/* ── Lista spraw prowadzącego („Moje”) ───────────────────────────────────
+   Ekranu „Moje” nie ma: obsługę prowadzi agent, a człowiek zatwierdza.
+   `mojaLista` zostaje bez wołającego celowo, bo właściciel ma zdecydować,
+   gdzie pokazać sprawy z mijającym terminem. Nazwa „Moje” w komentarzach
+   niżej oznacza tę listę, nie ekran.                                        */
 
 /**
  * Dosyłka, która woła o ruch dziś: kłopot u przewoźnika albo brak numeru za
@@ -943,7 +947,8 @@ function wiadomoscPoRuchu(database: DatabaseSync, login: string, zmienionoAt: st
  * „Moje” razem ze sprawami klientów, które prowadzi ta osoba (S4 i S6).
  *
  * `droga-klienta.ts` nie zna tego pliku i poznać nie może (cykl importów),
- * więc scalenie stoi tutaj, a trasa woła tylko tę funkcję. Sprawy wchodzą
+ * więc scalenie stoi tutaj. Dziś nie woła jej żadna trasa: czeka na decyzję
+ * właściciela, gdzie pokazać sprawy z mijającym terminem. Sprawy wchodzą
  * te w toku oraz zakończone, w których klient zrobił coś nowego — to jest
  * „obudzenie”, bez tickera i bez zapisu. Zakończone przechodzą najpierw
  * przez sito `wierszeMoich`, a odcisk liczy się tylko tym, które przeszły.

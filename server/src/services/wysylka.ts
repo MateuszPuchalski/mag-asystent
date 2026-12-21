@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { allegroTryb } from "../adapters/allegro.js";
 import { db, transaction } from "../db/db.js";
 import { ConversationConflict, zmienStatus } from "./conversations.js";
-import { publishConversationEvent, trzymajacy } from "./conversation-realtime.js";
+import { publishConversationEvent } from "./conversation-realtime.js";
 import { logEvent } from "./events.js";
 import { kluczWysylki, niejednoznaczny } from "./idempotencja.js";
 import {
@@ -20,8 +20,6 @@ export interface ZadanieWysylki {
   expectedLastMessageId: number | null;
   /** Jawna zgoda — „wyślij mimo to", nigdy ciche nadpisanie. */
   mimoNowejWiadomosci?: boolean;
-  /** Druga jawna zgoda: „odpowiadam, choć przy rozmowie siedzi kto inny". */
-  mimoObecnosci?: boolean;
   /** „Wyślij i zakończ": po udanej wysyłce rozmowa jest zakończona. */
   zakoncz?: boolean;
   /** Ile ms minęło od otwarcia rozmowy w panelu — pomiar tarcia (`services/tarcie.ts`), przycięty w trasie. */
@@ -169,47 +167,11 @@ export async function wyslijOdpowiedz(z: ZadanieWysylki) {
      kontem. Człowiek zostaje przy sesji, jak dotąd. */
   const ref = z.automat ? z.autor.id : undefined;
 
-  /* ── Kto ma prawo odpowiedzieć ────────────────────────────────────────────
-     Decyzja właściciela: samo wejście trzyma rozmowę na czas siedzenia,
-     a ODPOWIEDŹ przydziela ją na stałe.
-
-     Rozmowa nieprzypisana idzie więc do wysyłki bez osobnego kliknięcia —
-     chyba że siedzi przy niej kto inny. Wtedy blokuje UCHWYT z pamięci
-     procesu, a nie kolumna w bazie: sygnał żyje kilkadziesiąt sekund od
-     ostatniego znaku życia i nie przeżywa restartu usługi. */
-  if (k.assignedUserId !== null && k.assignedUserId !== z.autor.id) {
-    /* Trwały właściciel bije wszystko. Inaczej dwóch agentów odpowiada
-       jednocześnie, a klient dostaje dwie różne wersje tej samej prawdy.
-
-       ŁADUNEK NIESIE IMIĘ I CZAS, bo to on karmi jedyny dialog przekazania
-       w panelu: agent musi wiedzieć, u kogo prosić o przekazanie.
-
-       Czas bierzemy z HISTORII PRZYPISAŃ, nie z `updated_at` rozmowy — ten
-       drugi rusza się przy każdym zapisie szkicu (ta sama pułapka co
-       w `przejmijRozmowe`). */
-    const wlasciciel = database.prepare(`SELECT u.name,
-      (SELECT a.assigned_at FROM conversation_assignment a
-        WHERE a.conversation_id=? AND a.unassigned_at IS NULL
-        ORDER BY a.id DESC LIMIT 1) AS assigned_at
-      FROM app_user u WHERE u.user_id=?`)
-      .get(z.conversationId, k.assignedUserId) as
-      { name: string | null; assigned_at: string | null } | undefined;
-    /* Zdanie mówi to, co naprawdę da się zrobić — poprosić właściciela. */
-    throw new ConversationConflict(
-      `Rozmowę prowadzi ${wlasciciel?.name ?? "kto inny"} — poproś o przekazanie`, {
-        assignedUserId: k.assignedUserId, assignedUserName: wlasciciel?.name ?? null,
-        assignedAt: wlasciciel?.assigned_at ?? null, version: k.version,
-      });
-  }
-  const trzyma = k.assignedUserId === null ? trzymajacy(z.conversationId) : null;
-  if (trzyma && trzyma.userId !== z.autor.id && !z.mimoObecnosci) {
-    /* Blokada MIĘKKA i z jawnym wyjściem: kolega mógł zostawić otwartą
-       zakładkę i wyjść. Bez „mimo to" uchwyt byłby ścianą do końca TTL. */
-    throw new ConversationConflict(
-      `Przy tej rozmowie siedzi ${trzyma.name} — odpowiedź wymaga potwierdzenia`, {
-        trzymajacyUserId: trzyma.userId, trzymajacyName: trzyma.name, version: k.version,
-      });
-  }
+  /* KAŻDY AGENT MOŻE ODPOWIEDZIEĆ, także w rozmowie przypisanej komuś innemu.
+     Obsługę prowadzi agent z Copilotem, a człowiek wchodzi tam, gdzie jest
+     potrzebny. Bramka „prowadzi ktoś inny" odbijała więc właśnie tego, kto
+     przyszedł pomóc. Klienta przed dwiema odpowiedziami chroni wersja
+     rozmowy i kontrola świeżości niżej. */
   if (k.version !== z.expectedVersion) {
     throw new ConversationConflict("Rozmowa zmieniła się podczas redagowania", {
       version: k.version,

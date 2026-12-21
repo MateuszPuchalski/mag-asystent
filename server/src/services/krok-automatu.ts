@@ -25,7 +25,7 @@ import type { SprawaKlienta } from "./prowadzenie-klienta.js";
 
    PĘTLA IMPORTÓW. Ten plik zna sprawę klienta wyłącznie jako TYP. Sprawę
    podaje wołający, bo `prowadzenie-klienta.ts` woła ten plik przy zapisie
-   i w „Moje”, a import w drugą stronę zamknąłby cykl (S4).
+   i w `mojaLista`, a import w drugą stronę zamknąłby cykl (S4).
 
    PRYWATNOŚĆ. Zdania niosą numery spraw i daty, nigdy loginu, tematu
    rozmowy, treści kroku ani numeru przesyłki. Temat i krok bywają słowami

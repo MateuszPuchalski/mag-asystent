@@ -81,9 +81,6 @@ export type Rozmowa = {
   zakonczenie?: ZrodloZakonczenia | null;
   /** Rozpoznanie Copilota (§14, etap F). `null` = nikt jeszcze nie rozpoznał. */
   kopilot: Kopilot | null;
-  /* Kto SIEDZI przy rozmowie teraz. Przydział tymczasowy, na czas oglądania —
-     żyje w pamięci serwera i wygasa sam, więc bywa `null` sekundę później. */
-  oglada: { userId: number; name: string } | null;
 };
 
 /* Słownik kategorii — LUSTRO `KATEGORIE` z `server/src/services/klasyfikacja-slownik.ts`
@@ -298,7 +295,6 @@ export type WpisOsi = {
     | { rodzaj: "zwrot"; co: string; zwrotId: number; numer: string | null };
   messageId?: number;
   zalaczniki?: ZalacznikOsi[];
-  wzmianki?: Array<{ userId: number; name: string }>;
   /* Nasze automatyczne „Dziękujemy za kontakt" — wpis zwinięty. */
   automatyczna?: boolean;
   /* Doradca albo komunikat Allegro w Problemie z zakupem. Przychodzi jak
@@ -307,19 +303,6 @@ export type WpisOsi = {
   odAllegro?: boolean;
   /* Blok firmowy odcięty od treści — `tresc` jest bez niego. */
   stopka?: string;
-};
-
-/* Wzmianka w skrzynce „wspomniano o mnie" (§6.4). Fragment liczy
-   SERWER — panel nie skraca treści drugi raz po swojemu. */
-export type WpisWzmianki = {
-  commentId: number;
-  conversationId: number;
-  klient: string;
-  autor: string;
-  fragment: string;
-  at: string;
-  odhaczona: boolean;
-  odhaczonaAt: string | null;
 };
 
 export type Szkic = { body: string; wersja: number; expectedLastMessageId: number | null };
@@ -466,44 +449,6 @@ export interface SprawaZakupu {
   otwarta: boolean;
 }
 
-/**
- * Jedna pozycja listy „Moje" (S4 spoiwa) — z której kolejki i co to za sprawa.
- *
- * TRZY KOLEJKI, nie cztery: zwrot nie ma prowadzącego, bo
- * przechodzi przez biuro jako kolejka decyzji, a nie jako czyjaś sprawa.
- *
- * `klient` TO NIE CZWARTA KOLEJKA (S6), tylko sprawa klienta, którą
- * ta osoba prowadzi. Wchodzi do tej samej listy, bo „Moje" odpowiada na „co
- * teraz zrobić", a krok z terminem jest dokładnie taką odpowiedzią. Lustro
- * `MojaSprawa` z `services/droga-klienta.ts`.
- */
-export interface MojaSprawa {
-  kolejka: "rozmowa" | "reklamacja" | "klient";
-  id: number;
-  /** Przy sprawie klienta: „{login}: {krok}". */
-  opis: string;
-  /** Ostatni ruch przy sprawie — zegar opisowy, nie termin. */
-  at: string;
-  /** Termin z Allegro; `null` przy rozmowie. Przy sprawie klienta — termin kroku,
-   *  ale tylko w toku: obudzona zakończona ma `null`, bo jej krok już nie biegnie. */
-  terminDo: string | null;
-  /* Pola poniżej niesie WYŁĄCZNIE wiersz sprawy klienta. Opcjonalne, bo
-     trzy kolejki ich nie mają, a starszy serwer nie niesie ich wcale. */
-  /** Dokąd prowadzi wiersz: źródło najnowszego zdarzenia albo profil klienta. */
-  cel?: string;
-  login?: string;
-  /** Krok czeka na swój dzień — wiersz stoi na końcu listy i nie świeci. */
-  czeka?: boolean;
-  poTerminie?: boolean;
-  dzis?: boolean;
-  /** Zdanie pierwszego zdarzenia od klienta po naszym ostatnim ruchu. */
-  nowe?: string | null;
-  /** Zdanie najważniejszej dosyłki sprawy: kłopot, brak numeru, w drodze, doręczona. */
-  dosylka?: string | null;
-  /** Następny krok, który proponuje automat w cieniu; brak = serwer nie liczy. */
-  krokAutomatu?: KrokAutomatu;
-}
-
 /** Rodzaj następnego kroku, który proponuje automat. */
 export type RodzajKrokuAutomatu =
   | "odpowiedz" | "werdykt" | "paczka_klienta" | "zwrot" | "dosylka" | "serwis" | "zakoncz" | "brak";
@@ -512,8 +457,8 @@ export type RodzajKrokuAutomatu =
  * Następny krok sprawy klienta, który proponuje automat W CIENIU.
  *
  * Podpowiada, nigdy nie zapisuje: krok stawia i sprawę kończy człowiek (S6).
- * `opis` składa serwer, jak zdanie `NoweZdarzenie`, żeby profil i „Moje”
- * mówiły o tym samym kroku tymi samymi słowami.
+ * `opis` składa serwer, jak zdanie `NoweZdarzenie`, żeby każde miejsce
+ * mówiło o tym samym kroku tymi samymi słowami.
  */
 export interface KrokAutomatu {
   rodzaj: RodzajKrokuAutomatu;
@@ -678,77 +623,6 @@ export type SzkicCopilota = {
   odczytZeZdjec: OdczytZdjecia[];
 };
 
-/**
- * Wymiana z Copilotem: polecenie albo pytanie agenta i to, co model z nim zrobił.
- *
- * Model sam rozróżnia oba rodzaje. Polecenie („dodaj drugą wersję gaźnika”)
- * daje NOWĄ WERSJĘ szkicu w `szkicPo` i notkę w `odpowiedz`, co zmienił.
- * Pytanie („skąd wiesz?”) daje samą odpowiedź, a pola szkicu stoją puste.
- *
- * `odpowiedz` czyta agent, nie klient, więc notka nie ma drogi do wiadomości.
- * Drogę ma tylko `szkicPo`, bo serwer przepuścił go przez te same sita co
- * szkic. Wiersz nie ma `ocena`: los tekstu mierzy wysyłka, nie ta wymiana.
- *
- * Wymiany zapisane przed poprawianiem szkicu nie niosą pól szkicu. Stąd pola
- * opcjonalne: brak czytamy jak `null` albo pustą listę.
- */
-export type WymianaCopilota = {
-  id: number;
-  pytanie: string;
-  /** Notka dla agenta, co model zmienił, albo odpowiedź na pytanie. */
-  odpowiedz: string;
-  twierdzenia: TwierdzenieCopilota[];
-  model: string;
-  at: string;
-  przez: string;
-  /** Po co model sięgnął do bazy. Brak = starszy serwer albo nie sięgał. */
-  narzedzia?: UzycieNarzedziaCopilota[];
-  /**
-   * Tekst, który model poprawiał: pole agenta, a przy pustym polu szkic
-   * Copilota. `null` = czyste pytanie, bez próby poprawki.
-   */
-  szkicPrzed?: string | null;
-  /** Nowa wersja po sitach serwera. `null` = pytanie, poprawka odrzucona albo identyczna. */
-  szkicPo?: string | null;
-  /** Rachunek „Skąd to wiem” nowej wersji — ten sam kształt co przy szkicu. */
-  szkicTwierdzenia?: TwierdzenieCopilota[];
-  /** Czego model nie znalazł w faktach, pisząc nową wersję. */
-  szkicZastrzezenia?: string[];
-  /** Zdanie, czemu serwer odrzucił poprawkę. `null` = nie odrzucił. */
-  szkicOdrzucony?: string | null;
-  /** Zdjęcia agenta dołączone do pytania. Brak = starszy serwer, czytamy jak pustą listę. */
-  zdjecia?: ZdjecieWymiany[];
-};
-
-/**
- * Zdjęcie dołączone przez agenta do pytania, tak jak zostało w wymianie.
- *
- * Serwer trzyma na stałe TYLKO miniaturę. Oryginał poszedł do modelu i nie
- * leży w bazie, bo kartka z wymiarami od klienta nie ma powodu żyć dłużej
- * niż odpowiedź. `miniatura: null` = panel nie umiał jej zrobić.
- */
-export type ZdjecieWymiany = {
-  /** Numer, po którym model i agent mówią o zdjęciu, np. „Z9”. */
-  numer: string;
-  nazwa: string;
-  typ: string;
-  bajtow: number;
-  /** Base64 JPEG. */
-  miniatura: string | null;
-};
-
-/** Zdjęcie w ciele pytania: oryginał dla modelu i miniatura do historii. */
-export type ZdjeciePytania = {
-  nazwa: string;
-  /** Base64 oryginału. */
-  dane: string;
-  /** Base64 JPEG, dłuższy bok około 320 px. `null` = przeglądarka nie zrobiła miniatury. */
-  miniatura?: string | null;
-};
-
-/** Jedno wywołanie narzędzia: nazwa, zapytanie modelu i długość wyniku. */
-export type UzycieNarzedziaCopilota = { nazwa: string; argument: string; znakow: number };
-
 /** Skąd wziął się wiersz identyfikatora. `oferta` i `dostawca` nie przybywa,
  *  ale wiersze zostają w bazie, więc karta towaru musi je nazwać. */
 export type ZrodloIdentyfikatora = "opis" | "reczne" | "oferta" | "dostawca";
@@ -759,8 +633,8 @@ export type ZrodloIdentyfikatora = "opis" | "reczne" | "oferta" | "dostawca";
  * ostrożność na wyrost: z tego, że na fotografii widać tabliczkę, nie wynika,
  * że to tabliczka maszyny, o którą klient pyta.
  */
-/* `siec`: strona przeczytana w dopytaniu. Serwer już jej nie czyta, ale
-   zapisane wymiany ją niosą, a twierdzenie bez etykiety źródła kłamałoby. */
+/* `siec`: strona w sieci. Serwer już jej nie czyta, ale stare twierdzenia
+   w bazie ją niosą, a twierdzenie bez etykiety źródła kłamałoby. */
 export type ZrodloTwierdzenia = "fakty" | "oferta" | "zdjecie" | "siec" | "model";
 export type PoziomPewnosci = "pewne" | "prawdopodobne" | "niepewne";
 export type TwierdzenieCopilota = {
@@ -860,7 +734,7 @@ export interface SprawaKlienta {
  * Dosyłka sprawy klienta — lustro `DosylkaSprawy` z serwera.
  *
  * `opis` SKŁADA SERWER, jak zdanie `NoweZdarzenie`. Ten sam stan dosyłki stoi
- * na profilu, na liście „Moje” i przy historii każdej kolejki; trzy ekrany
+ * na profilu i przy historii każdej kolejki; dwa ekrany
  * składające zdanie same rozjechałyby się przy pierwszej zmianie brzmienia.
  * Panel dokłada wyłącznie barwę z `ton` i numer do skopiowania.
  */
@@ -1003,14 +877,6 @@ export type Zdrowie = {
   zdjeciaWlasne?: unknown;
 };
 
-/** Konflikt przejęcia — kształt szczegółów, które serwer zwraca przy 409. */
-export type SzczegolyKonfliktu = {
-  assignedUserId?: number | null;
-  assignedUserName?: string | null;
-  assignedAt?: string | null;
-  version?: number;
-};
-
 export type StatusWysylki = "sending" | "sent" | "send_uncertain" | "send_failed";
 
 export type WynikWysylki = {
@@ -1028,11 +894,6 @@ export type SzczegolyWysylki = {
      podaje i nie potrzebuje — tam autor dopisku jest zawsze klientem. */
   nowaWiadomosc?: { id: number; tresc: string; at: string | null; rola?: string | null } | null;
   kluczIdempotencji?: string;
-  /* Drugi rodzaj konfliktu wysyłki: przy rozmowie siedzi kto inny.
-     Osobne pole, bo i pytanie do agenta jest inne — tam „klient dopisał",
-     tu „kolega już przy tym siedzi". */
-  trzymajacyName?: string;
-  trzymajacyUserId?: number;
 };
 
 /* ── Zwroty klienckie ────────────────────────────────────────────────────────

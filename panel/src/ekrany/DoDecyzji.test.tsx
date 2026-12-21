@@ -33,10 +33,6 @@ const POZYCJE: PozycjaDecyzji[] = [
 ];
 
 let wyslane: string[] = [];
-/* Scalona lista „Moje” — domyślnie pusta; test dosyłki wkłada tu sprawę klienta. */
-let moje: unknown[] = [];
-/* Wzmianki — domyślnie żadnej; testy sekcji pełnych wkładają tu prośbę. */
-let wzmianki: unknown[] = [];
 /* Pozycje „Do decyzji” — test wiersza dosyłki podmienia je na własne. */
 let pozycje: PozycjaDecyzji[] = POZYCJE;
 /* Ciało i typ treści żądań zapisu — reguła klienta HTTP z `CLAUDE.md`. */
@@ -50,8 +46,6 @@ let odpowiedzBraku: { status: number; body: unknown } = { status: 200, body: KRO
 
 beforeEach(() => {
   wyslane = [];
-  moje = [];
-  wzmianki = [];
   pozycje = POZYCJE;
   ciala = [];
   zastapil = null;
@@ -75,11 +69,6 @@ beforeEach(() => {
     if (url === "/api/obsluga/sellasist/braki/41/powiadomiony") {
       if (odpowiedzBraku.status === 200) pozycje = POZYCJE;
       return new Response(JSON.stringify(odpowiedzBraku.body), { status: odpowiedzBraku.status });
-    }
-    if (url === "/api/obsluga/moje") return new Response(JSON.stringify({ sprawy: [], lista: moje }));
-    if (url === "/api/obsluga/wzmianki") {
-      return new Response(JSON.stringify({ wzmianki,
-        nowe: wzmianki.filter((w) => !(w as { odhaczona: boolean }).odhaczona).length }));
     }
     if (url === "/api/obsluga/ja") {
       return new Response(JSON.stringify({ user: { userId: 1, name: "Ola Biuro", role: "biuro" } }));
@@ -183,53 +172,15 @@ describe("DO DECYZJI", () => {
 });
 
 /* ── Jedna lista „Do zrobienia" ──────────────────────────────────────────────
-   Wzmianki i moje sprawy stoją na tym samym ekranie co decyzje, w tej
-   kolejności — i ich dojście niczego nie zapisuje. */
-describe("DO ZROBIENIA — trzy sekcje na jednym ekranie", () => {
-  it("wzmianki, moje sprawy i decyzje biura, w tej kolejności, bez zapisu", async () => {
-    moje = [{ kolejka: "reklamacja", id: 9, opis: "Nowak: pompa cieknie", at: "2026-09-26T10:00:00Z", terminDo: null }];
-    wzmianki = [{ commentId: 3, conversationId: 12, autor: "Ola", klient: "Nowak", at: "2026-09-27T08:00:00Z",
-      fragment: "@Ty zerknij na zdjęcia", odhaczona: false, odhaczonaAt: null }];
+   Ekran niesie tylko decyzje biura: spraw prowadzonych i wzmianek nie ma,
+   bo tę pracę przejmuje agent. */
+describe("DO ZROBIENIA — sama lista decyzji", () => {
+  it("jedna sekcja, bez zapytań o sprawy prowadzone i wzmianki", async () => {
     pokaz();
     await screen.findByText("Uznać czy odrzucić?");
-    await screen.findByText(/zerknij na zdjęcia/);
-    await screen.findByText(/pompa cieknie/);
-    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label")))
-      .toEqual(["Wspomniano o mnie", "Moje sprawy", "Do decyzji biura"]);
-    expect(wyslane).toEqual([]);
-  });
-
-  /* Pusta sekcja nie jest kartą z nagłówkiem, tylko linijką nad
-     decyzjami. */
-  it("puste sekcje schodzą do jednej linijki, decyzje zostają sekcją", async () => {
-    pokaz();
-    await screen.findByText("Uznać czy odrzucić?");
-    await screen.findByText(/nic nie prowadzisz/);
-    expect(screen.getByText(/nikt Cię nie wzmiankował/)).toBeInTheDocument();
     expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Do decyzji biura"]);
-    expect(wyslane).toEqual([]);
-  });
-
-  it("odhaczone wzmianki: linijka mówi „wszystko odhaczone” i otwiera historię jednym kliknięciem", async () => {
-    wzmianki = [{ commentId: 3, conversationId: 12, autor: "Ola", klient: "Nowak", at: "2026-09-25T08:00:00Z",
-      fragment: "@Ty pisałam o tym w środę", odhaczona: true, odhaczonaAt: "2026-09-25T09:00:00Z" }];
-    pokaz();
-    await screen.findByText(/wszystko odhaczone/);
-    expect(screen.queryByText(/pisałam o tym w środę/)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "pokaż odhaczone (1)" }));
-    expect(await screen.findByText(/pisałam o tym w środę/)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Wspomniano o mnie" })).toBeInTheDocument();
-    expect(wyslane).toEqual([]);
-  });
-
-  it("sprawa klienta z dosyłką stoi w „Moje” i otwarcie dalej niczego nie zapisuje (0.536.0)", async () => {
-    moje = [{ kolejka: "klient", id: 5, opis: "zielony: dosłać", at: "2026-09-26T10:00:00Z",
-      terminDo: "2026-09-30T06:00:00Z", login: "zielony", cel: "/obsluga/klient/zielony", dzis: true,
-      dosylka: "Allegro nie ma numeru dosyłki od 2 dni roboczych — wpisz go z Sellasist" }];
-    pokaz();
-    expect(await screen.findByText(/wpisz go z Sellasist/)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Moje sprawy" })).toBeInTheDocument();
-    await screen.findByText("Uznać czy odrzucić?");
+    const pytania = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(pytania.filter((u) => u.includes("/moje") || u.includes("/wzmianki"))).toEqual([]);
     expect(wyslane).toEqual([]);
   });
 
@@ -275,21 +226,13 @@ describe("DO ZROBIENIA — trzy sekcje na jednym ekranie", () => {
       .toHaveAttribute("href", "/obsluga/klient/Kowalski_Jan");
   });
 
-  it("bez tytułu nad sekcjami; trzy nagłówki mają jeden kształt licznika (0.524.0)", async () => {
-    /* Bez tytułu „Do zrobienia", bo powtarzałby podświetloną zakładkę.
-       Każdy licznik stoi po kropce w nagłówku sekcji. Sekcje pełne — puste
-       schodzą do linijki. */
-    moje = [{ kolejka: "reklamacja", id: 9, opis: "Nowak: pompa cieknie", at: "2026-09-26T10:00:00Z", terminDo: null }];
-    wzmianki = [{ commentId: 3, conversationId: 12, autor: "Ola", klient: "Nowak", at: "2026-09-27T08:00:00Z",
-      fragment: "@Ty zerknij", odhaczona: false, odhaczonaAt: null }];
+  it("bez tytułu nad sekcją; licznik stoi po kropce w nagłówku", async () => {
+    /* Bez tytułu „Do zrobienia", bo powtarzałby podświetloną zakładkę. */
     pokaz();
     await screen.findByText("Uznać czy odrzucić?");
-    await screen.findByText(/pompa cieknie/);
-    await screen.findByText(/zerknij/);
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
-    expect(screen.queryByText(/najpilniejsze pierwsze/)).toBeNull();
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent))
-      .toEqual(["Wspomniano o mnie · 1", "Moje sprawy · 1", "Do decyzji biura · 3"]);
+      .toEqual(["Do decyzji biura · 3"]);
   });
 });
 
