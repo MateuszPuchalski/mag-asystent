@@ -1751,6 +1751,9 @@ export interface KolejkaReklamacji {
   statystyki?: StatystykiReklamacji;
   /** Zgodność werdyktu automatu z biurem z 30 dni; brak = starszy serwer. */
   automat?: ZgodnoscAutomatu[];
+  /** Ile odpowiedzi biura z 30 dni padło, gdy automat miał przypomnienie do
+      klienta; brak = starszy serwer. */
+  przypomnienia?: PrzypomnieniaWCieniu[];
 }
 
 export interface SzczegolReklamacji {
@@ -1778,6 +1781,30 @@ export interface SzczegolReklamacji {
   /** Paczka, którą klient odsyła po uzgodnieniu; `null` = nic nie uzgodniono,
       brak pola = starszy serwer. */
   paczka?: PaczkaKlienta | null;
+  /** Przypomnienia automatu w trybie cienia; brak = starszy serwer, pusta = nic. */
+  przypomnienia?: PrzypomnienieAutomatu[];
+}
+
+/** O czym automat by przypomniał. */
+export type RodzajPrzypomnienia = "dowody" | "nadanie" | "termin" | "serwis";
+
+/**
+ * Przypomnienie automatu w trybie cienia — podpowiada, nigdy nie wysyła.
+ *
+ * `do: "klient"` niesie treść, którą agent może wstawić do odpowiedzi.
+ * `do: "biuro"` to uwaga dla agenta, bez treści do klienta.
+ */
+export interface PrzypomnienieAutomatu {
+  rodzaj: RodzajPrzypomnienia;
+  do: "klient" | "biuro";
+  tresc: string | null;
+  powod: string;
+}
+
+/** Wiersz pomiaru przypomnień w cieniu z 30 dni. */
+export interface PrzypomnieniaWCieniu {
+  rodzaj: RodzajPrzypomnienia;
+  stalo: number;
 }
 
 /** Dokąd klient odsyła towar po uzgodnieniu. */

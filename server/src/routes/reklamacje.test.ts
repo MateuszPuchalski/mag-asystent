@@ -275,6 +275,9 @@ test("kolejka niesie kafle z całej tabeli i cenę oferty na wierszu", async () 
     assert.equal(body.statystyki.doOdpowiedzi.tydzienTemu, null);
     assert.equal(body.statystyki.sredniDniDoWerdyktu.okresDni, 30);
     assert.equal(body.reklamacje[0].ofertaCenaGrosze, null, "bez snapshotu oferty ceny nie ma");
+    /* Pomiar przypomnień automatu w cieniu jedzie obok pomiaru werdyktu. */
+    assert.deepEqual(body.przypomnienia,
+      [{ rodzaj: "dowody", stalo: 0 }, { rodzaj: "nadanie", stalo: 0 }], url);
   }
 });
 
@@ -287,6 +290,7 @@ test("szczegół niesie czat i załączniki sprawy", async () => {
   assert.equal(body.czat.length, 1);
   assert.equal(body.czat[0].tresc, "Kosiarka przestała ciąć");
   assert.deepEqual(body.zalaczniki.map((z: { nazwa: string }) => z.nazwa), ["paragon.pdf"]);
+  assert.ok(Array.isArray(body.przypomnienia), "przypomnienia automatu jadą w szczególe, choćby puste");
 });
 
 test("reklamacja spoza bazy to 404, nie pusty obiekt", async () => {

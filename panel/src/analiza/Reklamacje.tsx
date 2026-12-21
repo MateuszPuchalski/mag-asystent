@@ -2,7 +2,8 @@ import React from "react";
 import { useReklamacje } from "../api/reklamacje";
 import { Kafle } from "../reklamacje/Kafle";
 import { Blad, Karta } from "../ui";
-import type { KryteriumAutomatu, ZgodnoscAutomatu } from "../api/typy";
+import type { KryteriumAutomatu, PrzypomnieniaWCieniu, ZgodnoscAutomatu } from "../api/typy";
+import { RODZAJ_PRZYPOMNIENIA } from "../reklamacje/PrzypomnieniaAutomatu";
 
 const KRYTERIUM: Record<KryteriumAutomatu, string> = {
   pomylka: "Nasza pomyłka w wysyłce",
@@ -34,6 +35,26 @@ function AutomatWCieniu({ wiersze }: { wiersze?: ZgodnoscAutomatu[] }) {
   </section>;
 }
 
+/* ── Przypomnienia automatu w cieniu ─────────────────────────────────────────
+   Ile odpowiedzi biura z 30 dni padło, gdy automat miał przypomnienie do
+   klienta. Wysoka liczba przy rodzaju mówi, że agent pisał to samo ręcznie,
+   więc automat mógłby wysyłać sam. Brak danych to kreska, nie zero. */
+function PrzypomnieniaCien({ wiersze }: { wiersze?: PrzypomnieniaWCieniu[] }) {
+  return <section aria-label="Przypomnienia automatu w cieniu" className="flex flex-col gap-1">
+    <h3 className="text-sm font-bold text-slate-900">Przypomnienia automatu w cieniu, 30 dni</h3>
+    {!wiersze ? <p className="text-sm text-slate-600">—</p>
+      : wiersze.length === 0 ? <p className="text-sm text-slate-600">Jeszcze żadnego przypomnienia do porównania.</p>
+      : <table className="text-sm">
+          <thead><tr className="text-left text-slate-600">
+            <th className="pr-3 font-semibold">Przypomnienie</th>
+            <th className="font-semibold">Odpowiedzi biura, gdy automat by przypomniał</th></tr></thead>
+          <tbody>{wiersze.map((w) => <tr key={w.rodzaj} className="tabular-nums">
+            <td className="pr-3">{RODZAJ_PRZYPOMNIENIA[w.rodzaj] ?? w.rodzaj}</td>
+            <td>{w.stalo}</td></tr>)}</tbody>
+        </table>}
+  </section>;
+}
+
 /* ── Reklamacje w liczbach ───────────────────────────────────────────────────
    Trend tygodnia i średni czas do werdyktu odpowiadają na „jak idzie”, a nie
    na „co teraz zrobić”, więc stoją w Analizie, a nie nad kolejką. Kolejka
@@ -49,6 +70,7 @@ export function ReklamacjeWLiczbach() {
     {/* Przy awarii kafle mówią „—”, a zdanie pod nimi mówi dlaczego. */}
     <Kafle statystyki={data?.statystyki} />
     <AutomatWCieniu wiersze={data?.automat} />
+    <PrzypomnieniaCien wiersze={data?.przypomnienia} />
     <Blad>{error && !data ? (error as Error).message : ""}</Blad>
   </Karta>;
 }

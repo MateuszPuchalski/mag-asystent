@@ -1,5 +1,6 @@
 import { config } from "../config.js";
 import { pomylkaPotwierdzona, propozycjaZFaktow, type PropozycjaWerdyktu } from "./werdykt-automatu.js";
+import { przypomnieniaZFaktow, type PrzypomnienieAutomatu } from "./przypomnienia-automatu.js";
 import { db as defaultDb, transaction, type Db } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { czyPdfZNazwy } from "./typ-podgladu.js";
@@ -1161,6 +1162,11 @@ export interface SzczegolReklamacji {
   automat: PropozycjaWerdyktu;
   /** Paczka, którą klient odsyła; `null` = nikt nie uzgodnił odesłania. */
   paczka: PaczkaKlienta | null;
+  /**
+   * Co przypomniałby automat (tryb cienia), z `przypomnienia-automatu.ts`.
+   * Pusta lista = nic do przypomnienia. Nic stąd nie wychodzi do klienta.
+   */
+  przypomnienia: PrzypomnienieAutomatu[];
 }
 
 /**
@@ -1391,13 +1397,15 @@ export function szczegolReklamacji(
   const czat = czatReklamacji(database, id);
   const zalaczniki = zalacznikiSprawy(database, id);
   const historia = historiaSprawy(database, konto, id, towarSprawy, reklamacja.kupujacyLogin);
+  const paczka = paczkaReklamacji(database, id, teraz);
   return {
     reklamacja, czat, zalaczniki,
     zwroty, rozmowy, sprawy, droga, zamowienie, przesylka,
     historia, paragon,
     automat: propozycjaZFaktow({ reklamacja, czat, zalaczniki, historia },
       pomylkaPotwierdzona(database, reklamacja.orderId)),
-    paczka: paczkaReklamacji(database, id, teraz),
+    paczka,
+    przypomnienia: przypomnieniaZFaktow({ reklamacja, czat, zalaczniki, paczka }, teraz),
   };
 }
 

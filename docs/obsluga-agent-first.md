@@ -32,7 +32,8 @@ agenta (§25b.8a).
 | E3 | skrzynka jako lista wyjątków, bezpiecznik zdejmujący kategorię do cienia | plan |
 | E4a | automat proponuje uznanie reklamacji w cieniu, pomiar zgodności w Analizie | 0.650.0 |
 | E4b | reklamacja śledzi paczkę, którą klient odsyła do nas, do serwisu albo do producenta | 0.651.0 |
-| E4c | agent sam przypomina o dowodach i nadaniu, pilnuje serwisu i terminu 14 dni | plan |
+| E4c | automat podpowiada w cieniu przypomnienia o dowodach i nadaniu, terminie i serwisie | @wydanie |
+| E4d | przypomnienia do klienta wychodzą same, po liczbach z cienia | plan |
 | E5 | agent kończy sprawę klienta, gdy reguła z tabeli S6 jest spełniona | plan |
 | E6 | agent prowadzi sprawę klienta przez wszystkie kolejki i sam stawia następny krok | plan |
 

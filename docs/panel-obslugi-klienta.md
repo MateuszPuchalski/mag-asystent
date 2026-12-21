@@ -5016,6 +5016,19 @@ Numer wpisany ręką to droga zapasowa. Kolejka woła, gdy numeru brak ponad
 pięć dni, gdy przewoźnika nie rozpoznano i gdy paczka doszła przed werdyktem.
 Trasy: `POST /api/obsluga/reklamacje/:id/paczka` i `…/paczka/numer`.
 
+**Przypomnienia automatu w cieniu (@wydanie).** Automat ma kiedyś sam
+przypominać klientowi, ale najpierw tylko liczy, co by napisał. Reguły bez
+modelu stoją w `services/przypomnienia-automatu.ts`. Do klienta poszłyby dwa
+rodzaje. „Dowody” to prośba o zdjęcia, gdy klient nie przysłał żadnego obrazu.
+Warunek: od naszej ostatniej wiadomości minęły dwie doby. „Nadanie” to prośba
+o numer przesyłki po pięciu dniach bez numeru. Biuro dostaje dwa sygnały bez
+wiadomości. „Termin” woła na dwa dni przed terminem decyzji. „Serwis” woła
+dwa tygodnie po doręczeniu do serwisu albo producenta. Przy groźbie sądu,
+zamkniętym czacie albo po werdykcie do klienta nie idzie nic. Szczegół sprawy
+niesie listę w polu `przypomnienia` i niczego nie zapisuje. Odpowiedź
+człowieka zamraża w dzienniku same rodzaje, bez treści. Kolejka podaje
+z 30 dni, ile odpowiedzi padło przy każdym rodzaju.
+
 ### 25b.9. Czego panel nie wie
 
 Do której przestrzeni należy `offer.id` przy sprawie: przykład w specyfikacji
