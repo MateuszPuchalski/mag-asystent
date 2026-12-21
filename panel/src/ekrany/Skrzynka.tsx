@@ -22,37 +22,18 @@ import { ostatniaKupujacego, szkicNaStartRozmowy, szkicNietkniety } from "../skr
 import { AlarmSynchronizacji } from "../skrzynka/AlarmSynchronizacji";
 import type { SzczegolyWysylki } from "../api/typy";
 import { DialogKonfliktu } from "../skrzynka/DialogKonfliktu";
-import { OKNO_COFNIECIA_MS, Odlozone, nastepnaRozmowa, type Odlozona } from "../skrzynka/Odlozone";
+import { OKNO_COFNIECIA_MS, Odlozone, nastepnaRozmowa } from "../skrzynka/Odlozone";
 import { Cofniecie, type DoCofniecia } from "../skrzynka/Cofniecie";
-import { klawiszZajety } from "../nawigacja/fokus";
 import { useSygnaly } from "../skrzynka/Sygnaly";
-import { useZglosPominiecie } from "../api/wglad";
+import { usePominiecieRozmowy } from "../skrzynka/usePominiecieRozmowy";
+import { useOdlozoneWysylki, type WpisOdlozony } from "../skrzynka/useOdlozoneWysylki";
+import { useSkrotySzkicu } from "../skrzynka/useSkrotySzkicu";
 import { pamietanySzkic, zapamietajSzkic } from "../sprawy/useSzkicSprawy";
 
 /* Człony klucza magazynu karty — ten sam magazyn co reklamacje
    (`sprawy/useSzkicSprawy.ts`), osobno odpowiedź i notatka, bo to dwa pola. */
 const PAMIEC_ODPOWIEDZI = "rozmowa";
 const PAMIEC_NOTATKI = "rozmowa-notatka";
-
-type Paczka = Parameters<ReturnType<typeof useWyslij>["mutateAsync"]>[0];
-
-/** Odłożona wysyłka z tym, czego trzeba, żeby ją wysłać albo cofnąć. */
-interface Wpis extends Odlozona {
-  paczka: Paczka;
-  body: string;
-  /** Błąd z serwera, gdy wysyłka odpadła — z nim wraca się do rozmowy. */
-  blad?: unknown;
-}
-
-/* Zdanie o odmowie serwera do dymka pod ekranem. Konflikty mają własne
-   zdania, bo to one mówią agentowi, CO zastanie po powrocie do rozmowy. */
-function opisBledu(e: unknown): string {
-  if (e instanceof Konflikt) {
-    const s = e.szczegoly as SzczegolyWysylki;
-    if (s?.nowaWiadomosc !== undefined) return "klient dopisał w międzyczasie";
-  }
-  return e instanceof Error ? e.message : String(e);
-}
 
 export function Skrzynka() {
   /* Wybrana rozmowa siedzi w ADRESIE, nie w stanie komponentu, żeby
@@ -81,13 +62,6 @@ export function Skrzynka() {
   const zdrowie = useZdrowie();
   const synchronizuj = useSynchronizuj();
   const wyslij = useWyslij();
-  /* ── DRUGA INSTANCJA DLA WYSYŁEK ODŁOŻONYCH ────────────────────────────
-     Jedna mutacja na obie drogi gasiłaby przycisk BIEŻĄCEJ rozmowy, gdy po
-     dziesięciu sekundach wychodzi odpowiedź do POPRZEDNIEJ: „Wysyłam…" na
-     przycisku, którego agent nie kliknął, i Ctrl+Enter połknięty bez słowa.
-     Stan odłożonych niesie `odlozone` — tu liczy się tylko wysyłka tej
-     rozmowy po jawnej zgodzie z dialogu konfliktu. */
-  const wyslijWTle = useWyslij();
   const zapisz = useZapiszSzkic();
   const zlec = useZlecPomiar();
   const zalaczniki = useZalaczniki(wybranaId);
@@ -131,8 +105,7 @@ export function Skrzynka() {
      Patrz `skrzynka/Odlozone.tsx`. Kolejka podaje listę WIDOCZNYCH rozmów
      (po kubełku i szukaniu), bo „następna" ma znaczyć następną w tym, co
      agent właśnie przerabia — nie w całej skrzynce. */
-  const [odlozone, setOdlozone] = useState<Wpis[]>([]);
-  const timery = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const { odlozone, dolozOdlozona, usunOdlozona } = useOdlozoneWysylki();
   const widoczne = useRef<number[]>([]);
   const przywroc = useRef<{ rozmowaId: number; body: string; blad?: unknown } | null>(null);
 
@@ -219,64 +192,7 @@ export function Skrzynka() {
        spóźniony ma NIE uruchamiać tego efektu; powód wyżej. */
   }, [ja.data?.user.userId]);
 
-  /* ── POMINIĘCIE ROZMOWY ──────────────────────────────────────────────────
-     Pomiar pod decyzję właściciela: jak często agent
-     otwiera rozmowę i odchodzi bez ruchu — bez wysyłki, zakończenia,
-     odłożenia i notatki. Ten koszt mówi, ile rozmów bez możliwego ruchu
-     stoi w kolejce.
-
-     NIGDY PRZY OTWARCIU. Raport idzie przy WYJŚCIU: przejście do innej
-     rozmowy, wyjście z ekranu, zamknięcie karty. Zapis jest zbiorczy, bez
-     osoby i bez rozmowy (`POST /api/obsluga/pominiecie`, wyjątek od
-     `logEvent` przyjęty przez właściciela — powód przy trasie).
-
-     RAPORT ODROCZONY O JEDEN OBRÓT PĘTLI. `StrictMode` montuje efekty dwa
-     razy; natychmiastowy raport przy sprzątaniu liczyłby pominięcie przy
-     każdym otwarciu. Ta sama rozmowa zamontowana z powrotem odwołuje raport. */
-  const zglosPominiecie = useZglosPominiecie();
-  type Pobyt = { id: number; dzialal: boolean; kategoria: string | null };
-  const pobyt = useRef<Pobyt | null>(null);
-  const raportPominiecia = useRef<{ p: Pobyt; t: ReturnType<typeof setTimeout> } | null>(null);
-  const oznaczDzialanie = () => { if (pobyt.current) pobyt.current.dzialal = true; };
-  useEffect(() => {
-    if (wybranaId === null) return;
-    const o = raportPominiecia.current;
-    if (o && o.p.id === wybranaId) {
-      clearTimeout(o.t);
-      raportPominiecia.current = null;
-      pobyt.current = o.p;
-    } else {
-      pobyt.current = { id: wybranaId, dzialal: false, kategoria: null };
-    }
-    return () => {
-      const p = pobyt.current;
-      pobyt.current = null;
-      if (!p || p.dzialal) return;
-      const t = setTimeout(() => {
-        if (raportPominiecia.current?.p === p) raportPominiecia.current = null;
-        zglosPominiecie(p.kategoria);
-      }, 0);
-      raportPominiecia.current = { p, t };
-    };
-  }, [wybranaId]);
-  /* Kategoria przychodzi z danymi rozmowy, a raport idzie dopiero przy
-     wyjściu — dopisujemy ją, gdy się wczyta. */
-  useEffect(() => {
-    const p = pobyt.current;
-    const k = rozmowa.data?.rozmowa.kopilot;
-    if (!p || rozmowa.data?.rozmowa.id !== p.id) return;
-    p.kategoria = k ? (k.status === "FAILED" ? "nierozpoznane" : k.kategoria) : null;
-  }, [rozmowa.data]);
-  /* Zamknięcie karty: odroczony raport by nie zdążył, więc idzie od razu
-     (`keepalive` w haku), a pobyt dostaje znacznik, żeby nie poszedł drugi raz. */
-  useEffect(() => {
-    const f = () => {
-      const p = pobyt.current;
-      if (p && !p.dzialal) { p.dzialal = true; zglosPominiecie(p.kategoria); }
-    };
-    window.addEventListener("pagehide", f);
-    return () => window.removeEventListener("pagehide", f);
-  }, []);
+  const oznaczDzialanie = usePominiecieRozmowy(wybranaId, rozmowa.data);
 
   /* CHWILA OTWARCIA ROZMOWY — pomiar tarcia. Liczy się od
      wejścia w rozmowę do kliknięcia „Wyślij", nie do wyjścia odpowiedzi po
@@ -308,32 +224,8 @@ export function Skrzynka() {
      dalej porównuje z każdą przychodzącą: agent ma zobaczyć i doradcę. */
   const ostatniaDoSzkicu = ostatniaKupujacego(rozmowa.data?.os ?? []);
 
-  const zmienOdlozona = (klucz: number, zmiana: Partial<Wpis>) =>
-    setOdlozone((l) => l.map((o) => (o.klucz === klucz ? { ...o, ...zmiana } : o)));
-  const usunOdlozona = (klucz: number) => {
-    clearTimeout(timery.current.get(klucz));
-    timery.current.delete(klucz);
-    setOdlozone((l) => l.filter((o) => o.klucz !== klucz));
-  };
-
-  /* `mutateAsync`, nie `mutate`: kilka odłożonych wysyłek bywa w locie naraz,
-     a wywołania zwrotne `mutate` dostaje wyłącznie OSTATNIE wywołanie. */
-  function wyslijOdlozona(w: Wpis) {
-    timery.current.delete(w.klucz);
-    zmienOdlozona(w.klucz, { stan: { rodzaj: "wysyla" } });
-    wyslijWTle.mutateAsync(w.paczka).then((r) => {
-      if (r.status === "sent") {
-        zmienOdlozona(w.klucz, { stan: { rodzaj: "wyslana" } });
-        setTimeout(() => setOdlozone((l) => l.filter((o) => o.klucz !== w.klucz)), 4000);
-      } else {
-        zmienOdlozona(w.klucz, { stan: { rodzaj: "blad",
-          komunikat: "wysyłka nie dała jednoznacznej odpowiedzi — zsynchronizuj wątek" } });
-      }
-    }).catch((e: unknown) => zmienOdlozona(w.klucz, { blad: e, stan: { rodzaj: "blad", komunikat: opisBledu(e) } }));
-  }
-
   /** Powrót do rozmowy z treścią — po „Cofnij" albo po odmowie serwera. */
-  function wrocDo(w: Wpis, blad?: unknown) {
+  function wrocDo(w: WpisOdlozony, blad?: unknown) {
     usunOdlozona(w.klucz);
     if (wybranaId === w.rozmowaId && rozmowa.data?.rozmowa.id === w.rozmowaId) {
       /* Agent nie odszedł — efekt zmiany rozmowy się nie odpali. */
@@ -347,26 +239,6 @@ export function Skrzynka() {
     przywroc.current = { rozmowaId: w.rozmowaId, body: w.body, blad };
     nawiguj(`/obsluga/skrzynka/${w.rozmowaId}`);
   }
-
-  /* Wyjście z ekranu skrzynki w trakcie odliczania to NIE cofnięcie: agent
-     kliknął „Wyślij", więc odpowiedź wychodzi od razu, zamiast przepaść.
-     Zamknięcie karty to inna sprawa — o nie pyta `beforeunload` niżej. */
-  const odlozoneRef = useRef(odlozone);
-  odlozoneRef.current = odlozone;
-  useEffect(() => () => {
-    for (const w of odlozoneRef.current) {
-      if (w.stan.rodzaj !== "czeka") continue;
-      clearTimeout(timery.current.get(w.klucz));
-      void wyslijWTle.mutateAsync(w.paczka).catch(() => {});
-    }
-  }, []);
-  const czekajace = odlozone.some((o) => o.stan.rodzaj === "czeka" || o.stan.rodzaj === "wysyla");
-  useEffect(() => {
-    if (!czekajace) return;
-    const f = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", f);
-    return () => window.removeEventListener("beforeunload", f);
-  }, [czekajace]);
 
   /* Po każdym przejściu dalej fokus schodzi na tło strony. Inaczej przy
      rozmowie z pamięci fokus zostałby w polu albo na przycisku wysyłki: j/k
@@ -394,7 +266,7 @@ export function Skrzynka() {
        konfliktu („wyślij mimo to") idzie wprost: agent właśnie tę decyzję
        podjął przy tej rozmowie i czeka na jej wynik tutaj. */
     if (!mimoNowejWiadomosci) {
-      const w: Wpis = {
+      const w: WpisOdlozony = {
         klucz: Date.now() + Math.random(), rozmowaId: rozmowa.data.rozmowa.id,
         klient: rozmowa.data.rozmowa.klient, body: szkic,
         stan: { rodzaj: "czeka", doKiedy: Date.now() + OKNO_COFNIECIA_MS },
@@ -402,8 +274,7 @@ export function Skrzynka() {
           expectedVersion: rozmowa.data.rozmowa.wersja, expectedLastMessageId: ostatniaKlienta,
           zakoncz: zakonczPo, msOdOtwarcia: Date.now() - otwartaOd.current },
       };
-      setOdlozone((l) => [...l, w]);
-      timery.current.set(w.klucz, setTimeout(() => wyslijOdlozona(w), OKNO_COFNIECIA_MS));
+      dolozOdlozona(w);
       oznaczDzialanie();
       ustawSzkic("");
       /* NASTĘPNA W TYM, CO WIDAĆ — patrz `nastepnaRozmowa`. */
@@ -458,11 +329,6 @@ export function Skrzynka() {
     setZCopilota(false);
   }
 
-  /* ── E I R PRZY KARCIE SZKICU ───────────────────────────────────────────
-     „Wstaw do odpowiedzi" i „Odrzuć" z klawiatury, ten sam strażnik co
-     w kolejce: pole tekstowe wygrywa zawsze, bo „e" w słowie „jest" nie może
-     wstawiać szkicu. Klawisze działają tylko przy karcie na ekranie —
-     z cudzą rozmową albo bez propozycji nie robią nic. */
   /* SZKIC JUŻ W POLU = KARTA BEZ „WSTAW". Karta chowa wtedy swój przycisk
      (`!wPolu` w `SzkicCopilota.tsx`), więc klawisz też milczy. Inaczej
      „e" po poprawkach zmazałoby je bez cofnięcia. Klawisz ma robić to, co
@@ -472,18 +338,7 @@ export function Skrzynka() {
   const kartaWidoczna = Boolean(rozmowa.data?.szkicCopilota && rozmowa.data.szkicCopilota.ocena === null)
     && !(zCopilota && szkic !== "")
     && !rozmowa.data?.rozmowa.problemZakupu?.zamkniety;
-  const skrot = useRef({ popraw: poprawSzkicem, odrzuc: odrzucSzkic, widoczna: kartaWidoczna });
-  skrot.current = { popraw: poprawSzkicem, odrzuc: odrzucSzkic, widoczna: kartaWidoczna };
-  useEffect(() => {
-    const f = (e: KeyboardEvent) => {
-      if (klawiszZajety(e.target)) return;
-      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || !skrot.current.widoczna) return;
-      if (e.key === "e" || e.key === "E") { e.preventDefault(); skrot.current.popraw(); }
-      if (e.key === "r" || e.key === "R") { e.preventDefault(); skrot.current.odrzuc(); }
-    };
-    window.addEventListener("keydown", f);
-    return () => window.removeEventListener("keydown", f);
-  }, []);
+  useSkrotySzkicu({ popraw: poprawSzkicem, odrzuc: odrzucSzkic, widoczna: kartaWidoczna });
 
   /* Następna rozmowa wczytuje się, gdy agent czyta bieżącą — powód przy
      `usePrzygotujRozmowe`. Zależność od listy widocznych, bo po wysyłce
