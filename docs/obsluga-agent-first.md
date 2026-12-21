@@ -27,7 +27,7 @@ agenta (§25b.8a).
 
 | etap | co zmienia | stan |
 |---|---|---|
-| E1 | stan zamówienia, pytanie o towar, dostępność i zwrot mogą iść na żywo | @wydanie |
+| E1 | stan zamówienia, pytanie o towar, dostępność i zwrot mogą iść na żywo | 0.649.0 |
 | E2 | agent sam dopytuje o zdjęcie, model i numer, sam zleca weryfikację hali | plan |
 | E3 | skrzynka jako lista wyjątków, bezpiecznik zdejmujący kategorię do cienia | plan |
 | E4 | agent czyta reklamację, prosi o dowody i przygotowuje werdykt; werdykt wysyła człowiek | plan |

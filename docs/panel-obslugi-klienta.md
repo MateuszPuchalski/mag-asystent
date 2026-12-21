@@ -2372,7 +2372,7 @@ konfiguracji. Kod przyjmuje z niej tylko kategorie
 z listy `NA_ZYWO_MOZLIWE`. Dopisanie innej kategorii w `wertis.env` niczego
 nie włącza. Kolejna kategoria to osobne wydanie, które dopisuje ją do listy.
 
-**Agent pierwszy, człowiek do wyjątków (@wydanie).** Decyzja właściciela
+**Agent pierwszy, człowiek do wyjątków (0.649.0).** Decyzja właściciela
 z 21 grudnia 2026. Lista obejmuje odtąd każdą kategorię, której przepływ ma
 `wysylka: true`: stan zamówienia, pytanie o towar, dostępność i zwrot.
 Ich wzorce zamykają pytanie bez obietnicy pracy człowieka. Włącza każdą

@@ -10,6 +10,12 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.649.0 — 21 grudnia 2026
+
+**Automat może odpowiadać sam na pytania o towar, dostępność i zwrot.**
+Każdą z tych kategorii włącza się jak „Stan zamówienia": przełącznikiem
+w konfiguracji, po spojrzeniu na liczby w karcie pomiaru Copilota.
+
 ## 0.648.0 — 18 grudnia 2026
 
 **Adres towaru zmienisz w trakcie liczenia.** Na kolektorze, przy liczonym
