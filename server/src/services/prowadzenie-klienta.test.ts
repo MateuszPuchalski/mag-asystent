@@ -139,7 +139,10 @@ test("pierwszy krok zakłada sprawę: prowadzi autor, login jak w Allegro, dzien
   const [e] = zdarzenia();
   assert.equal(e.type, "klient_sprawa_krok");
   assert.equal(e.user_ref, ala.id);
-  assert.deepEqual(JSON.parse(e.payload), { sprawa: s.id, znakow: 16, termin: iso(72), nowa: true });
+  /* `automat`: propozycja cienia z chwili ruchu (`krok-automatu.ts`). Klient
+     bez spraw w kolejkach — automat nie widzi kroku. */
+  assert.deepEqual(JSON.parse(e.payload), { sprawa: s.id, znakow: 16, termin: iso(72), nowa: true,
+    automat: { rodzaj: "brak", termin: null, wersja: "k1" } });
   assert.doesNotMatch(e.payload.toLowerCase(), /chips|czekamy/);
 
   /* Drugi krok na tę samą sprawę to nie nowa sprawa: `nowa: false`, wersja 2. */
@@ -406,8 +409,9 @@ test("zakończenie zostawia krok dla cofnięcia; cofnąć można tylko zakończo
   const w = P.wznowSprawe("kl", { wersja: z.wersja, odcisk: z.odcisk }, ala, TERAZ, db());
   assert.deepEqual([w.stan, w.krok, w.krokDo, w.zakonczonoAt, w.wersja], ["w_toku", s.krok, s.krokDo, null, 3]);
   assert.deepEqual(zdarzenia().map((e) => [e.type, JSON.parse(e.payload)]), [
-    ["klient_sprawa_krok", { sprawa: s.id, znakow: 16, termin: s.krokDo, nowa: true }],
-    ["klient_sprawa_zakonczona", { sprawa: s.id }],
+    ["klient_sprawa_krok", { sprawa: s.id, znakow: 16, termin: s.krokDo, nowa: true,
+      automat: { rodzaj: "brak", termin: null, wersja: "k1" } }],
+    ["klient_sprawa_zakonczona", { sprawa: s.id, automat: { rodzaj: "brak", termin: null, wersja: "k1" } }],
     ["klient_sprawa_wznowiona", { sprawa: s.id }],
   ]);
 });
@@ -531,7 +535,9 @@ test("obudzoną zakończoną kończy się znów jednym zapisem; bez nowego — d
   const z = P.zakonczSprawe("kl", { wersja: obudzona.wersja, odcisk: obudzona.odcisk }, ala, za(3), db());
   assert.deepEqual([z.stan, z.nowe, z.wersja, z.zakonczonoAt], ["zakonczona", [], obudzona.wersja + 1, iso(3)]);
   assert.deepEqual(P.mojaLista(db(), ala.id, za(3)), [], "zgaszone obudzenie schodzi z „Moje”");
-  assert.deepEqual(JSON.parse(zdarzenia().at(-1)!.payload), { sprawa: s.id, ponownie: true },
+  assert.deepEqual(JSON.parse(zdarzenia().at(-1)!.payload), { sprawa: s.id, ponownie: true,
+    /* Klient napisał, więc automat w cieniu mówił „odpowiedz”, a człowiek zakończył. */
+    automat: { rodzaj: "odpowiedz", termin: iso(3), wersja: "k1" } },
     "miara z S6 czyta ponowne zakończenie z dziennika");
 
   const przed = zmiany();
@@ -669,7 +675,9 @@ test("„Moje” nie liczy odcisku zakończonej sprawie, przy której klient si�
 
   let lista: ReturnType<typeof P.mojaLista> = [];
   const liczone = odciskiPrzy((podglad) => { lista = P.mojaLista(podglad, ala.id, TERAZ); });
-  assert.deepEqual(liczone, ["bezwatku", "pisze", "wtoku", "zwrot"],
+  /* Bez powtórzeń: krok automatu pyta o konta loginu drugi raz, ale tylko
+     przy wierszach, które przeszły przez sito. */
+  assert.deepEqual([...new Set(liczone)], ["bezwatku", "pisze", "wtoku", "zwrot"],
     "cicha i dawna nie przechodzą przez sito — odcisk się dla nich nie liczy");
   assert.deepEqual(lista.map((w) => w.login).sort(), ["bezwatku", "pisze", "wtoku", "zwrot"]);
 });

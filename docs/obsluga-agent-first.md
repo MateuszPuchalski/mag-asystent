@@ -35,6 +35,8 @@ agenta (§25b.8a).
 | E4c | automat podpowiada w cieniu przypomnienia o dowodach i nadaniu, terminie i serwisie | 0.652.0 |
 | E4d | przypomnienia do klienta wychodzą same, po liczbach z cienia | plan |
 | E5 | agent kończy sprawę klienta, gdy reguła z tabeli S6 jest spełniona | plan |
+| E6a | automat w cieniu mówi następny krok sprawy klienta z wszystkich kolejek | @wydanie |
+| E6b | automat sam wiąże rozmowę z zamówieniem, gdy kandydat jest jeden | plan |
 | E6 | agent prowadzi sprawę klienta przez wszystkie kolejki i sam stawia następny krok | plan |
 
 ## Bezpieczniki

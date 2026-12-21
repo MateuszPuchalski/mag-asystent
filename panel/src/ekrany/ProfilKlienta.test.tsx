@@ -932,3 +932,93 @@ describe("Najnowsze zamówienie na pasku drogi", () => {
     expect(najnowszeZamowienie([])).toBeNull();
   });
 });
+
+/* ── AUTOMAT W CIENIU na karcie sprawy ───────────────────────────────────────
+   Pilnujemy: propozycja przy otwarciu nie zapisuje niczego; „Weź ten krok”
+   wypełnia opis i dzień kroku BEZ zapisu, a zapis robi człowiek swoim
+   przyciskiem; „zakończ” nie ma własnego przycisku, tylko robi z „Zakończ
+   sprawę” akcję główną i nie klika jej; „brak” to jedno zdanie. */
+describe("AUTOMAT W CIENIU na karcie sprawy", () => {
+  /* Termin za pięć dni, na 15:00 czasu przeglądarki — mieści się w kalendarzu. */
+  const zaPiecDni = () => { const d = new Date(); d.setDate(d.getDate() + 5); d.setHours(15, 0, 0, 0); return d; };
+
+  it("propozycja kroku: opis, termin, powód i odnośnik — otwarcie bez zapisu", async () => {
+    const kiedy = zaPiecDni();
+    profil = { ...PROFIL, sprawa: SPRAWA, krokAutomatu: { rodzaj: "paczka_klienta",
+      opis: "sprawdzić, czy klient nadał paczkę do serwisu", termin: kiedy.toISOString(),
+      powod: "Klient zgodził się odesłać towar 3 dni temu", link: "/obsluga/reklamacje/3" } };
+    pokaz();
+    const p = await within(await screen.findByRole("region", { name: "Sprawa klienta" }))
+      .findByRole("region", { name: "Propozycja automatu" });
+    expect(within(p).getByText("sprawdzić, czy klient nadał paczkę do serwisu")).toBeInTheDocument();
+    expect(within(p).getByText(/^· do /)).toBeInTheDocument();
+    expect(within(p).getByText("Klient zgodził się odesłać towar 3 dni temu")).toBeInTheDocument();
+    expect(within(p).getByRole("link", { name: "Otwórz" })).toHaveAttribute("href", "/obsluga/reklamacje/3");
+    expect(within(p).queryByText(/Copilot/)).toBeNull();
+    await screen.findByRole("button", { name: "Przejmij" });
+    expect(zapisy()).toEqual([]);
+  });
+
+  it("„Weź ten krok” wypełnia formularz bez zapisu; zapisuje dopiero człowiek", async () => {
+    const kiedy = zaPiecDni();
+    profil = { ...PROFIL, sprawa: SPRAWA, krokAutomatu: { rodzaj: "dosylka",
+      opis: "dosłać nóż kosiarki", termin: kiedy.toISOString(), powod: "Odmowa z kodem dosyłki", link: null } };
+    pokaz();
+    const p = await screen.findByRole("region", { name: "Propozycja automatu" });
+    expect(within(p).queryByRole("link", { name: "Otwórz" })).toBeNull();
+    await userEvent.click(within(p).getByRole("button", { name: "Weź ten krok" }));
+    expect(screen.getByLabelText("Następny krok", { selector: "input" })).toHaveValue("dosłać nóż kosiarki");
+    expect(screen.getByLabelText("Termin kroku")).toHaveValue(dataLokalna(kiedy.toISOString()));
+    expect(zapisy()).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz krok" }));
+    await waitFor(() => expect(zapisy()).toHaveLength(1));
+    const cialo = JSON.parse(zapisy()[0].body!);
+    expect(cialo.krok).toBe("dosłać nóż kosiarki");
+    /* Dzień automatu, godzina kalendarza: ósma rano jak każdy krok. */
+    expect(dataLokalna(cialo.krokDo)).toBe(dataLokalna(kiedy.toISOString()));
+    expect(new Date(cialo.krokDo).getHours()).toBe(8);
+  });
+
+  it("termin poza kalendarzem zostawia dzień pusty — człowiek wybiera sam", async () => {
+    profil = { ...PROFIL, krokAutomatu: { rodzaj: "odpowiedz", opis: "odpowiedzieć na pytanie o dobór",
+      termin: new Date().toISOString(), powod: "Klient czeka od rana", link: "/obsluga/skrzynka/41" } };
+    pokaz();
+    await userEvent.click(await within(await screen.findByRole("region", { name: "Propozycja automatu" }))
+      .findByRole("button", { name: "Weź ten krok" }));
+    expect(screen.getByLabelText("Następny krok", { selector: "input" })).toHaveValue("odpowiedzieć na pytanie o dobór");
+    expect(screen.getByLabelText("Termin kroku")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Zapisz krok" })).toBeDisabled();
+    expect(zapisy()).toEqual([]);
+  });
+
+  it("„zakończ” nie klika niczego: bez własnego przycisku, „Zakończ sprawę” staje się główną akcją", async () => {
+    profil = { ...PROFIL, sprawa: { ...SPRAWA, poTerminie: false, nowe: [] }, krokAutomatu: { rodzaj: "zakoncz",
+      opis: "pieniądze wróciły, klient nie dopisał", termin: null, powod: "Zwrot pieniędzy 12.10", link: null } };
+    pokaz();
+    const p = await screen.findByRole("region", { name: "Propozycja automatu" });
+    expect(within(p).getByText("Automat proponuje zakończyć sprawę:")).toBeInTheDocument();
+    expect(within(p).queryByRole("button")).toBeNull();
+    const zakoncz = within(karta()).getByRole("button", { name: "Zakończ sprawę" });
+    /* Akcja główna ma inną klasę niż drugorzędna — porównanie z „Zmień krok”. */
+    expect(zakoncz.className).not.toBe(within(karta()).getByRole("button", { name: "Zmień krok" }).className);
+    await screen.findByRole("button", { name: "Przejmij" });
+    expect(zapisy()).toEqual([]);
+  });
+
+  it("„brak” to jedno zdanie bez przycisku", async () => {
+    profil = { ...PROFIL, sprawa: SPRAWA, krokAutomatu: { rodzaj: "brak", opis: "", termin: null, powod: "", link: null } };
+    pokaz();
+    expect(await within(await screen.findByRole("region", { name: "Sprawa klienta" }))
+      .findByText("Automat: nic do zrobienia")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Propozycja automatu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Weź ten krok" })).toBeNull();
+  });
+
+  it("bez pola (starszy serwer) karta wygląda jak dotąd", async () => {
+    profil = { ...PROFIL, sprawa: SPRAWA };
+    pokaz();
+    await screen.findByRole("button", { name: "Przejmij" });
+    expect(screen.queryByText(/Automat/)).toBeNull();
+  });
+});

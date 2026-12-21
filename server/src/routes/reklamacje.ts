@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { zgodnoscAutomatu } from "../services/werdykt-automatu.js";
 import { zgodnoscPrzypomnien } from "../services/przypomnienia-automatu.js";
+import { zgodnoscKrokow } from "../services/krok-automatu.js";
 import { sesjaZadania } from "../context.js";
 import { db } from "../db/db.js";
 import { config } from "../config.js";
@@ -107,6 +108,10 @@ export async function reklamacjeRoutes(app: FastifyInstance) {
       /* Przypomnienia automatu (tryb cienia): ile odpowiedzi biura z 30 dni
          padło, gdy automat miał gotowe przypomnienie danego rodzaju. */
       przypomnienia: zgodnoscPrzypomnien(db(), new Date(teraz - 30 * 86_400_000).toISOString()),
+      /* Następny krok sprawy klienta (tryb cienia): ruchy biura z 30 dni
+         wobec propozycji automatu z chwili ruchu. Stoi tu, bo tę odpowiedź
+         czyta już Analiza obsługi. */
+      krokiAutomatu: zgodnoscKrokow(db(), new Date(teraz - 30 * 86_400_000).toISOString()),
       /* `prog` jedzie ZAWSZE, także przy `od=wszystko`: panel musi umieć
          narysować przełącznik w obie strony, a po zdjęciu progu wciąż ma
          powiedzieć, do czego wraca. */

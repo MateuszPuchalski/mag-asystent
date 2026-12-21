@@ -2,8 +2,9 @@ import React from "react";
 import { useReklamacje } from "../api/reklamacje";
 import { Kafle } from "../reklamacje/Kafle";
 import { Blad, Karta } from "../ui";
-import type { KryteriumAutomatu, PrzypomnieniaWCieniu, ZgodnoscAutomatu } from "../api/typy";
+import type { KrokiAutomatuWCieniu, KryteriumAutomatu, PrzypomnieniaWCieniu, ZgodnoscAutomatu } from "../api/typy";
 import { RODZAJ_PRZYPOMNIENIA } from "../reklamacje/PrzypomnieniaAutomatu";
+import { RODZAJ_KROKU } from "../sprawy/KrokAutomatu";
 
 const KRYTERIUM: Record<KryteriumAutomatu, string> = {
   pomylka: "Nasza pomyłka w wysyłce",
@@ -55,6 +56,29 @@ function PrzypomnieniaCien({ wiersze }: { wiersze?: PrzypomnieniaWCieniu[] }) {
   </section>;
 }
 
+/* ── Następny krok automatu w cieniu ─────────────────────────────────────────
+   Ruchy biura przy sprawie klienta z 30 dni, gdy automat miał propozycję
+   kroku. „Zakończył człowiek” i „termin zgodny” mówią, czy automat trafiał,
+   zanim dostanie krok na żywo. Liczby zawsze z liczbą ruchów, bo odsetek
+   z trzech ruchów nic nie mówi. Brak danych to kreska, nie zero. */
+function KrokiCien({ wiersze }: { wiersze?: KrokiAutomatuWCieniu[] }) {
+  return <section aria-label="Następny krok automatu w cieniu" className="flex flex-col gap-1">
+    <h3 className="text-sm font-bold text-slate-900">Następny krok automatu w cieniu, 30 dni</h3>
+    {!wiersze ? <p className="text-sm text-slate-600">—</p>
+      : wiersze.length === 0 ? <p className="text-sm text-slate-600">Jeszcze żadnego kroku do porównania.</p>
+      : <table className="text-sm">
+          <thead><tr className="text-left text-slate-600">
+            <th className="pr-3 font-semibold">Krok automatu</th><th className="pr-3 font-semibold">Ruchów biura</th>
+            <th className="pr-3 font-semibold">Zakończył człowiek</th>
+            <th className="font-semibold">Termin zgodny</th></tr></thead>
+          <tbody>{wiersze.map((w) => <tr key={w.rodzaj} className="tabular-nums">
+            <td className="pr-3">{RODZAJ_KROKU[w.rodzaj] ?? w.rodzaj}</td>
+            <td className="pr-3">{w.ruchow}</td><td className="pr-3">{w.zakonczylCzlowiek}</td>
+            <td>{w.terminZgodny}</td></tr>)}</tbody>
+        </table>}
+  </section>;
+}
+
 /* ── Reklamacje w liczbach ───────────────────────────────────────────────────
    Trend tygodnia i średni czas do werdyktu odpowiadają na „jak idzie”, a nie
    na „co teraz zrobić”, więc stoją w Analizie, a nie nad kolejką. Kolejka
@@ -71,6 +95,7 @@ export function ReklamacjeWLiczbach() {
     <Kafle statystyki={data?.statystyki} />
     <AutomatWCieniu wiersze={data?.automat} />
     <PrzypomnieniaCien wiersze={data?.przypomnienia} />
+    <KrokiCien wiersze={data?.krokiAutomatu} />
     <Blad>{error && !data ? (error as Error).message : ""}</Blad>
   </Karta>;
 }

@@ -278,6 +278,9 @@ test("kolejka niesie kafle z całej tabeli i cenę oferty na wierszu", async () 
     /* Pomiar przypomnień automatu w cieniu jedzie obok pomiaru werdyktu. */
     assert.deepEqual(body.przypomnienia,
       [{ rodzaj: "dowody", stalo: 0 }, { rodzaj: "nadanie", stalo: 0 }], url);
+    /* Pomiar następnego kroku sprawy klienta jedzie w tej samej odpowiedzi,
+       bo czyta ją Analiza obsługi. Bez ruchów przy sprawach — pusta lista. */
+    assert.deepEqual(body.krokiAutomatu, [], url);
   }
 });
 

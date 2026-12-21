@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "./klient";
 import { klucze } from "./rozmowy";
-import type { DosylkaSprawy, HistoriaKlienta, SprawaKlienta, WpisHistorii } from "./typy";
+import type { DosylkaSprawy, HistoriaKlienta, KrokAutomatu, SprawaKlienta, WpisHistorii } from "./typy";
 import type { Pomylka } from "./pomylki";
 
-export type { DosylkaSprawy, NoweZdarzenie, SprawaKlienta, ZrodloNumeruDosylki } from "./typy";
+export type { DosylkaSprawy, KrokAutomatu, NoweZdarzenie, SprawaKlienta, ZrodloNumeruDosylki } from "./typy";
 
 /* ── Ponad kolejkami ────────────────────────────────────────────────────────
    Kształty z `server/src/services/szukaj-wszedzie.ts` i `klient-historia.ts`.
@@ -108,6 +108,11 @@ export interface ProfilKlienta {
    * (starszy serwer) to „nie wiemy", nie „bez pomyłek".
    */
   pomylki?: Pomylka[];
+  /**
+   * Następny krok, który proponuje automat w cieniu. Brak pola (starszy
+   * serwer) i `null` rysują to samo: nic.
+   */
+  krokAutomatu?: KrokAutomatu | null;
 }
 
 const kluczProfilu = (login: string) => ["profil-klienta", login.toLowerCase()] as const;
