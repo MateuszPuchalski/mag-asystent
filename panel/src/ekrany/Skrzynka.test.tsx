@@ -117,7 +117,7 @@ beforeEach(() => {
   }));
 });
 /* Sprzątanie PRZED zdjęciem atrapy `fetch`: odmontowanie ekranu zgłasza
-   pominięcie z odroczeniem o jeden obrót pętli (powód w `Skrzynka.tsx`),
+   pominięcie z odroczeniem o jeden obrót pętli (powód w `usePominiecieRozmowy.ts`),
    a bez tego raport trafiałby do atrapy NASTĘPNEGO testu. */
 afterEach(async () => {
   vi.useRealTimers();

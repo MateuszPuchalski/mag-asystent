@@ -17,8 +17,8 @@ import { Check, Send, X } from "lucide-react";
    sprawdza świeżość dopiero przy właściwym wysłaniu, więc dopisek klienta
    w tym czasie zatrzymuje wysyłkę.
 
-   Ten komponent jest CZYSTY: licznik sekund i przyciski. Czas, wysyłkę
-   i powrót do rozmowy trzyma `ekrany/Skrzynka.tsx`. */
+   Ten komponent jest CZYSTY: licznik sekund i przyciski. Czas i wysyłkę
+   trzyma `useOdlozoneWysylki.ts`, a powrót do rozmowy `ekrany/Skrzynka.tsx`. */
 
 export const OKNO_COFNIECIA_MS = 10_000;
 
