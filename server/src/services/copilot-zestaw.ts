@@ -30,8 +30,9 @@ import { podzielStopke } from "./stopka.js";
    3. BLISKOŚĆ DO TEGO, CO POSZŁO DO KLIENTA. Udział wspólnych słów szkicu
       i wysłanej odpowiedzi. To miara zgrubna i raport mówi dlaczego.
 
-   SĘDZIEGO-MODELU TU NIE MA. Ocena szkicu drugim modelem to nowe płatne
-   wywołanie z własną instrukcją, a więc osobna decyzja właściciela. Ostatnie
+   JAKOŚĆ OCENIA SĘDZIA Z OSOBNEGO PLIKU (`copilot-sedzia.ts`), na życzenie
+   opcją `--sedzia`. Ten plik zostaje przy liczbach, których nie ocenia model,
+   żeby powtórka bez sędziego nie płaciła za drugie wywołanie. Ostatnie
    słowo ma człowiek, który czyta pary szkiców (`paryZestawu`).
 
    TREŚĆ NIE WYCHODZI INNĄ DROGĄ. Do dostawcy idzie to samo zamaskowane

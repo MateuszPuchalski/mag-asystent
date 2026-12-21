@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  INSTRUKCJA_KLASYFIKACJI, INSTRUKCJA_SZKICU, PROMPT_KLASYFIKACJI, PROMPT_SZKICU,
+  INSTRUKCJA_KLASYFIKACJI, INSTRUKCJA_OCENY, INSTRUKCJA_SZKICU,
+  PROMPT_KLASYFIKACJI, PROMPT_OCENY, PROMPT_SZKICU,
 } from "./copilot.anthropic.js";
 import { DEFINICJE } from "../services/copilot-narzedzia.js";
 
@@ -21,6 +22,7 @@ import { DEFINICJE } from "../services/copilot-narzedzia.js";
 const SKROTY: Record<string, Record<string, string>> = {
   PROMPT_KLASYFIKACJI: { k5: "f261e501c1045be0" },
   PROMPT_SZKICU: { s1: "848e05a0269b19e2", s2: "9faf6aacd3357096" },
+  PROMPT_OCENY: { o1: "e7ee51af6bf29844" },
 };
 
 const skrot = (tekst: string) => createHash("sha256").update(tekst).digest("hex").slice(0, 16);
@@ -29,6 +31,9 @@ const narzedzia = JSON.stringify(DEFINICJE);
 const BIEZACE: Array<{ nazwa: string; wersja: string; tekst: string }> = [
   { nazwa: "PROMPT_KLASYFIKACJI", wersja: PROMPT_KLASYFIKACJI, tekst: INSTRUKCJA_KLASYFIKACJI },
   { nazwa: "PROMPT_SZKICU", wersja: PROMPT_SZKICU, tekst: INSTRUKCJA_SZKICU + narzedzia },
+  /* Rubryka sędziego: dwa przebiegi z różnymi rubrykami to dwie miary,
+     a porównanie evali zatrzymuje się na różnym numerze. */
+  { nazwa: "PROMPT_OCENY", wersja: PROMPT_OCENY, tekst: INSTRUKCJA_OCENY },
 ];
 
 for (const { nazwa, wersja, tekst } of BIEZACE) {

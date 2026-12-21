@@ -2,9 +2,10 @@ import React from "react";
 import { useReklamacje } from "../api/reklamacje";
 import { Kafle } from "../reklamacje/Kafle";
 import { Blad, Karta } from "../ui";
-import type { KrokiAutomatuWCieniu, KryteriumAutomatu, PrzypomnieniaWCieniu, ZgodnoscAutomatu } from "../api/typy";
+import type { KrokiAutomatuWCieniu, KryteriumAutomatu, PrzypomnieniaWCieniu, ZgodnoscAutomatu, ZgodnoscWiazan } from "../api/typy";
 import { RODZAJ_PRZYPOMNIENIA } from "../reklamacje/PrzypomnieniaAutomatu";
 import { RODZAJ_KROKU } from "../sprawy/KrokAutomatu";
+import { POWOD_WIAZANIA } from "../skrzynka/BrakZakupu";
 
 const KRYTERIUM: Record<KryteriumAutomatu, string> = {
   pomylka: "Nasza pomyłka w wysyłce",
@@ -79,6 +80,32 @@ function KrokiCien({ wiersze }: { wiersze?: KrokiAutomatuWCieniu[] }) {
   </section>;
 }
 
+/* ── Zamówienie rozmowy według automatu, w cieniu ────────────────────────────
+   Wskazania zamówienia przez biuro z 30 dni wobec propozycji automatu.
+   „Inne” to sprawy, w których automat związałby z niewłaściwym zakupem,
+   więc ta kolumna decyduje o wiązaniu na żywo. „Automat milczał” to praca,
+   której reguły nie przejmą. Brak danych to kreska, nie zero. */
+function WiazaniaCien({ dane }: { dane?: ZgodnoscWiazan }) {
+  return <section aria-label="Zamówienie rozmowy według automatu" className="flex flex-col gap-1">
+    <h3 className="text-sm font-bold text-slate-900">Zamówienie rozmowy według automatu, 30 dni</h3>
+    {!dane ? <p className="text-sm text-slate-600">—</p>
+      : dane.zPropozycja + dane.bezPropozycji === 0
+        ? <p className="text-sm text-slate-600">Jeszcze żadnego wskazania do porównania.</p>
+      : <>
+          <table className="text-sm">
+            <thead><tr className="text-left text-slate-600">
+              <th className="pr-3 font-semibold">Powód automatu</th><th className="pr-3 font-semibold">Wskazań</th>
+              <th className="pr-3 font-semibold">Zgodnie</th><th className="font-semibold">Inne</th></tr></thead>
+            <tbody>{dane.naPowod.map((w) => <tr key={w.powod} className="tabular-nums">
+              <td className="pr-3">{POWOD_WIAZANIA[w.powod] ?? w.powod}</td>
+              <td className="pr-3">{w.wskazan}</td><td className="pr-3">{w.zgodnych}</td>
+              <td>{w.wskazan - w.zgodnych}</td></tr>)}</tbody>
+          </table>
+          <p className="text-sm text-slate-600 tabular-nums">Automat milczał przy {dane.bezPropozycji} wskazaniach.</p>
+        </>}
+  </section>;
+}
+
 /* ── Reklamacje w liczbach ───────────────────────────────────────────────────
    Trend tygodnia i średni czas do werdyktu odpowiadają na „jak idzie”, a nie
    na „co teraz zrobić”, więc stoją w Analizie, a nie nad kolejką. Kolejka
@@ -96,6 +123,7 @@ export function ReklamacjeWLiczbach() {
     <AutomatWCieniu wiersze={data?.automat} />
     <PrzypomnieniaCien wiersze={data?.przypomnienia} />
     <KrokiCien wiersze={data?.krokiAutomatu} />
+    <WiazaniaCien dane={data?.wiazaniaAutomatu} />
     <Blad>{error && !data ? (error as Error).message : ""}</Blad>
   </Karta>;
 }

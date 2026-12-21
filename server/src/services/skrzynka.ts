@@ -6,6 +6,7 @@ import { zamowienieRozmowy, type Zamowienie } from "./zamowienia.js";
 import {
   kandydaciZamowien, numerZamowieniaRozmowy, type KandydatZamowienia,
 } from "./zamowienia-kandydaci.js";
+import { propozycjaWiazania, type PropozycjaWiazania } from "./wiazanie-automatu.js";
 import { listaZwrotow, type WierszZwrotu } from "./zwroty.js";
 import {
   idZamowienia, przesylkaZamowienia, type StanPrzesylkiZamowienia,
@@ -545,6 +546,11 @@ export function osRozmowy(id: number): {
    */
   kandydaciZamowien: KandydatZamowienia[];
   /**
+   * Z czym automat związałby rozmowę, w trybie cienia. `null`, gdy rozmowa
+   * ma już zamówienie albo wybór nie jest jednoznaczny.
+   */
+  automatZamowienie: PropozycjaWiazania | null;
+  /**
    * Zwroty TEGO zamówienia. Właściciel: „klienci często pytają
    * pod zamówieniem o zwrot, którego dokonali" — agent szedł po stan zwrotu
    * do ekranu Zwroty i szukał go ręcznie. Mostkiem jest numer zamówienia,
@@ -903,10 +909,12 @@ export function osRozmowy(id: number): {
      w kolejności identyfikatorów. To ważne: Allegro potrafi oddać dwie
      wiadomości z jedną sekundą, a wtedy porządek niesie `message.id`. */
   os.sort((a, b) => a.at.localeCompare(b.at));
+  const kandydaci = kandydaciZamowien(id);
 
   return {
     rozmowa, os, szkic: szkicRozmowy(id), ofertaWskazana: ofertaWskazana(id),
-    zamowienie, oferta, kandydaciZamowien: kandydaciZamowien(id),
+    zamowienie, oferta, kandydaciZamowien: kandydaci,
+    automatZamowienie: zamowienie ? null : propozycjaWiazania(kandydaci, Date.now()),
     zwroty: zamowienie
       ? listaZwrotow(db(), Date.now(), { channelAccountId: kontoRozmowy, orderId: zamowienie.externalId })
       : [],

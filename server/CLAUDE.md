@@ -77,6 +77,16 @@ wydanie trafia do magazynu samo, a testy z atrapą nie powiedzą, co model
 napisze klientowi. Zestaw wymaga bazy z serwera magazynu, więc puszcza go
 właściciel. *Strażnik: konwencja.*
 
+**Jakość szkicu mierzy sędzia-model, ale dopiero po kalibracji.** Opcja
+`--sedzia` ocenia nowe szkice rubryką ze znaczników biura (fakty, ton,
+okazja), dzieli sprawy na naukę i sprawdzian i porównuje warianty
+(`--wynik`, `--porownaj`). `--kalibracja` ocenia szkice, które biuro już
+oceniło, i liczy zgodność. Najpierw kalibracja, bo sędzia niezgodny z biurem
+mierzy własny gust. Zmiana rubryki (`INSTRUKCJA_OCENY`) albo jej enumów
+podnosi `PROMPT_OCENY`. *Strażnik: `copilot-sedzia.test.ts` pilnuje liczenia
+i tego, że treść nie wychodzi, a `wersje-instrukcji.test.ts` tekstu rubryki.
+Kolejność „najpierw kalibracja" i enumy rubryki: konwencja.*
+
 **Zmianę instrukcji albo modelu klasyfikacji porównaj na zestawie klasyfikatora.**
 `npm run copilot:klasyfikator` puszcza wiadomości z etykietą agenta, dzieli je
 na naukę i sprawdzian i mierzy szum (`services/klasyfikator-zestaw.ts`).

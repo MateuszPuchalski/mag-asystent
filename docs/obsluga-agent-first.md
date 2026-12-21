@@ -36,7 +36,7 @@ agenta (§25b.8a).
 | E4d | przypomnienia do klienta wychodzą same, po liczbach z cienia | plan |
 | E5 | agent kończy sprawę klienta, gdy reguła z tabeli S6 jest spełniona | plan |
 | E6a | automat w cieniu mówi następny krok sprawy klienta z wszystkich kolejek | 0.653.0 |
-| E6b | automat sam wiąże rozmowę z zamówieniem, gdy kandydat jest jeden | plan |
+| E6b | automat w cieniu proponuje zamówienie rozmowy, gdy wybór jest jednoznaczny | 0.654.0 |
 | E6 | agent prowadzi sprawę klienta przez wszystkie kolejki i sam stawia następny krok | plan |
 
 ## Bezpieczniki
