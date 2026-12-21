@@ -21,13 +21,17 @@ process.env.MAG_ID_ZWROTY = "3";
 
 let db: typeof import("../db/db.js").db;
 let P: typeof import("./podglad-dostawy.js");
-let D: typeof import("./delivery.js");
+let D: typeof import("./delivery.js")
+  & typeof import("./dostawa-odkladanie.js");
 let R: typeof import("./problems.js");
 
 before(async () => {
   ({ db } = await import("../db/db.js"));
   P = await import("./podglad-dostawy.js");
-  D = await import("./delivery.js");
+  D = {
+    ...(await import("./delivery.js")),
+    ...(await import("./dostawa-odkladanie.js")),
+  };
   R = await import("./problems.js");
 });
 

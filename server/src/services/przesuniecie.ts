@@ -6,7 +6,8 @@ import { dostepneW } from "./stock.js";
 import { listaMagazynow } from "./magazyny.js";
 import { parseLocs } from "../locs.js";
 import { logEvent } from "./events.js";
-import { putawayLine, validateDeliveryLocation } from "./delivery.js";
+import { putawayLine } from "./dostawa-odkladanie.js";
+import { validateDeliveryLocation } from "./dostawa-adresy.js";
 
 /* ── Przesunięcie stanu między magazynami ────────────────────────────────────
    Odpowiedź na najzwyklejsze pytanie „towar leży na MGP, jak go przenieść

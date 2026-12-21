@@ -3,10 +3,8 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { sesjaZadania } from "../context.js";
 import { autoryzuj } from "../services/auth.js";
 import {
-  cofnijZamkniecie,
-  listaZamknietychPozaWertis,
-  zamknijPozaWertis,
-} from "../services/delivery.js";
+  cofnijZamkniecie, listaZamknietychPozaWertis, zamknijPozaWertis,
+} from "../services/dostawa-poza-wertis.js";
 import {
   dodajNotatke,
   odpowiedziNieprzeczytane,
@@ -29,7 +27,7 @@ import { ROLE_BIUROWE } from "../services/users.js";
    Zapisy dostaw mieszkają dalej tutaj, a nie przy trasach kolektora: to
    jedyne operacje w aplikacji, których NIE WOLNO wykonać z hali. Zdejmują
    pracę z listy bez ani jednego skanu, więc stoją za rolą `biuro`, a logika
-   siedzi w `services/delivery.ts` razem z resztą reguł dostaw.             */
+   siedzi w `services/dostawa-poza-wertis.ts`.                             */
 
 export async function biuroRoutes(app: FastifyInstance) {
   /* ── STARE ADRESY PROWADZĄ DO PANELU ─────────────────────────

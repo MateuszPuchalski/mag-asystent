@@ -1,9 +1,8 @@
 import { type Db, transaction } from "../db/db.js";
 import { podKlucz, podnies, zdarzenie } from "./zwrot-zapis.js";
 import { logEvent } from "./events.js";
-import {
-  zamknietyKoszPozycji, zdejmijZKosza, skasujOutletSkladnikow, dolozDoKosza,
-} from "./kosze-zwrotow.js";
+import { zamknietyKoszPozycji, zdejmijZKosza, dolozDoKosza } from "./kosze-zwrotow.js";
+import { skasujOutletSkladnikow } from "./koszyk-sklad.js";
 
 /* ── Decyzja o zwrocie ───────────────────────────────────────────────────────
    Dwa pierwsze szczeble pracy: przyjęcie albo odmowa, potem ocena towaru.

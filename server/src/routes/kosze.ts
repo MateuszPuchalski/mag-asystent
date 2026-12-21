@@ -16,7 +16,7 @@ import {
 } from "../services/kosz-rozkladanie.js";
 import { pominietePozycje, szukajWKoszach, zalatwPominiecie } from "../services/kosz-wglad.js";
 import { ponowMmKosza, usunZMmKosza } from "../services/kosz-mm.js";
-import { przeliczKosz } from "../services/kosze-zwrotow.js";
+import { przeliczKosz } from "../services/koszyk-mm.js";
 import { db } from "../db/db.js";
 import { ROLE_BIUROWE } from "../services/users.js";
 

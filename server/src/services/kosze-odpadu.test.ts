@@ -17,7 +17,8 @@ process.env.MAG_ID_ODP = "9";
 
 const schema = fs.readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8");
 
-let kosze: typeof import("./kosze-zwrotow.js");
+let kosze: typeof import("./kosze-zwrotow.js")
+  & typeof import("./koszyk-mm.js");
 let decyzja: typeof import("./zwrot-decyzja.js");
 let migrate: typeof import("../db/db.js").migrate;
 
@@ -27,7 +28,10 @@ before(async () => {
      ZANIM wykona się linia z `MAG_ID_ODP` wyżej. Moduły ESM wczytują się
      przed ciałem pliku i ta kolejność nie podlega negocjacji. */
   ({ migrate } = await import("../db/db.js"));
-  kosze = await import("./kosze-zwrotow.js");
+  kosze = {
+    ...(await import("./kosze-zwrotow.js")),
+    ...(await import("./koszyk-mm.js")),
+  };
   decyzja = await import("./zwrot-decyzja.js");
 });
 

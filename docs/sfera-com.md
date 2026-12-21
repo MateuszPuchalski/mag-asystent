@@ -375,7 +375,7 @@ firmy. Szkic sondy powstaje w pamięci: `Zapisz()` nie pada.
   w tle po kilku sesjach oddaje sesję pustą.
 - **ZW wywołuje skutek magazynowy: przyjmuje towar na magazyn główny**
   (właściciel). MM koszyka czeka, aż każdy zwrot w nim ma `korekta_numer`
-  (`brakujaceKorekty` w `kosze-zwrotow.ts`). ZW oddaje towar na MAG, MM
+  (`brakujaceKorekty` w `koszyk-mm.ts`). ZW oddaje towar na MAG, MM
   koszyka zabiera go na bufor zwrotów albo odpad, MM powrotu wraca na MAG.
 - **Paragon z Allegro ma wiersz przesyłki.** Pozycja 943 „PRZESYŁKA" to usługa
   z `CenaMagazynowa = 0`.

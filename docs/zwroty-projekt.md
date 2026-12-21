@@ -70,7 +70,7 @@ Dwa miejsca w tym obiegu są dziś nieoczywiste i oba zostają.
 
 **Bramka korekt przestaje być bramką, a staje się bezpiecznikiem.** MM koszyka
 czeka, aż każdy zwrot w środku ma numer korekty (`brakujaceKorekty`
-w `server/src/services/kosze-zwrotow.ts`). Przy ZW wychodzącym natychmiast numer
+w `server/src/services/koszyk-mm.ts`). Przy ZW wychodzącym natychmiast numer
 jest na miejscu na długo przed zamknięciem pudła. Bramka zatrzyma więc koszyk
 WYŁĄCZNIE wtedy, gdy ZW padł — czyli dokładnie wtedy, gdy MM zdjęłoby stan,
 którego nie ma.

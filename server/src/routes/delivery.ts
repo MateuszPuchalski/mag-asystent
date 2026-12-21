@@ -2,17 +2,13 @@ import type { FastifyInstance } from "fastify";
 import { config } from "../config.js";
 import { autorOperacji, sesjaZadania, userOf } from "../context.js";
 import {
-  getDelivery,
-  korygujIlosc,
-  listDocuments,
-  numerDostawcyDlaRoli,
-  openDelivery,
-  podgladZakonczenia,
-  putawayLine,
-  resolveScan,
-  zakonczDostawe,
-  type LosNietknietych,
+  getDelivery, listDocuments, numerDostawcyDlaRoli, openDelivery,
 } from "../services/delivery.js";
+import { korygujIlosc, putawayLine } from "../services/dostawa-odkladanie.js";
+import {
+  podgladZakonczenia, zakonczDostawe, type LosNietknietych,
+} from "../services/dostawa-zakonczenie.js";
+import { resolveScan } from "../services/dostawa-skan.js";
 import { odpowiedzNaNotatke } from "../services/notatki.js";
 import { cofnijOdlozenie, otworzPonownie, zmienPolke } from "../services/cofanie-dostawy.js";
 import type { LocApplyAction } from "../types.js";

@@ -2,13 +2,9 @@ import { db } from "../db/db.js";
 import { notatkiDokumentu, type Notatka } from "./notatki.js";
 import { config } from "../config.js";
 import { subiekt } from "../context.js";
-import {
-  adresyOczekiwane,
-  porownajAlejkowo,
-  pozycjaNietknieta,
-  pozycjeSnapshotu,
-  TERMINAL_LINE,
-} from "./delivery.js";
+import { adresyOczekiwane, porownajAlejkowo, pozycjaNietknieta } from "./dostawa-adresy.js";
+import { pozycjeSnapshotu } from "./delivery.js";
+import { TERMINAL_LINE } from "./dostawa-linia.js";
 import { ktorzyMajaLogo } from "./logo-dostawcy.js";
 import { GRANICA_OKNA } from "./raporty.js";
 import { listByDelivery, PROBLEM_TYPES_LABELS } from "./problems.js";

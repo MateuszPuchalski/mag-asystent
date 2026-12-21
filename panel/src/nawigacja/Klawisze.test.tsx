@@ -5,7 +5,7 @@ import React from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SKROTY, SzukajIKlawisze } from "./Klawisze";
-import { KLAWISZE_KUBELKA } from "../ekrany/Zwroty";
+import { KLAWISZE_KUBELKA } from "../zwroty/klawiszeKubelka";
 import zrodloSzkicu from "../skrzynka/SzkicCopilota.tsx?raw";
 
 /* ── Ctrl+K i lista skrótów pod `?` ─────────────────────────────────────────

@@ -4,7 +4,7 @@
    w kartonie, i nie rusza jej nic poza biurem.
 
    OSOBNY PLIK, choć to jedna linia. Regułę czytają zwroty (`zwrot-kwota.ts`,
-   sygnał rozjazdu w `zwrot-kubelek.ts`) i `kosze-zwrotow.ts` (ilość na dokumencie MM) —
+   sygnał rozjazdu w `zwrot-kubelek.ts`) i koszyki (`kosze-zwrotow.ts`, ilość na dokumencie MM) —
    a te dwa i tak już się importują w jedną stronę. Postawienie jej w którymś
    z nich domknęłoby cykl: przy module ESM wczytanym jako pierwszy wiązanie
    z drugiej strony bywa jeszcze puste. Dwie kopie tej samej decyzji też

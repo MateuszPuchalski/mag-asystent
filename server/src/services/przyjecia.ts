@@ -2,7 +2,7 @@ import { db, nowIso, transaction } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { BladKosza, KOD_KOSZA_WIRTUALNEGO, odmowaKoszaWirtualnego } from "./kosz-wspolne.js";
 import { szczegolKosza, type SzczegolKosza } from "./kosze.js";
-import { zwiazKoszykZDokumentem } from "./kosze-zwrotow.js";
+import { zwiazKoszykZDokumentem } from "./koszyk-mm.js";
 
 /* ── Przyjęcia na regał zwrotów — kosz z dokumentu Subiekta ──────────────────
    Obieg magazynu jest starszy niż ta aplikacja i wygląda tak:

@@ -4,12 +4,16 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { migrate, type Db } from "../db/db.js";
 import {
-  brakujaceKorekty, dolozDoKosza, otwarteKoszyki, koszDoDolozenia, stanOtwartegoKosza,
-  wypuscGotoweKoszyki, wypuscMmMimoKorekt, zamknijKosz, zdejmijZKosza,
-  dolozTowar, zdejmijTowar, koszykiBezDokumentu, koszykiCzekajaceNaKorekty,
-  MAX_SZTUK_RECZNIE, powodPozaMagazynem, zwiazKoszykZDokumentem, zaznaczSkladnik,
+  brakujaceKorekty, wypuscGotoweKoszyki, wypuscMmMimoKorekt, zamknijKosz,
+  koszykiBezDokumentu, koszykiCzekajaceNaKorekty, zwiazKoszykZDokumentem,
+} from "./koszyk-mm.js";
+import {
+  dolozDoKosza, otwarteKoszyki, koszDoDolozenia, stanOtwartegoKosza, zdejmijZKosza,
   zalozKoszyk, usunKoszyk,
 } from "./kosze-zwrotow.js";
+import { dolozTowar, zdejmijTowar, MAX_SZTUK_RECZNIE } from "./koszyk-towar.js";
+import { powodPozaMagazynem } from "./koszyk-wspolny.js";
+import { zaznaczSkladnik } from "./koszyk-sklad.js";
 import { ocenPozycje, rozstrzygnijZwrot } from "./zwrot-decyzja.js";
 import { zapamietajSklad } from "./komplety.js";
 import { koszeZwrotu } from "./kosz-wglad.js";

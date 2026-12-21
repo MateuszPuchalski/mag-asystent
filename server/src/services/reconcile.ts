@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db/db.js";
 import { config } from "../config.js";
-import { koszykiCzekajaceNaKorekty } from "./kosze-zwrotow.js";
+import { koszykiCzekajaceNaKorekty } from "./koszyk-mm.js";
 import { koszeBezPowrotu } from "./kosz-mm.js";
 import { listaZwrotow } from "./zwroty.js";
 import { STATUSY_ODDANE } from "./zwrot-pieniedzy.js";

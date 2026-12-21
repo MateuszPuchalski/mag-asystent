@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { migrate, type Db } from "../db/db.js";
 import { policzZwroty, wyczyscZwroty } from "./zwroty-reset.js";
 import { ocenPozycje, rozstrzygnijZwrot } from "./zwrot-decyzja.js";
-import { zamknijKosz } from "./kosze-zwrotow.js";
+import { zamknijKosz } from "./koszyk-mm.js";
 
 /* ── Czyszczenie zwrotów przed ponownym pobraniem ───────────────────────────
    Cztery rzeczy, których pomyłka kosztuje najwięcej: kursor musi wrócić do
