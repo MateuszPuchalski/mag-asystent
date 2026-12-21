@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { db as defaultDb } from "../db/db.js";
 import { mediana } from "./raporty.js";
 import { TAKSONOMIA_WERSJA } from "./klasyfikacja-slownik.js";
-import { klientPodziekowal } from "./conversations.js";
+import { klientPodziekowal } from "./rozmowa-status.js";
 
 /* ── Czas odpowiedzi klientowi ───────────────────────────────────────────────
    Liczba, która mówi, czy agent odpisuje szybciej — zakres „Obsługa klienta"

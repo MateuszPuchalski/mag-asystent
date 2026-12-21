@@ -5,7 +5,7 @@ import { linkZamowienia } from "./allegro-linki.js";
 import { historiaPoLoginie, kontaLoginu, type WpisHistorii } from "./klient-historia.js";
 import { przesylkaZamowienia, stanPrzesylkiKrotko } from "./przesylka-zamowienia.js";
 import { sprawaOtwarta } from "./statusy-spraw.js";
-import { statusRozmowy } from "./conversations.js";
+import { statusRozmowy } from "./rozmowa-status.js";
 import { sprawaKlienta, type SprawaKlienta } from "./prowadzenie-klienta.js";
 import { doreczonaDoZakonczenia, type KodDosylki } from "./dosylka-opis.js";
 import { odmowyBezDosylki } from "./odmowy-dosylki.js";

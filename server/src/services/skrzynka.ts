@@ -1,7 +1,9 @@
 import { db } from "../db/db.js";
 import { utworzZadanie, type RodzajZadania } from "./zadania-terenowe.js";
-import { klientPodziekowal, ustawStatus, wyliczStatus, type ZrodloZakonczenia } from "./conversations.js";
-import type { StatusRozmowy } from "./conversations.js";
+import {
+  klientPodziekowal, ustawStatus, wyliczStatus, type ZrodloZakonczenia,
+} from "./rozmowa-status.js";
+import type { StatusRozmowy } from "./rozmowa-status.js";
 import { zamowienieRozmowy, type Zamowienie } from "./zamowienia.js";
 import {
   kandydaciZamowien, numerZamowieniaRozmowy, type KandydatZamowienia,

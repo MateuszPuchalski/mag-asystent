@@ -28,7 +28,7 @@ process.env.SGT_MODE = "seeded";
 let db: typeof import("../db/db.js").db;
 let P: typeof import("./prowadzenie-klienta.js");
 let H: typeof import("./klient-historia.js");
-let R: typeof import("./conversations.js");
+let R: typeof import("./rozmowa-status.js");
 let konto = 0;
 let ala = { id: 0, name: "A. Lewandowska" };
 let bob = { id: 0, name: "B. Nowak" };
@@ -41,7 +41,7 @@ before(async () => {
   ({ db } = await import("../db/db.js"));
   P = await import("./prowadzenie-klienta.js");
   H = await import("./klient-historia.js");
-  R = await import("./conversations.js");
+  R = await import("./rozmowa-status.js");
 });
 
 beforeEach(() => {

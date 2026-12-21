@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { migrate } from "../db/db.js";
-import { ConversationConflict, przejmijRozmowe, zapiszSzkic } from "./conversations.js";
+import { ConversationConflict } from "./rozmowa-wspolne.js";
+import { przejmijRozmowe, zapiszSzkic } from "./conversations.js";
 import { kluczIdempotencji, LIMIT_ZNAKOW, wyslijOdpowiedz } from "./wysylka.js";
 import type { WyslijDoAllegro } from "./allegro-wysylka.js";
 import { zapiszPropozycje } from "./przeplyw-kategorii.js";
@@ -525,7 +526,7 @@ test("wysyłka ze szkicu zapisuje w zdarzeniu liczbę twierdzeń do sprawdzenia"
    transakcji co wiadomość — nieudana wysyłka nie zostawia rozmowy
    zakończonej bez odpowiedzi. */
 test("wyślij i zakończ: udana wysyłka kończy rozmowę, nieudana — nie", async () => {
-  const { statusIZakonczenie } = await import("./conversations.js");
+  const { statusIZakonczenie } = await import("./rozmowa-status.js");
   const { d, ala, rozmowa, pytanie } = stanowisko();
   przejmijRozmowe(rozmowa, ala, 1, d);
   await wyslijOdpowiedz({

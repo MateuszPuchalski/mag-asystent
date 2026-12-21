@@ -7,7 +7,8 @@ import { porazkaPrzebiegu, stanSynchronizacji } from "./allegro-inbox-sync-state
 import { BladLimituAllegro, kodHttp, tablicaAllegro } from "../adapters/allegro.js";
 import { publishConversationEvent } from "./conversation-realtime.js";
 import { logEvent } from "./events.js";
-import { flagaAutoodpowiedzi, obudzPrzychodzaca } from "./conversations.js";
+import { flagaAutoodpowiedzi } from "./conversations.js";
+import { obudzPrzychodzaca } from "./rozmowa-status.js";
 import { odkodujEncje } from "../tekst.js";
 import { kontoKanalu } from "./kanal-konto.js";
 import { zapiszZalaczniki } from "./zalaczniki-wiadomosci.js";

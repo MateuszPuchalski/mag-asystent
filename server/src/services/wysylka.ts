@@ -1,7 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { allegroTryb } from "../adapters/allegro.js";
 import { db, transaction } from "../db/db.js";
-import { ConversationConflict, zmienStatus } from "./conversations.js";
+import { ConversationConflict } from "./rozmowa-wspolne.js";
+import { zmienStatus } from "./rozmowa-status.js";
 import { publishConversationEvent } from "./conversation-realtime.js";
 import { logEvent } from "./events.js";
 import { kluczWysylki, niejednoznaczny } from "./idempotencja.js";

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { chwilaUtc, dataLokalna } from "../czas.js";
 import { kontaLoginu, rozmowyPoLoginie } from "./klient-historia.js";
-import { statusRozmowy } from "./conversations.js";
+import { statusRozmowy } from "./rozmowa-status.js";
 import { klientCzeka, rozstrzygnieta } from "./reklamacja-reguly.js";
 import { reklamacjeKlienta } from "./reklamacje.js";
 import { paczkaReklamacji, PROG_BEZ_NUMERU_DNI, type Dokad } from "./reklamacja-paczka-opis.js";

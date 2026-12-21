@@ -6,7 +6,7 @@ import { migrate } from "../db/db.js";
 import {
   czasCofniecia, czasDoWysylki, pomiarTarcia, rozkladCofniec, zapiszCofniecieWysylki, zapiszPominiecie,
 } from "./tarcie.js";
-import { otworzRozmowe, zakonczRozmowe } from "./conversations.js";
+import { otworzRozmowe, zakonczRozmowe } from "./rozmowa-status.js";
 
 /* ── Pomiar tarcia w skrzynce ───────────────────────────────────────────────
    Pilnujemy czterech rzeczy: udział szkiców bez zmian liczy się tylko ze

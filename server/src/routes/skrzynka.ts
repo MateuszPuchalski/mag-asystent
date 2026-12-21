@@ -4,8 +4,13 @@ import { sesjaZadania } from "../context.js";
 import { logEvent } from "../services/events.js";
 import { listaRozmow, osRozmowy, stanSkrzynki, zlecPomiar } from "../services/skrzynka.js";
 import { SUFIT_PODGLADU_BAJTOW, typPodgladuOsi } from "../services/typ-podgladu.js";
-import { ConversationConflict, dodajKomentarz, odlozRozmowe, otworzRozmowe, zakonczRozmowe, przejmijRozmowe, przekazRozmowe, ustawPriorytet,
-  ustawReklamacyjna, wskazKartoteke, wskazOferte, zapiszSzkic } from "../services/conversations.js";
+import { ConversationConflict } from "../services/rozmowa-wspolne.js";
+import {
+  dodajKomentarz, przejmijRozmowe, przekazRozmowe, ustawPriorytet, ustawReklamacyjna,
+  zapiszSzkic,
+} from "../services/conversations.js";
+import { odlozRozmowe, otworzRozmowe, zakonczRozmowe } from "../services/rozmowa-status.js";
+import { wskazKartoteke, wskazOferte } from "../services/rozmowa-wskazania.js";
 import { onConversationEvent } from "../services/conversation-realtime.js";
 import { numerZamowieniaRozmowy, wskazZamowienie } from "../services/zamowienia-kandydaci.js";
 import { idZamowienia, sprawdzPrzesylke } from "../services/przesylka-zamowienia.js";
@@ -539,7 +544,7 @@ export async function skrzynkaRoutes(app: FastifyInstance) {
   });
 
   /* ── ZAKOŃCZ / OTWÓRZ PONOWNIE ──────────────────────────
-     Jeden werdykt zamiast menu statusów — powód w `conversations.ts` przy
+     Jeden werdykt zamiast menu statusów — powód w `rozmowa-status.ts` przy
      `wyliczStatus`. Zakończenie z pytaniem klienta bez odpowiedzi wymaga
      jawnej zgody (`mimoPytania`): bez niej 409, a ekran pyta raz. */
   app.post<{ Params: { id: string }; Body: { mimoPytania?: boolean } }>(

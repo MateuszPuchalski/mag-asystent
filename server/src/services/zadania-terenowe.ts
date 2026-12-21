@@ -1,6 +1,7 @@
 import { db } from "../db/db.js";
 import { logEvent } from "./events.js";
-import { dopiszZdarzenieOdeslania, dopiszZdarzenieWyniku, ustawStatus } from "./conversations.js";
+import { dopiszZdarzenieOdeslania, dopiszZdarzenieWyniku } from "./conversations.js";
+import { ustawStatus } from "./rozmowa-status.js";
 import { sciezkaZdjecia, zapiszZdjecie } from "./foto.js";
 
 export type RodzajZadania = "pomiar" | "zdjecie" | "weryfikacja" | "inne";

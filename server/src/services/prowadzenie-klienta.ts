@@ -3,7 +3,7 @@ import { db as defaultDb, transaction } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { chwilaUtc, czasLokalny, dataLokalna } from "../czas.js";
 import { kontaLoginu, rozmowyPoLoginie } from "./klient-historia.js";
-import { podziekowanieKlienta } from "./conversations.js";
+import { podziekowanieKlienta } from "./rozmowa-status.js";
 import { reklamacjeZTerminem, type SprawaZTerminem } from "./droga-klienta.js";
 import { glosAllegroPoZamknieciu } from "./glos-allegro.js";
 import {
