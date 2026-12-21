@@ -2,7 +2,7 @@ import React from "react";
 import { Sparkles } from "lucide-react";
 import { Przycisk, czas } from "../ui";
 import { OdczytZdjec } from "./OdczytZdjec";
-import { ProcesCopilota } from "./ProcesCopilota";
+import { ProcesCopilota, SprawdzPrzedWyslaniem } from "./ProcesCopilota";
 import type { OsRozmowy, StanCopilota, SzkicCopilota, WymianaCopilota } from "../api/typy";
 import { Dopytanie } from "./Dopytanie";
 import { wersjaWPolu, wersjeSzkicu } from "./wersjeSzkicu";
@@ -186,7 +186,7 @@ export function PasekSzkicu({ p, wPolu = false, miejsca }: {
      reklamacji szkicu, nie przy czytaniu — więc stoją w podpowiedzi. Liczba
      znaków stoi też w podpisie zwiniętej treści, gdzie decyduje
      o rozwinięciu. */
-  return <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+  return <div className={`${wPolu ? "" : "mb-2 "}flex flex-wrap items-center gap-2 text-xs`}>
       <b className="cursor-help text-violet-900"
         title={`${s.model} · ${czas(s.at)} · ${s.przez} · ${s.tresc.length} znaków`}>
         <Sparkles size={12} className="inline" /> Szkic Copilota{wPolu && " w polu"}</b>
@@ -213,21 +213,6 @@ export function PasekSzkicu({ p, wPolu = false, miejsca }: {
       </span>
       {poprawka && usuniete && <ListaUsunietych miejsca={poprawka} id={idListy} />}
     </div>;
-}
-
-/**
- * Uwagi modelu — czego nie znalazł w faktach („uwagi na marginesie").
- *
- * Osobny komponent, bo żyją dłużej niż karta. Karta znika z oceną szkicu,
- * a przyjęty tekst dalej stoi w polu i dalej opiera się na tym samym braku
- * dowodu. Uwaga, która znika w chwili przyjęcia, znika dokładnie wtedy,
- * gdy agent zaczyna przerabiać zdanie, którego dotyczy.
- */
-export function UwagiSzkicu({ uwagi }: { uwagi: string[] }) {
-  return <ul className="mb-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900"
-    aria-label="Czego model nie znalazł w faktach">
-    {uwagi.map((z, i) => <li key={i}>⚠ {z}</li>)}
-  </ul>;
 }
 
 /**
@@ -285,7 +270,12 @@ export function KartaSzkicu({ p, wPolu = false, zwinieta = false }: {
       <pre className="mt-1 whitespace-pre-wrap font-sans text-tresc text-slate-800"
         data-testid="szkic-copilota-tresc">{s.tresc}</pre>
     </details>}
-    {zastrzezenia.length > 0 && <UwagiSzkicu uwagi={zastrzezenia} />}
+    {/* ── JEDNA LISTA „SPRAWDŹ” ZAMIAST TRZECH BLOKÓW ──────────────────────
+        Pod szkiciem stały osobno uwagi modelu, otwarte „Skąd to wiem” z każdym
+        twierdzeniem i ramka „Szkic bez zmian” z tymi samymi twierdzeniami po
+        raz drugi. Agent ma tu jedno zadanie: zweryfikować to, czego baza nie
+        potwierdza. Lista niesie więc tylko to, a pełny rachunek czeka zwinięty. */}
+    <SprawdzPrzedWyslaniem zastrzezenia={zastrzezenia} twierdzenia={twierdzenia} />
     {/* Rachunek POD tekstem, nie w nim: klient ma dostać gładką
         odpowiedź, a agent — to, na czym ona stoi. Klucz z czasu szkicu, żeby
         nowy szkic otwierał okno od nowa wg własnych twierdzeń. */}

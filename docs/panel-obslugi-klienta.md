@@ -1333,6 +1333,29 @@ złożonego. Dwa wiersze szarej prozy ważyły więcej niż sama pozycja zamówi
 
 ### 10.4. Edytor odpowiedzi
 
+**Szkic Copilota bez szumu (@wydanie).** Właściciel: „musimy ekstremalnie
+uprościć UI, dzieje się za dużo, szczególnie w odpowiadaniu, jak AI robi
+draft”. Zmierzone na zrzucie: dymek ze szkiciem niósł dziewięć warstw. Były
+to podpis, zakładki, pasek szkicu, pole, uwagi modelu, otwarte „Skąd to
+wiem”, dopytanie, ramka „Szkic bez zmian” i pasek działań. Twierdzenia
+spoza bazy stały w nim dwa razy.
+
+Agent przy szkicu tylko weryfikuje, więc zostaje pięć warstw:
+
+- **Jedna linia nad polem.** Z lewej „Szkic Copilota w polu” albo podpis
+  odpowiedzi, z prawej „Odrzuć szkic” i cichy przycisk „Notatka”. Zakładki
+  o równej wadze odeszły, bo notatka jest wyjątkiem. „Wyczyść wszystko”
+  staje dopiero po zmianie tekstu, bo przy nietkniętym szkicu robiło to samo
+  co „Odrzuć szkic”.
+- **Jedna lista „Sprawdź przed wysłaniem”.** Niesie braki zgłoszone przez
+  model i twierdzenia spoza bazy, każde z cichym źródłem. Szkic w całości
+  z bazy nie rysuje jej wcale.
+- **„Skąd to wiem” zawsze zwinięte**, z liczbą twierdzeń spoza bazy
+  w podpisie. Dopytanie zostaje zwiniętą linią pod nim.
+- **Pasek działań bez licznika.** Licznik znaków staje dopiero przy progu,
+  bo dopiero tam zmienia decyzję. „Wyślij bez zmian” zostaje tarciem, bez
+  plakietki z liczbą, którą lista mówi tuż wyżej.
+
 **Rzędy edytora (0.249.0).** Właściciel: „niepotrzebnie ułóż odpowiedź i add
 attachment mają swój własny rząd". Miał rację — dwa rzędy szły na pomoc przy
 pisaniu i na czynność od święta. Copilot wraca do rzędu przełącznika trybu,

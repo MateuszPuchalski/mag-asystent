@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Eraser, Lock, MessageSquare, Send, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eraser, Lock, MessageSquare, Send, Undo2 } from "lucide-react";
 import { Przycisk } from "../ui";
 import { obrazZeSchowka, PrzyciskZalacznika, ZalacznikiWysylki } from "./ZalacznikiWysylki";
-import { KartaSzkicu, PasekSzkicu, PrzyciskSzkicu, UwagiSzkicu,
+import { KartaSzkicu, PasekSzkicu, PrzyciskSzkicu,
   type PropsSzkicuCopilota } from "./SzkicCopilota";
 import type { ZalacznikSzkicu } from "../api/rozmowy";
-import { doSprawdzenia } from "./ProcesCopilota";
+import { doSprawdzenia, SprawdzPrzedWyslaniem } from "./ProcesCopilota";
 import { wersjaWPolu, wersjeSzkicu } from "./wersjeSzkicu";
 import { useOkienko } from "./MenuRozmowy";
 import { zakresyWNowym } from "./roznica";
@@ -274,7 +274,7 @@ export function Edytor({
     ? wersjaWPolu(wersjeSzkicu(copilot.szkic, copilot.dopytanie?.wymiany ?? []), szkic) : null;
   const niesprawdzone = wersjaPola ? wersjaPola.twierdzenia.filter(doSprawdzenia) : [];
   const wyczysc = () => { setWyczyszczone(szkic); onZmiana(""); };
-  /* Uwagi modelu PRZEŻYWAJĄ przyjęcie — patrz `UwagiSzkicu`. Znikają razem
+  /* Uwagi modelu PRZEŻYWAJĄ przyjęcie — patrz `SprawdzPrzedWyslaniem`. Znikają razem
      z tekstem agenta i przy nieświeżym szkicu, bo wtedy mówią o innym tekście.
      Pole równe wersji z dopytania niesie uwagi tej wersji. */
   const uwagiPoPrzyjeciu = !wKomentarzu && !wPolu && copilot?.szkic && szkic.trim() !== "" && !copilot.nieswiezy
@@ -339,54 +339,50 @@ export function Edytor({
      przewijają się razem. Szerokość 86% jak dymki rozmowy, z progiem 75ch,
      bo dłuższy wiersz czyta się gorzej. */
   const [kto, ...reszta] = (wKomentarzu ? "Twoja notatka · zobaczy ją tylko zespół" : podpis).split(" · ");
+  /* „Wyczyść wszystko” przy nietkniętym szkicu Copilota robiłoby to samo co
+     „Odrzuć szkic” obok. Dwa przyciski o jednym skutku to decyzja, której
+     agent nie musi podejmować, więc czyszczenie staje dopiero po zmianie. */
+  const nietkniety = wPolu && wersjaPola !== null;
   const narzedzia = !wKomentarzu
     && (Boolean(copilot) || (szkic !== "" && !cudza) || (szkic === "" && wyczyszczone !== null));
   const ramka = wKomentarzu ? "border-amber-300 bg-amber-50 ring-amber-100"
     : wPolu ? "border-violet-300 bg-white ring-violet-50" : "border-blue-300 bg-white ring-blue-50";
-  /* Licznik stoi zawsze i mówi pełną liczbą
-     po polsku. Barwę dostaje dopiero przy progu, bo dopiero tam zmienia
-     decyzję. Próg rośnie z sufitem, ale najwyżej do 500 znaków przed nim. */
+  /* Licznik stoi dopiero przy progu, bo dopiero tam zmienia decyzję. Przez
+     resztę czasu „206 / 2000” był szóstą rzeczą do przeczytania w dymku.
+     Próg rośnie z sufitem, ale najwyżej do 500 znaków przed nim. */
   const blisko = szkic.length >= limitZnakow - Math.min(500, limitZnakow / 5);
   /* OPAKOWANIE STOI ZAWSZE, bo pole nie ma prawa zmienić rodziców przy
-     pierwszej literze. Zwinięte przykleja się do dolnej krawędzi, a podpis
-     staje w nim dopiero po rozwinięciu: rząd ma zostać jedną linijką. */
+     pierwszej literze. Zwinięte przykleja się do dolnej krawędzi. */
   return <div className={zwiniety ? "sticky bottom-2 z-10 ml-auto w-[86%] max-w-[75ch]"
     : "ml-auto flex w-[86%] max-w-[75ch] flex-col gap-1"}>
-  {!zwiniety && <span className="text-right text-xs text-slate-600">
-    <b className="font-semibold text-wertis-ink">{kto}</b>{reszta.length > 0 && ` · ${reszta.join(" · ")}`}</span>}
   <article ref={dymek} aria-label={wKomentarzu ? "Twoja notatka" : "Twoja odpowiedź"}
     className={zwiniety
       /* `focus-within`: pole w rzędzie nie ma własnej ramki, więc fokus
          pokazuje rama rzędu (WCAG 2.4.7). */
       ? "rounded-xl rounded-br border border-blue-300 bg-white py-1.5 pl-3.5 pr-1.5 shadow-lg ring-[3px] ring-blue-50 focus-within:border-blue-600"
       : `flex flex-col rounded-xl rounded-br border ring-[3px] focus-within:border-blue-600 ${ramka}`}>
-    {/* ── PRZEŁĄCZNIK JEST JEDNYM ELEMENTEM, NIE DWOMA ─────────────────────
-        Dwa luźne przyciski o tej samej wadze nie mówiły, że wybiera się JEDEN
-        z dwóch. Bieżnia z tłem i wyniesiony kafelek to kształt przełącznika
-        z każdego innego programu, więc nie wymaga czytania. Stoi NAD polem,
-        żeby było widać, gdzie się pisze, zanim się zacznie pisać.
+    {/* ── JEDNA LINIA NAD POLEM ZAMIAST TRZECH ───────────────────────────────
+        Właściciel: „musimy ekstremalnie uprościć, dzieje się za dużo”. Nad
+        polem stały trzy rzędy: podpis nad dymkiem, przełącznik dwóch zakładek
+        i pasek szkicu z „Odrzuć”. Wszystkie mówiły o tym samym polu.
 
-        Nieaktywna połowa ma `slate-600`: `slate-500` na bieżni `slate-100`
-        daje 4.34:1 przy progu 4.5:1. */}
-    {!zwiniety && (zNotatka || narzedzia) && <div className="flex items-center gap-2 px-3.5 pt-2.5">
-      {zNotatka && <div className={`flex gap-0.5 rounded-lg p-0.5 ${wKomentarzu ? "bg-amber-100" : "bg-slate-100"}`}>
-        <button className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs ${!wKomentarzu
-          ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600"}`}
-          onClick={() => setTryb("odpowiedz")}>Odpowiedź do klienta</button>
-        <button className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs ${wKomentarzu
-          ? "bg-white font-semibold text-amber-900 shadow-sm" : "font-medium text-slate-600"}`}
-          onClick={() => setTryb("komentarz")}>
-          {/* JEDNA NAZWA, NIE DWIE: „notatka”, jak na osi rozmowy. Nazwy
-              w kodzie (`komentarz`, `onDodajKomentarz`) zostają, bo ekran
-              ich nie pokazuje. */}
-          <MessageSquare size={13} />Notatka wewnętrzna
-        </button>
-      </div>}
-      {/* Copilot w tym samym rzędzie co czyszczenie: własny rząd zabierał
-          wysokość, a `PrzyciskSzkicu` nie zajmuje więcej niż jednej linii. */}
-      {narzedzia && <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
-        {copilot && <PrzyciskSzkicu p={copilot} />}
-        {szkic !== "" && !cudza && <button type="button" onClick={wyczysc}
+        Teraz jest jeden rząd. Z lewej, czym jest tekst w polu: szkicem
+        Copilota albo odpowiedzią agenta, z tym, kto ją widzi. Z prawej
+        czynności na całym polu, a na końcu wejście do notatki. Notatka jest
+        wyjątkiem, więc zamiast zakładki o równej wadze dostaje cichy przycisk.
+        W trybie notatki ten sam rząd prowadzi z powrotem do odpowiedzi. */}
+    {!zwiniety && <div className="flex min-h-10 flex-wrap items-center gap-2 px-3.5 pt-2">
+      {wPolu && copilot && !wKomentarzu
+        ? <div className="min-w-0 flex-1"><PasekSzkicu p={copilot} wPolu miejsca={podswietlone ? miejsca : undefined} /></div>
+        : <span className="min-w-0 flex-1 text-xs text-slate-600">
+            <b className="font-semibold text-wertis-ink">{kto}</b>{reszta.length > 0 && ` · ${reszta.join(" · ")}`}</span>}
+      {/* Copilot w tym samym rzędzie co czyszczenie: `PrzyciskSzkicu` nie
+          zajmuje więcej niż jednej linii. */}
+      {narzedzia && <div className="flex min-w-0 items-center justify-end gap-2">
+        {/* Tylko jako czynność. Zdanie o wyłączonym Copilocie łamało rząd
+            na trzy linie, a nic się z nim nie zrobi. */}
+        {copilot?.stan?.wlaczony && <PrzyciskSzkicu p={copilot} />}
+        {szkic !== "" && !cudza && !nietkniety && <button type="button" onClick={wyczysc}
           className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900">
           <Eraser size={13} />Wyczyść wszystko</button>}
         {szkic === "" && wyczyszczone !== null && <button type="button"
@@ -394,6 +390,11 @@ export function Edytor({
           className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-sky-800 hover:bg-sky-50">
           <Undo2 size={13} />Cofnij wyczyszczenie</button>}
       </div>}
+      {zNotatka && (wKomentarzu
+        ? <button type="button" onClick={() => setTryb("odpowiedz")}
+            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-slate-700 hover:bg-amber-100">
+            <ArrowLeft size={13} />Odpowiedź do klienta</button>
+        : przyciskNotatki)}
     </div>}
 
     {wKomentarzu
@@ -418,8 +419,6 @@ export function Edytor({
       : <>
           {cudza && <p className="flex items-center gap-2 px-3.5 pt-2.5 text-xs text-slate-500">
             <Lock size={13} />Rozmowę prowadzi {wlasciciel} — szkic zapisze tylko właściciel.</p>}
-          {wPolu && copilot && <div className="px-3.5 pt-2.5">
-            <PasekSzkicu p={copilot} wPolu miejsca={podswietlone ? miejsca : undefined} /></div>}
           {/* ── POLE ROŚNIE Z TREŚCIĄ ────────────────────────────────────────
               Pole stoi w tym samym przewijaniu co rozmowa i niczego jej nie
               odejmuje. `field-sizing: content` rośnie z tekstem od progu
@@ -493,7 +492,7 @@ export function Edytor({
           {/* Błąd wysyłki PRZY POLU, nie w rogu ekranu: tu agent patrzy,
               gdy wysyłka nie wyszła, i tu poprawia treść. */}
           {blad && <p role="alert" className="mt-2 text-xs text-red-700">{blad}</p>}
-          {uwagiPoPrzyjeciu.length > 0 && <div className="mt-2"><UwagiSzkicu uwagi={uwagiPoPrzyjeciu} /></div>}
+          {uwagiPoPrzyjeciu.length > 0 && <div className="mt-2"><SprawdzPrzedWyslaniem zastrzezenia={uwagiPoPrzyjeciu} twierdzenia={[]} /></div>}
           {/* Po „Wyczyść wszystko" karta stoi zwinięta: pusty znaczy pusty,
               a szkic wraca jednym kliknięciem „Wstaw do odpowiedzi". */}
           {copilot && <KartaSzkicu p={copilot} wPolu={wPolu} zwinieta={wyczyszczone !== null} />}
@@ -504,14 +503,6 @@ export function Edytor({
               w tym oknie wgrałby się do Allegro i zniknął bez słowa. */}
           {onUsunZalacznik && <ZalacznikiWysylki lista={zalaczniki} blad={bladZalacznika}
             onUsun={onUsunZalacznik} wylaczone={cudza || wysyla} />}
-          {niesprawdzone.length > 0 && <section aria-label="Do sprawdzenia przed wysłaniem"
-            className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
-            <b>Szkic bez zmian — te twierdzenia nie pochodzą z naszej bazy:</b>
-            <ul className="mt-1 list-disc pl-4">
-              {niesprawdzone.slice(0, 3).map((t, i) => <li key={i}>{t.teza}</li>)}
-            </ul>
-            {niesprawdzone.length > 3 && <p className="mt-1">i {niesprawdzone.length - 3} więcej w „Skąd to wiem".</p>}
-          </section>}
           </div>}
         </>}
 
@@ -533,16 +524,19 @@ export function Edytor({
         : <>
             {onDodajZalacznik && <PrzyciskZalacznika dodaje={dodajeZalacznik}
               onDodaj={onDodajZalacznik} wylaczone={cudza || wysyla} />}
-            {/* Za sufitem licznik mówi, ile skrócić, bo wysyłka jest wtedy martwa. */}
-            <span className={`ml-auto whitespace-nowrap text-xs tabular-nums ${
-              zaDlugo ? "font-semibold text-ranga-zle" : blisko ? "font-semibold text-ranga-uwaga" : "text-slate-600"}`}>
-              {LICZBA.format(szkic.length)} / {LICZBA.format(limitZnakow)}
-              {zaDlugo ? ` — o ${LICZBA.format(szkic.length - limitZnakow)} za dużo` : ""}</span>
+            {/* Licznik tylko przy progu, za sufitem mówi, ile skrócić, bo wysyłka
+                jest wtedy martwa. Daleko od sufitu był szóstą rzeczą do
+                przeczytania w dymku, a niczego nie zmieniał. */}
+            {blisko
+              ? <span className={`ml-auto whitespace-nowrap text-xs tabular-nums font-semibold ${
+                  zaDlugo ? "text-ranga-zle" : "text-ranga-uwaga"}`}>
+                  {LICZBA.format(szkic.length)} / {LICZBA.format(limitZnakow)}
+                  {zaDlugo ? ` — o ${LICZBA.format(szkic.length - limitZnakow)} za dużo` : ""}</span>
+              : <span className="ml-auto" />}
             {/* ── SKRÓT WIDAĆ OBOK, NIE NA PRZYCISKU ───────────────────────
                 Rozpoznanie jest tańsze od pamiętania (dekalog, punkt 2), więc
-                skrót stoi cichym napisem przy liczniku. Na przycisku zabierałby
-                miejsce napisowi wysyłki. Poniżej `sm` znika, bo wąski rząd
-                łamałby się pod wysyłkę. Czytnik dostaje skrót z
+                skrót stoi cichym napisem przed wysyłką. Poniżej `sm` znika, bo
+                wąski rząd łamałby się pod wysyłkę. Czytnik dostaje skrót z
                 `aria-keyshortcuts`, więc napis jest dla niego ukryty. */}
             <span aria-hidden="true"
               className="hidden whitespace-nowrap text-xs text-slate-600 sm:inline">Ctrl+Enter</span>
@@ -553,10 +547,9 @@ export function Edytor({
             <Przycisk wariant="glowny" onClick={onWyslij} disabled={!mozeWyslac}
               aria-keyshortcuts="Control+Enter" title="Ctrl+Enter wysyła także spoza pola"
               className="whitespace-nowrap shadow-sm">
+              {/* Przy tarciu napis mówi, co się stanie. Lista tego, co sprawdzić,
+                  stoi tuż nad paskiem, więc liczba na przycisku powtarzałaby ją. */}
               <Send size={16} />{wysyla ? "Wysyłam…" : niesprawdzone.length ? "Wyślij bez zmian" : etykietaWyslij}
-              {/* Przy tarciu obok napisu staje liczba twierdzeń do sprawdzenia. */}
-              {niesprawdzone.length > 0 && <span className="ml-1 rounded bg-white/70 px-1 text-podpis text-amber-950">
-                {niesprawdzone.length} do sprawdzenia</span>}
             </Przycisk>
             {/* Strzałka tylko wtedy, gdy ma co pokazać: pusta lista pod
                 przyciskiem to obietnica bez pokrycia. */}

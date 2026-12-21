@@ -14,10 +14,9 @@ import type { PoziomPewnosci, TwierdzenieCopilota, ZrodloTwierdzenia } from "../
  * dwie różne potrzeby i jedno pole nie obsłuży obu — proza z odnośnikami jest
  * nieczytelna dla obu stron naraz.
  *
- * OTWARTE TYLKO WTEDY, GDY JEST CO SPRAWDZIĆ. Szkic w całości oparty o bazę
- * nie wymaga od agenta ani jednego ruchu — lista zwija się do jednej linii.
- * Gdy pada choć jedno zdanie z wiedzy modelu albo z opisu oferty, okno stoi
- * otwarte, bo to jest wyjątek, a plakietka należy się wyjątkowi, nie normie.
+ * ZAWSZE ZWINIĘTE. Zdania spoza bazy woła lista „Sprawdź przed wysłaniem”
+ * nad tym oknem, więc okno nie musi wołać drugi raz. Kto chce zobaczyć cały
+ * rachunek, z twierdzeniami z bazy, otwiera je jednym kliknięciem.
  */
 
 /** Jak nazwać źródło agentowi. Nie skrótem — agent czyta to raz i musi zrozumieć. */
@@ -43,6 +42,31 @@ const PEWNOSC: Record<PoziomPewnosci, string> = {
 /** Twierdzenie, którego agent nie może wziąć na wiarę — te decydują o otwarciu okna. */
 export const doSprawdzenia = (t: TwierdzenieCopilota) => t.zrodlo !== "fakty";
 
+/**
+ * „Sprawdź przed wysłaniem” — JEDYNE miejsce, które woła agenta o uwagę.
+ *
+ * Właściciel: „musimy ekstremalnie uprościć, dzieje się za dużo”. Agent przy
+ * szkicu tylko weryfikuje, więc dostaje jedną listę rzeczy, których nasza
+ * baza nie potwierdza: braki zgłoszone przez model i twierdzenia spoza bazy,
+ * każde z cichym źródłem. Szkic w całości z bazy nie rysuje niczego, bo
+ * wtedy nie ma czego sprawdzać.
+ */
+export function SprawdzPrzedWyslaniem({ zastrzezenia, twierdzenia }: {
+  zastrzezenia: string[]; twierdzenia: TwierdzenieCopilota[];
+}) {
+  const spozaBazy = twierdzenia.filter(doSprawdzenia);
+  if (zastrzezenia.length === 0 && spozaBazy.length === 0) return null;
+  return <section aria-label="Do sprawdzenia przed wysłaniem"
+    className="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+    <b className="font-semibold">Sprawdź przed wysłaniem</b>
+    <ul className="mt-1 space-y-0.5 list-disc pl-4">
+      {zastrzezenia.map((z, i) => <li key={`z${i}`}>{z}</li>)}
+      {spozaBazy.map((t, i) => <li key={`t${i}`}>{t.teza}
+        <span className="text-amber-900"> · {ZRODLA[t.zrodlo].etykieta}</span></li>)}
+    </ul>
+  </section>;
+}
+
 export function ProcesCopilota({ twierdzenia }: { twierdzenia: TwierdzenieCopilota[] }) {
   const ile = twierdzenia.filter(doSprawdzenia).length;
   if (twierdzenia.length === 0) return null;
@@ -54,14 +78,13 @@ export function ProcesCopilota({ twierdzenia }: { twierdzenia: TwierdzenieCopilo
      Stan startowy liczy się RAZ, przy pierwszym renderze tego szkicu: nowy
      szkic to nowy komponent, bo `key` w rodzicu wisi na czasie szkicu. Bez
      tego okno zamykałoby się agentowi pod ręką przy każdym odświeżeniu. */
+  /* ZAWSZE ZWINIĘTE. To, co agent musi sprawdzić, stoi wyżej w liście
+     „Sprawdź przed wysłaniem”. Pełny rachunek z twierdzeniami z bazy jest
+     dla tego, kto chce zajrzeć głębiej, więc nie zabiera wysokości. */
   return <Zwijka
     tytul="Skąd to wiem"
-    podpis={`${twierdzenia.length} twierdzeń`}
-    domyslnieOtwarte={ile > 0}
-    plakietka={ile > 0
-      ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
-        {ile} do sprawdzenia</span>
-      : undefined}
+    podpis={`${twierdzenia.length} twierdzeń${ile > 0 ? `, ${ile} spoza bazy` : ""}`}
+    domyslnieOtwarte={false}
   >
     <ul className="p-2 text-xs" aria-label="Twierdzenia szkicu ze źródłem">
       {twierdzenia.map((t, i) => {
