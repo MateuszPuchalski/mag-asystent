@@ -2369,9 +2369,16 @@ klienta bez kliknięcia człowieka.
 **Wyłącznik w `wertis.env`, domyślnie wyłączony.** `PRZEPLYW_NA_ZYWO`
 to lista kategorii po przecinku. Właściciel zmienia go też na ekranie
 konfiguracji. Kod przyjmuje z niej tylko kategorie
-z listy `NA_ZYWO_MOZLIWE`, dziś jedną: `ORDER_STATUS`. Dopisanie innej
-kategorii w `wertis.env` niczego nie włącza. Kolejna kategoria to osobne
-wydanie, które dopisuje ją do listy po przejrzeniu jej liczb.
+z listy `NA_ZYWO_MOZLIWE`. Dopisanie innej kategorii w `wertis.env` niczego
+nie włącza. Kolejna kategoria to osobne wydanie, które dopisuje ją do listy.
+
+**Agent pierwszy, człowiek do wyjątków (@wydanie).** Decyzja właściciela
+z 21 grudnia 2026. Lista obejmuje odtąd każdą kategorię, której przepływ ma
+`wysylka: true`: stan zamówienia, pytanie o towar, dostępność i zwrot.
+Ich wzorce zamykają pytanie bez obietnicy pracy człowieka. Włącza każdą
+z osobna właściciel, po spojrzeniu na jej zgodność w karcie pomiaru.
+Test w `przeplyw-na-zywo.test.ts` pilnuje, że lista i tabela przepływów
+się nie rozjadą. Plan dalszych etapów: `docs/obsluga-agent-first.md`.
 
 **Sufit** `PRZEPLYW_NA_ZYWO_NA_GODZINE`, domyślnie dziesięć wysyłek.
 Liczy się z bazy, więc restart usługi go nie zeruje.
