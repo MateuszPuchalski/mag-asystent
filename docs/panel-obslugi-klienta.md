@@ -1333,7 +1333,7 @@ złożonego. Dwa wiersze szarej prozy ważyły więcej niż sama pozycja zamówi
 
 ### 10.4. Edytor odpowiedzi
 
-**Szkic Copilota bez szumu (@wydanie).** Właściciel: „musimy ekstremalnie
+**Szkic Copilota bez szumu (0.655.0).** Właściciel: „musimy ekstremalnie
 uprościć UI, dzieje się za dużo, szczególnie w odpowiadaniu, jak AI robi
 draft”. Zmierzone na zrzucie: dymek ze szkiciem niósł dziewięć warstw. Były
 to podpis, zakładki, pasek szkicu, pole, uwagi modelu, otwarte „Skąd to
@@ -1368,7 +1368,7 @@ Copilota jest sygnałem, że agent nie zrozumiał, czego oczekuje klient”.
   Powiązanie kartoteki po SKU nie ma podpisu, a ostrzeżenie o zmienionej
   sygnaturze i wskazanie człowieka zostają. Linia „brak: …” odeszła.
 
-**Uwaga dla agenta (@wydanie).** Właściciel o kierunku „agent pierwszy”: od
+**Uwaga dla agenta (0.655.0).** Właściciel o kierunku „agent pierwszy”: od
 razu uczymy agenta, czy odpowiada dobrze, czy źle. Chciał też uwagi, czy
 szkic pominął okazję do zaproponowania produktu. Usług nie sprzedajemy.
 
@@ -1385,7 +1385,7 @@ szkic pominął okazję do zaproponowania produktu. Usług nie sprzedajemy.
   listę `potrzebne`: dana i kto ją ma. Stoi w ramce „Sprawdź przed
   wysłaniem” pod osobnym podtytułem.
 
-**Ustawienia agenta (@wydanie).** Właściciel zatwierdził makietę: jedno
+**Ustawienia agenta (0.655.0).** Właściciel zatwierdził makietę: jedno
 miejsce, w którym widać, komu oddał którą kategorię i czego agent się
 nauczył. Ekran stoi w Ustawieniach jako grupa „Agent”.
 
@@ -1404,7 +1404,7 @@ nauczył. Ekran stoi w Ustawieniach jako grupa „Agent”.
   `POST /api/biuro/konfiguracja/zbiorczo`: jedna próba startu i jeden
   restart. Patrzy biuro, zmienia administrator.
 
-**Spokojniejsza skrzynka (@wydanie).** Właściciel: „co jest jeszcze do
+**Spokojniejsza skrzynka (0.655.0).** Właściciel: „co jest jeszcze do
 poprawy UI, taka zwykła przejrzystość”. Sześć poprawek, żadna nie zabiera
 informacji, każda zdejmuje powtórzenie albo szum.
 
