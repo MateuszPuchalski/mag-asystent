@@ -1504,7 +1504,7 @@ CREATE TABLE IF NOT EXISTS allegro_zwrot (
 );
 
 -- Model pracy. KUBEŁKA NIE MA W KOLUMNIE: wynika z faktów niżej i liczy go
--- `services/zwroty.ts`. Zdenormalizowany kubełek rozjechałby się z werdyktem
+-- `services/zwrot-kubelek.ts`. Zdenormalizowany kubełek rozjechałby się z werdyktem
 -- przy pierwszym zapisie, który go zapomni.
 CREATE TABLE IF NOT EXISTS zwrot_klienta (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

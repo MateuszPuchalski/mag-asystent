@@ -552,7 +552,7 @@ export function zdejmijTowar(
        oceny zostawiłoby kartę zwrotu mówiącą, że sztuka jedzie na regał,
        którego dokument jej nie niesie. Zwrot wraca do kubełka DO OCENY.
 
-       SUROWY SQL, bo `zwroty.ts` importuje ten plik; import w drugą stronę
+       SUROWY SQL, bo `zwrot-decyzja.ts` importuje ten plik; import w drugą stronę
        zamknąłby cykl modułów. Ten sam wzorzec co w `zw-automat.ts`. */
     if (w.zwrot_pozycja_id !== null) {
       const poz = Number(w.zwrot_pozycja_id);
@@ -774,7 +774,7 @@ export function skasujOutletSkladnikow(
 /**
  * Zdanie na osi zwrotu, do którego należy pozycja.
  *
- * Surowy SQL, bo `zwroty.ts` importuje ten plik i import w drugą stronę
+ * Surowy SQL, bo `zwrot-decyzja.ts` importuje ten plik i import w drugą stronę
  * zamknąłby cykl modułów — ten sam powód co przy `zdejmijTowar`.
  */
 function zdarzenieSkladnika(

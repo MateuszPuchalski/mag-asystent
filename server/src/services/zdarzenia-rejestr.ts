@@ -9,7 +9,7 @@
    Nowe zdarzenie bez wpisu to czerwony test, nie cicha dziura w raporcie.
 
    Typy składane w locie wpisane są ręcznie, z miejscem pochodzenia:
-   `zwrot_werdykt_${decyzja}` (zwroty.ts), notatki spraw (reklamacje.ts),
+   `zwrot_werdykt_${decyzja}` (zwrot-decyzja.ts), notatki spraw (reklamacje.ts),
    zadania workera (worker/kolejka.ts) i zdarzenia kolektora z `ALLOWED`
    w routes/device.ts. Czego nie ma w rejestrze, a jest w dzienniku, raport
    pokazuje osobno — nic nie ginie po cichu.

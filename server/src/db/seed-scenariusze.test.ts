@@ -368,7 +368,9 @@ test("reklamacja z seeda jest tym, co synchronizator zrobiłby z jej ładunku", 
 });
 
 test("zwrot z „Do zwrotu” jest tym, co zapisałoby pięć ruchów biura w serwisach", async () => {
-  const Z = await import("../services/zwroty.js");
+  const { rozstrzygnijZwrot, ocenPozycje } = await import("../services/zwrot-decyzja.js");
+  const { przeniesionoNaOutlet } = await import("../services/zwrot-outlet.js");
+  const { zapiszKwote, zapiszKorekte } = await import("../services/zwrot-kwota.js");
   const d = db();
   const numer = S.SPRAWY_OBSLUGI.zwrotDoWyplaty.numer;
   const idZwrotu = Number((d.prepare("SELECT id FROM zwrot_klienta WHERE reference_number = ?")
@@ -396,16 +398,16 @@ test("zwrot z „Do zwrotu” jest tym, co zapisałoby pięć ruchów biura w se
     wersja=1 WHERE id = ?`).run(idZwrotu);
 
   let wersja = 1;
-  wersja = Z.rozstrzygnijZwrot(d, idZwrotu, "przyjety", null, wersja, biuro, kiedy(z.werdykt_at)).wersja;
+  wersja = rozstrzygnijZwrot(d, idZwrotu, "przyjety", null, wersja, biuro, kiedy(z.werdykt_at)).wersja;
   for (const [i, pozycjaId] of pozycje.entries()) {
-    wersja = Z.ocenPozycje(d, pozycjaId, "outlet", wersja, biuro, kiedy(zasiane.pozycje[i].ocena_at)).wersja;
+    wersja = ocenPozycje(d, pozycjaId, "outlet", wersja, biuro, kiedy(zasiane.pozycje[i].ocena_at)).wersja;
   }
   for (const [i, pozycjaId] of pozycje.entries()) {
-    Z.przeniesionoNaOutlet(d, pozycjaId, biuro, kiedy(zasiane.pozycje[i].outlet_at));
+    przeniesionoNaOutlet(d, pozycjaId, biuro, kiedy(zasiane.pozycje[i].outlet_at));
   }
-  wersja = Z.zapiszKwote(d, idZwrotu, { pozycjeIds: pozycje, dostawa: true }, wersja, biuro,
+  wersja = zapiszKwote(d, idZwrotu, { pozycjeIds: pozycje, dostawa: true }, wersja, biuro,
     kiedy(z.kwota_at)).wersja;
-  Z.zapiszKorekte(d, idZwrotu, String(z.korekta_numer), wersja, biuro, kiedy(z.zamkniety_at));
+  zapiszKorekte(d, idZwrotu, String(z.korekta_numer), wersja, biuro, kiedy(z.zamkniety_at));
 
   assert.deepEqual(stanZwrotu(), zasiane);
   S.zbudujScenariusze();

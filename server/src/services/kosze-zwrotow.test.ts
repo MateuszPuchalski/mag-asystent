@@ -10,7 +10,7 @@ import {
   MAX_SZTUK_RECZNIE, powodPozaMagazynem, zwiazKoszykZDokumentem, zaznaczSkladnik,
   zalozKoszyk, usunKoszyk,
 } from "./kosze-zwrotow.js";
-import { ocenPozycje, rozstrzygnijZwrot } from "./zwroty.js";
+import { ocenPozycje, rozstrzygnijZwrot } from "./zwrot-decyzja.js";
 import { zapamietajSklad } from "./komplety.js";
 import { koszeZwrotu } from "./kosze.js";
 

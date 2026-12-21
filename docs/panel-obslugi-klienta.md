@@ -5731,7 +5731,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Data doręczenia paczki zwrotnej | **działa** | `services/allegro-tracking.ts`, `zwrot_klienta.dostarczono_at` |
 | Produkt dopisany do zwrotu przez biuro | **działa** | `dopiszPozycje`, `zwrot_klienta_pozycja.zrodlo` |
 | Paczka nieodebrana jako osobny byt | formularz **wycofany** w 0.451.0, przyjęcie **działa** | `przyjmijNieodebrana`, przycisk przy wierszu paczek klienta |
-| Zwroty klienckie — odczyt i kolejka | **działa** | `services/zwroty.ts`, `panel/src/zwroty/` |
+| Zwroty klienckie — odczyt i kolejka | **działa** | `services/zwroty.ts` (kolejka), `services/zwrot-kubelek.ts` (reguły), `panel/src/zwroty/` |
 | Synchronizacja zwrotów z Allegro | **działa** | `services/allegro-zwroty-sync.ts` |
 | Ręczna synchronizacja zwrotów | **działa** | `POST /api/obsluga/zwroty/synchronizuj`, przycisk w paśmie filtrów kolejki |
 | Kształt zwrotów z dokumentacji, nie z sondy | **niepotwierdzony** | `[WERYFIKUJ]` w `docs/allegro-ksztalt.md` |
@@ -5754,7 +5754,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Skan w polu szukania zastępuje treść | **działa** | `SeriaWPolu` w `panel/src/skaner.ts`; próg sześciu znaków serii |
 | Panel trzyma się okna, kolumny przewijają się osobno | **działa** | `panel/src/main.tsx`, wzorzec z makiety |
 | Produkty ze zwrotu w głównym oknie, akcja na wierszu | **działa** | `panel/src/zwroty/Pozycje.tsx` |
-| Przebieg sprawy na ekranie (oś zwrotu) | **działa** | `osZwrotu` w `services/zwroty.ts`, `panel/src/zwroty/Os.tsx`; werdykt, kwota i ocena dopisują się na oś od tego wydania — wcześniej pisały ją same cofnięcia |
+| Przebieg sprawy na ekranie (oś zwrotu) | **działa** | `osZwrotu` w `services/zwrot-os.ts`, `panel/src/zwroty/Os.tsx`; werdykt, kwota i ocena dopisują się na oś od tego wydania — wcześniej pisały ją same cofnięcia |
 | Notatka biura przy zwrocie z cofnięciem | **działa** | `zapiszNotatkeZwrotu`, `cofnijNotatkeZwrotu`, kolumny `notatka_*`; wolno ją dopisać przy zwrocie zamkniętym |
 | Rozjazdy rekoncyliacji w panelu obsługi | **działa** | `GET /api/obsluga/zwroty/rozjazdy` — cztery kontrole zwrotów, bez reszty hali; od 0.319.0 pasek liczy rodzajami, a numery pokazuje po kliknięciu |
 | Prowadzący zwrot i sito „Moje"/„Niczyje" | **działa** | `stempelProwadziZwrot`, kolumny `prowadzi_*`; `panel/src/sprawy/Moje.tsx` bez zmian, klawisze `m` i `n` |

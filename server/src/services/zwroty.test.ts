@@ -3,18 +3,24 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { migrate, type Db } from "../db/db.js";
+import { bilansKartotek, licznikiKubelkow, listaZwrotow, zwrotyZInnymTowarem } from "./zwroty.js";
 import {
-  bilansKartotek,
-  dniDoTerminu, kubelekZwrotu, licznikiKubelkow, pieniadzeCzekaja, listaZwrotow, ocenPozycje,
-  pozycjeNaOutlet, przeniesionoNaOutlet,
-  zapiszPotracenie, zarejestrujNieodebrana,
-  rozstrzygnijZwrot, sumaPozycji, sygnalyZwrotu, terminZwrotu, zapiszKorekte, zapiszKwote,
-  cofnijKorekte, cofnijKwote, cofnijWerdykt, kwotaRozjechana, zapiszIloscZwrocona, zapiszPomylonyTowar, zwrotyZInnymTowarem,
-  znajdzZwrotPoKodzie,
-  dopiszPozycje, doDopisania, usunDopisanaPozycje,
-  osZwrotu, zapiszNotatkeZwrotu, cofnijNotatkeZwrotu, ZwrotConflict,
-  poczatekTerminu,
-} from "./zwroty.js";
+  dniDoTerminu, kubelekZwrotu, pieniadzeCzekaja, sumaPozycji, sygnalyZwrotu, terminZwrotu,
+  kwotaRozjechana, poczatekTerminu,
+} from "./zwrot-kubelek.js";
+import { ocenPozycje, rozstrzygnijZwrot, cofnijWerdykt } from "./zwrot-decyzja.js";
+import { pozycjeNaOutlet, przeniesionoNaOutlet } from "./zwrot-outlet.js";
+import {
+  zapiszPotracenie, zapiszKorekte, zapiszKwote, cofnijKorekte, cofnijKwote,
+} from "./zwrot-kwota.js";
+import { zarejestrujNieodebrana } from "./zwrot-nieodebrany.js";
+import {
+  zapiszIloscZwrocona, zapiszPomylonyTowar, dopiszPozycje, doDopisania,
+  usunDopisanaPozycje,
+} from "./zwrot-pozycje.js";
+import { znajdzZwrotPoKodzie } from "./zwrot-skan.js";
+import { osZwrotu, zapiszNotatkeZwrotu, cofnijNotatkeZwrotu } from "./zwrot-os.js";
+import { ZwrotConflict } from "./zwrot-zapis.js";
 import { zamknijKosz } from "./kosze-zwrotow.js";
 import { paczkiKlienta, zamowienieRozmowy } from "./zamowienia.js";
 

@@ -67,7 +67,7 @@ test("read-model sprzedaży wraca pod NOWĄ nazwą i migrację przeżywa", () =>
 
 test("kubełka nie ma w kolumnie — wynika z faktów, nie z zapisu", () => {
   /* Zdenormalizowany kubełek rozjechałby się z werdyktem przy pierwszym
-     zapisie, który go zapomni. Liczy go `services/zwroty.ts`. */
+     zapisie, który go zapomni. Liczy go `services/zwrot-kubelek.ts`. */
   const d = poMigracji();
   const kolumny = (d.prepare("PRAGMA table_info(zwrot_klienta)").all() as Array<{ name: string }>)
     .map((c) => c.name);

@@ -1,6 +1,6 @@
 import { transaction, type Db } from "../db/db.js";
 import { zaproponujKartoteke } from "./dopasowanie-sku.js";
-import { potwierdzKartoteke } from "./zwroty.js";
+import { potwierdzKartoteke } from "./zwrot-pozycje.js";
 
 /* ── Pokrycie sygnatur ───────────────────────────────────────────────────────
    Wiązanie oferty Allegro z kartoteką Subiekta po sygnaturze:

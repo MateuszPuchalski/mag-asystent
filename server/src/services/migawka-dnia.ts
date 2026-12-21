@@ -3,7 +3,8 @@ import { dataLokalna } from "../czas.js";
 import { logEvent } from "./events.js";
 import { doDecyzji } from "./do-decyzji.js";
 import { czasOdpowiedzi } from "./czas-odpowiedzi.js";
-import { licznikiKubelkow as kubelkiZwrotow, listaZwrotow, type Kubelek as KubelekZwrotu } from "./zwroty.js";
+import { licznikiKubelkow as kubelkiZwrotow, listaZwrotow } from "./zwroty.js";
+import type { Kubelek as KubelekZwrotu } from "./zwrot-kubelek.js";
 import {
   licznikiKubelkow as kubelkiReklamacji, listaReklamacji, type Kubelek as KubelekReklamacji,
 } from "./reklamacje.js";

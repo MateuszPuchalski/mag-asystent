@@ -18,7 +18,7 @@ process.env.MAG_ID_ODP = "9";
 const schema = fs.readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8");
 
 let kosze: typeof import("./kosze-zwrotow.js");
-let zwroty: typeof import("./zwroty.js");
+let decyzja: typeof import("./zwrot-decyzja.js");
 let migrate: typeof import("../db/db.js").migrate;
 
 before(async () => {
@@ -28,7 +28,7 @@ before(async () => {
      przed ciałem pliku i ta kolejność nie podlega negocjacji. */
   ({ migrate } = await import("../db/db.js"));
   kosze = await import("./kosze-zwrotow.js");
-  zwroty = await import("./zwroty.js");
+  decyzja = await import("./zwrot-decyzja.js");
 });
 
 function stanowisko() {
@@ -60,7 +60,7 @@ function zwrot(d: Db, kto: { id: number; name: string }) {
     (zwrot_id,klucz,offer_id,nazwa,ilosc,cena_grosze,waluta,tw_id)
     VALUES (?,?,?,?,2,5000,'PLN',?)`)
     .run(id, `k${i}`, `of${i}`, `Część ${i}`, tw).lastInsertRowid));
-  zwroty.rozstrzygnijZwrot(d, id, "przyjety", null, 1, kto);
+  decyzja.rozstrzygnijZwrot(d, id, "przyjety", null, 1, kto);
   return { id, poz };
 }
 
@@ -87,7 +87,7 @@ test("ocena „utylizacja” sama dokłada do koszyka odpadu", () => {
   const KTO = biuro(d);
   const { poz } = zwrot(d, KTO);
 
-  const wynik = zwroty.ocenPozycje(d, poz[0], "utylizacja", 2, KTO);
+  const wynik = decyzja.ocenPozycje(d, poz[0], "utylizacja", 2, KTO);
   assert.notEqual(wynik.koszyk, null, "utylizacja przestała być ślepym zaułkiem");
   const odpad = kosze.stanOtwartegoKosza(d, KTO, "odpad")!;
   assert.equal(odpad.pozycji, 1);
@@ -99,10 +99,10 @@ test("zmiana oceny PRZENOSI pozycję między pudłami, nie zostawia jej w obu", 
   const KTO = biuro(d);
   const { poz } = zwrot(d, KTO);
 
-  zwroty.ocenPozycje(d, poz[0], "stan", 2, KTO);
+  decyzja.ocenPozycje(d, poz[0], "stan", 2, KTO);
   assert.equal(kosze.stanOtwartegoKosza(d, KTO, "zwroty")!.pozycji, 1);
 
-  zwroty.ocenPozycje(d, poz[0], "utylizacja", 3, KTO);
+  decyzja.ocenPozycje(d, poz[0], "utylizacja", 3, KTO);
   /* Pudło zwrotów ZOSTAJE otwarte, tylko puste — operator zaraz dołoży do
      niego następną pozycję. Pusty koszyk nie pokazuje się na pasku (punkt 2
      dekalogu), ale wiersz w bazie jest poprawny. */
@@ -118,8 +118,8 @@ test("MM koszyka odpadu idzie na MAGAZYN ODPADU i czeka na korektę", () => {
   const d = stanowisko();
   const KTO = biuro(d);
   const { id, poz } = zwrot(d, KTO);
-  zwroty.ocenPozycje(d, poz[0], "utylizacja", 2, KTO);
-  zwroty.ocenPozycje(d, poz[1], "utylizacja", 3, KTO);
+  decyzja.ocenPozycje(d, poz[0], "utylizacja", 2, KTO);
+  decyzja.ocenPozycje(d, poz[1], "utylizacja", 3, KTO);
   const kosz = kosze.stanOtwartegoKosza(d, KTO, "odpad")!;
 
   const bezKorekty = kosze.zamknijKosz(d, kosz.id, KTO);

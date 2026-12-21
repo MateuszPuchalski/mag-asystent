@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { migrate, type Db } from "../db/db.js";
-import { ZwrotConflict, listaZwrotow } from "./zwroty.js";
+import { ZwrotConflict } from "./zwrot-zapis.js";
+import { listaZwrotow } from "./zwroty.js";
 import { otworzZwrotPoRecznymZamknieciu, zamknijZwrotRecznie } from "./zwrot-zamkniecie.js";
 
 /* Ręczne zamknięcie to decyzja człowieka, więc testy pilnują czterech rzeczy:

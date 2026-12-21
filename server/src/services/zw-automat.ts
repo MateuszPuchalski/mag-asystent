@@ -20,7 +20,7 @@ import { enqueueZw } from "./queue.js";
    Ten moduł ZLECA i ODBIERA. Dokument wystawia worker Sfery (C#), bo tylko
    on ma COM. Jak — zmierzyła sonda, stoi to w docs/sfera-com.md §2m.
 
-   NIE IMPORTUJE `zwroty.ts`. To `zwroty.ts` woła tutaj, a import w drugą
+   NIE IMPORTUJE `zwrot-kwota.ts`. To `zwrot-kwota.ts` woła tutaj, a import w drugą
    stronę zamknąłby cykl modułów — stąd surowy SQL tam, gdzie tamten plik ma
    własnego pomocnika.                                                         */
 

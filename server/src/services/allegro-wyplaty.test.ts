@@ -6,7 +6,7 @@ import { migrate, type Db } from "../db/db.js";
 import {
   uzupelnijWyplaty, wyplataZOperacji, zwrotyDoSprawdzeniaWyplaty,
 } from "./allegro-wyplaty.js";
-import { kubelekZwrotu } from "./zwroty.js";
+import { kubelekZwrotu } from "./zwrot-kubelek.js";
 
 /* ── Czy pieniądze naprawdę wróciły do klienta ───────────────────────────────
    Jedyne pole zwrotu mówiące o wypłacie (`status = FINISHED`) jest punktem
