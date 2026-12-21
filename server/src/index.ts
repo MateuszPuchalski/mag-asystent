@@ -89,6 +89,7 @@ import { przedPracaTrwa, szkicePrzedPraca, TAKT_PRZED_PRACA_MS } from "./service
 import { sondujRzeczywistosc } from "./services/sonda-rzeczywistosci.js";
 import { uruchomTakt } from "./services/takt.js";
 import { sledzDosylki } from "./services/dosylka.js";
+import { sledzPaczki } from "./services/reklamacja-paczka.js";
 import { czytajStan, problemyKopii } from "./services/kopie-bazy.js";
 import { liniaLogu, stanPamieci, zapiszProbke } from "./services/pamiec-procesu.js";
 import { przebiegNocny, TAKT_NOCNY_MS } from "./services/przebieg-nocny.js";
@@ -681,6 +682,15 @@ async function main() {
       const w = await sledzDosylki();
       if (w.wykryte || w.doreczone || w.problemy) {
         console.log(`[dosylki] numerów: ${w.wykryte}, doręczonych: ${w.doreczone}, z kłopotem: ${w.problemy}`);
+      }
+    });
+    /* Paczka, którą klient odsyła w reklamacji: numer z jego wiadomości
+       i śledzenie. Osobny takt od dosyłek, bo błąd jednej końcówki nie ma
+       prawa zabrać drugiej. Bez paczek w drodze nie wychodzi żadne żądanie. */
+    uruchomTakt("reklamacje-paczki", config.allegro.reklamacjePaczkiSyncMs, async () => {
+      const w = await sledzPaczki();
+      if (w.wykryte || w.doreczone) {
+        console.log(`[reklamacje-paczki] numerów: ${w.wykryte}, doręczonych: ${w.doreczone}`);
       }
     });
     /* TEST NA ŻYWYM ALLEGRO RAZ DZIENNIE. Te same drogi co

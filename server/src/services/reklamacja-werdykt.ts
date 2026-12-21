@@ -4,6 +4,7 @@ import { zmienStatusSprawy, type Werdykt as CialoWerdyktu } from "../adapters/al
 import { BladOdpowiedziAllegro } from "../adapters/allegro.js";
 import { logEvent } from "./events.js";
 import { niejednoznaczny } from "./idempotencja.js";
+import { zapiszUzgodnienie } from "./reklamacja-paczka.js";
 import {
   BladReklamacji, NAZWA_WERDYKTU, ReklamacjaConflict, szczegolReklamacji, type StatusWerdyktu,
 } from "./reklamacje.js";
@@ -350,9 +351,18 @@ export async function zdecydujZwrotTowaru(z: ZadanieZwrotuTowaru): Promise<Wynik
   transaction(database, () => {
     /* bez typu: stanowisko o towarze zapisujemy dopiero po wysyłce, która
        wyszła albo mogła wyjść, a ta poszła przez bramkę uznanej reklamacji. */
-    database.prepare(`UPDATE reklamacja_klienta
+    const zapis = database.prepare(`UPDATE reklamacja_klienta
         SET zwrot_towaru=?, zwrot_towaru_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'), wersja=wersja+1
       WHERE id=? AND zwrot_towaru IS NULL`).run(decyzja, z.reklamacjaId);
+    /* „Towar wraca" to uzgodniona paczka do nas — w tym samym ruchu, żeby
+       śledzenie numeru nie czekało na drugie kliknięcie. Paczki uzgodnionej
+       wcześniej (serwis, producent) nie nadpisujemy: tamto uzgodnienie jest
+       konkretniejsze niż sama decyzja o zwrocie. */
+    if (decyzja === "wymagany" && Number(zapis.changes) === 1
+      && zapiszUzgodnienie(database, z.reklamacjaId, "do_nas", z.autor.name, new Date().toISOString(), false)) {
+      logEvent("reklamacja_paczka_uzgodniona", z.autor.name, null,
+        { id: z.reklamacjaId, dokad: "do_nas", zrodlo: "zwrot_towaru" }, undefined, database);
+    }
     logEvent("reklamacja_zwrot_towaru", z.autor.name, null,
       { id: z.reklamacjaId, decyzja, znakow: (z.tresc ?? "").trim().length, status: wynik.status },
       undefined, database);

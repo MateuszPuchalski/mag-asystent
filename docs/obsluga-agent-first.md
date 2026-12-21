@@ -31,7 +31,8 @@ agenta (§25b.8a).
 | E2 | agent sam dopytuje o zdjęcie, model i numer, sam zleca weryfikację hali | plan |
 | E3 | skrzynka jako lista wyjątków, bezpiecznik zdejmujący kategorię do cienia | plan |
 | E4a | automat proponuje uznanie reklamacji w cieniu, pomiar zgodności w Analizie | 0.650.0 |
-| E4b | agent prowadzi reklamację do końca: dowody, paczka klienta, serwis, termin 14 dni | plan |
+| E4b | reklamacja śledzi paczkę, którą klient odsyła do nas, do serwisu albo do producenta | @wydanie |
+| E4c | agent sam przypomina o dowodach i nadaniu, pilnuje serwisu i terminu 14 dni | plan |
 | E5 | agent kończy sprawę klienta, gdy reguła z tabeli S6 jest spełniona | plan |
 | E6 | agent prowadzi sprawę klienta przez wszystkie kolejki i sam stawia następny krok | plan |
 

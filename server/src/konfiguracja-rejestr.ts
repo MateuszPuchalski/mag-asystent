@@ -277,6 +277,8 @@ export const KLUCZE: readonly Klucz[] = [
     opis: "Inny adres API Sellasist; tylko do testów." },
   { klucz: "ALLEGRO_DOSYLKI_SYNC_MS", grupa: "zwroty", kto: "zaawansowane",
     opis: "Takt wykrywania i śledzenia dosyłek w milisekundach; 0 wyłącza." },
+  { klucz: "ALLEGRO_REKLAMACJE_PACZKI_SYNC_MS", grupa: "zwroty", kto: "zaawansowane",
+    opis: "Takt wykrywania i śledzenia paczek odsyłanych w reklamacji w milisekundach; 0 wyłącza." },
   { klucz: "ALLEGRO_REKLAMACJE_SYNC_MS", grupa: "zwroty", kto: "zaawansowane",
     opis: "Takt synchronizacji reklamacji w milisekundach; 0 wyłącza." },
   { klucz: "ALLEGRO_ZWROTY_DNI_WSTECZ", grupa: "zwroty", kto: "zaawansowane",

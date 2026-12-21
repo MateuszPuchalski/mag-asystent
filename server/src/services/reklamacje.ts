@@ -13,6 +13,10 @@ import { ROZMOWA_ZAMOWIENIA, drogaZakupu, sprawyZakupu, type PrzystanekDrogi, ty
 import { stanZdjeciaOferty, type StanZdjeciaOferty } from "./zdjecia-ofert.js";
 import { STATUSY_KONCOWE } from "./statusy-spraw.js";
 import { paragonReklamacji, type ParagonReklamacji } from "./paragon-reklamacji.js";
+import {
+  KOLUMNY_PACZKI, paczkaReklamacji, rdzenPaczkiZWiersza, sygnalyPaczki, ZLACZENIE_PACZKI,
+  type PaczkaKlienta, type RdzenPaczki,
+} from "./reklamacja-paczka-opis.js";
 
 /* ── Reklamacje klienckie — model pracy biura ────────────────────────────────
    TEN PLIK PROWADZI WYŁĄCZNIE REKLAMACJE (`typ = 'CLAIM'`) i musi to mówić
@@ -82,7 +86,15 @@ export type Sygnal =
   /** Allegro odmówiło kodem; wolno spróbować raz jeszcze. */
   | "werdykt_nieudany"
   /** Uznana u nas, a nikt nie powiedział kupującemu, czy odsyłać towar. */
-  | "towar_do_decyzji";
+  | "towar_do_decyzji"
+  /* ── Paczka od klienta ────────────────────────────────────────────────────
+     Reguły w `reklamacja-paczka-opis.ts`; liczone przy odczycie, bez zapisu. */
+  /** Uzgodniona ponad pięć dni temu, a klient nie podał numeru. */
+  | "paczka_bez_numeru"
+  /** Numer jest, przewoźnika nie rozpoznano — wybiera człowiek. */
+  | "paczka_bez_przewoznika"
+  /** Paczka doszła, a werdykt jeszcze nie wyszedł. */
+  | "paczka_doreczona";
 
 /** Losy próby werdyktu — te same cztery, co `reklamacja_outbox.status`. */
 export type StatusWerdyktu = "sending" | "sent" | "send_uncertain" | "send_failed";
@@ -496,6 +508,7 @@ export function sygnaly(w: {
   werdykt?: string | null;
   werdyktStatus?: StatusWerdyktu | null;
   zwrotTowaru?: string | null;
+  paczka?: RdzenPaczki | null;
 }, teraz = Date.now()): Sygnal[] {
   const s: Sygnal[] = [];
   const otwarta = !rozstrzygnieta(w);
@@ -523,6 +536,7 @@ export function sygnaly(w: {
   if (w.statusAllegro && !(STATUSY_ALLEGRO as readonly string[]).includes(w.statusAllegro)) {
     s.push("status_nieznany");
   }
+  s.push(...sygnalyPaczki(w.paczka ?? null, !otwarta, teraz));
   return s;
 }
 
@@ -594,6 +608,10 @@ function rdzenWiersza(w: Wiersz, teraz: number) {
     werdykt: tekst(w.werdykt),
     werdyktStatus: tekst(w.werdykt_status) as StatusWerdyktu | null,
     zwrotTowaru: tekst(w.zwrot_towaru) as "wymagany" | "niewymagany" | null,
+    /* Kolumny paczki niesie złączenie wiersza kolejki i szczegółu. Goły
+       wiersz w odpowiedzi zapisu ich nie ma, więc sygnałów paczki tam nie
+       będzie — panel i tak odświeża po zapisie kolejkę i szczegół. */
+    paczka: rdzenPaczkiZWiersza(w),
   };
 }
 
@@ -809,7 +827,7 @@ const KOLUMNY_WIERSZA = `r.*, o.nazwa AS oferta_nazwa, o.primary_image_url AS of
            o.cena_grosze AS oferta_cena_grosze, o.waluta AS oferta_waluta,
            k.tw_id, k.tw_symbol, zk.kupiono_at,
            zp.sku AS sku_paragonu, zp.cena_grosze AS cena_paragonu_grosze,
-           zp.ilosc AS ilosc_paragonu`;
+           zp.ilosc AS ilosc_paragonu, ${KOLUMNY_PACZKI}`;
 
 const ZLACZENIA_WIERSZA = `
       LEFT JOIN offer_snapshot o
@@ -820,7 +838,7 @@ const ZLACZENIA_WIERSZA = `
         ON zk.channel_account_id = r.channel_account_id AND zk.external_id = r.order_id
       LEFT JOIN zamowienie_klienta_pozycja zp
         ON zp.id = (SELECT MIN(x.id) FROM zamowienie_klienta_pozycja x
-                     WHERE x.zamowienie_id = zk.id AND x.offer_id = r.offer_id)`;
+                     WHERE x.zamowienie_id = zk.id AND x.offer_id = r.offer_id)${ZLACZENIE_PACZKI}`;
 
 /** Wiersze reklamacji z ofertą, kartoteką i paragonem; `warunek` zawęża listę. */
 function wierszeReklamacji(
@@ -1141,6 +1159,8 @@ export interface SzczegolReklamacji {
    * `werdykt-automatu.ts`; werdykt dalej wysyła człowiek.
    */
   automat: PropozycjaWerdyktu;
+  /** Paczka, którą klient odsyła; `null` = nikt nie uzgodnił odesłania. */
+  paczka: PaczkaKlienta | null;
 }
 
 /**
@@ -1377,6 +1397,7 @@ export function szczegolReklamacji(
     historia, paragon,
     automat: propozycjaZFaktow({ reklamacja, czat, zalaczniki, historia },
       pomylkaPotwierdzona(database, reklamacja.orderId)),
+    paczka: paczkaReklamacji(database, id, teraz),
   };
 }
 
