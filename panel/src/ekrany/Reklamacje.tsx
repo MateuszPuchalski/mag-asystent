@@ -340,7 +340,8 @@ export function Reklamacje() {
               bladTowaru={wysylki.werdykt.bladTowaru} onWerdykt={wysylki.werdykt.wyslij}
               /* Niepewny los werdyktu rozstrzyga jedno odświeżenie sprawy,
                  nie drugi werdykt — ten sam hak co wejście w sprawę. */
-              onSprawdz={() => odswiez.mutate({ id: r.id })} sprawdza={odswiez.isPending} />
+              onSprawdz={() => odswiez.mutate({ id: r.id })} sprawdza={odswiez.isPending}
+              automat={d.automat} />
             <Produkt szczegol={d} />
             <Notatka reklamacja={r} trwa={notatka.isPending || cofnijNotatke.isPending}
               blad={blad("notatka")}

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle, Check, Clock, X } from "lucide-react";
 import type {
-  Reklamacja, WiadomoscReklamacji, Werdykt as KodWerdyktu,
+  PropozycjaAutomatu, Reklamacja, WiadomoscReklamacji, Werdykt as KodWerdyktu,
 } from "../api/typy";
 import { czas, dzien, Skopiuj } from "../ui";
 import { zlote } from "../api/zwroty";
@@ -121,9 +121,11 @@ function nazwaWyslanego(r: Reklamacja): string {
 }
 
 export function Werdykt({
-  reklamacja: r, czat = [], trwa, blad, bladTowaru = "", onWerdykt, onSprawdz, sprawdza = false,
+  reklamacja: r, czat = [], trwa, blad, bladTowaru = "", onWerdykt, onSprawdz, sprawdza = false, automat,
 }: {
   reklamacja: Reklamacja;
+  /** Werdykt automatu w trybie cienia. Podpowiada, nigdy nie wysyła. */
+  automat?: PropozycjaAutomatu;
   /** Rozmowa sprawy — tylko po to, żeby nie powtarzać wiadomości werdyktu,
       którą Allegro oddało w rozmowie. Bez niej karta pokazuje ją jak dotąd. */
   czat?: WiadomoscReklamacji[];
@@ -292,8 +294,20 @@ export function Werdykt({
       </Karta>;
     }
 
+    /* ── AUTOMAT W CIENIU ──────────────────────────────────────────────────
+       Decyzja właściciela: automat najpierw tylko proponuje uznanie, a werdykt
+       wysyła człowiek. Propozycja otwiera formularz z wybranym werdyktem,
+       ale zgoda i wiadomość dalej należą do człowieka. Odmowy automat nie
+       proponuje nigdy, więc przycisk odrzucenia zostaje bez zmian. */
+    const propozycja = automat?.werdykt ? automat : null;
     return <Karta etykieta="Decyzja">
-      {duzy("uznaje", "Uznaj reklamację…")}
+      {automat && <p className="text-sm text-slate-700">
+        <b>{propozycja ? `Automat uznałby: ${KROTKO[propozycja.werdykt as KodWerdyktu].toLowerCase()}` : "Automat: do człowieka"}</b>
+        {" "}· {automat.powod}</p>}
+      {propozycja
+        ? duzy("uznaje", `Uznaj — ${KROTKO[propozycja.werdykt as KodWerdyktu].toLowerCase()}…`,
+            { kod: propozycja.werdykt as KodWerdyktu, wiadomosc: "", kwota: propozycja.kwotaGrosze })
+        : duzy("uznaje", "Uznaj reklamację…")}
       {duzy("odrzucam", "Odrzuć reklamację…")}
     </Karta>;
   }

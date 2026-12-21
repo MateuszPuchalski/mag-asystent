@@ -4997,6 +4997,17 @@ więc z reklamacji nic nie idzie do dostawcy modelu. Zapisane karty zostają
 w `reklamacja_karta`, ale szczegóły sprawy już ich nie niosą. Kod serwisu
 zszedł razem z nimi (§25b.15).
 
+**Werdykt automatu w cieniu (@wydanie).** Decyzja właściciela z 21 grudnia
+2026: automat ma kiedyś sam uznawać jasne reklamacje, ale najpierw w cieniu.
+Reguły bez modelu stoją w `services/werdykt-automatu.ts`. Uznanie proponują
+cztery kryteria: potwierdzona pomyłka wysyłki, szkoda w transporcie ze
+zdjęciem, niska kwota i znana wada towaru. Ponad sufit kwoty, przy groźbie
+sądu albo bez oczekiwania klienta sprawa idzie do człowieka. Odmowy automat
+nie proponuje nigdy. Karta „Decyzja” mówi, co uznałby automat, i otwiera
+formularz z tym werdyktem. Zgodę i wiadomość daje dalej człowiek. Propozycja
+z chwili decyzji idzie do dziennika przy werdykcie, a Analiza pokazuje
+zgodność z 30 dni dla każdego kryterium.
+
 ### 25b.9. Czego panel nie wie
 
 Do której przestrzeni należy `offer.id` przy sprawie: przykład w specyfikacji

@@ -145,7 +145,8 @@ test("200 → `sent`: kolumny, wersja+1, stempel prowadzącego, ciało ze schema
 
   const proba = zdarzenia(d, "reklamacja_werdykt_proba");
   const los = zdarzenia(d, "reklamacja_werdykt");
-  assert.deepEqual(proba, [{ user: "A. Lewandowska", id, werdykt: "ACCEPTED_PARTIAL_REFUND", znakow: 34, kwotaGrosze: 4_000 }]);
+  assert.deepEqual(proba, [{ user: "A. Lewandowska", id, werdykt: "ACCEPTED_PARTIAL_REFUND", znakow: 34, kwotaGrosze: 4_000,
+    automat: { werdykt: null, kryterium: null, wersja: "r1" } }]);
   assert.deepEqual(los, [{ user: "A. Lewandowska", id, werdykt: "ACCEPTED_PARTIAL_REFUND", status: "sent", kod: null }]);
   const dziennik = (d.prepare("SELECT payload FROM events").all() as Array<{ payload: string }>).map((e) => e.payload).join(" ");
   assert.equal(dziennik.includes("osłon"), false, "treść do kupującego nie idzie do dziennika");

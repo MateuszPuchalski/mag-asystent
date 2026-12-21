@@ -1,4 +1,5 @@
 import { config } from "../config.js";
+import { pomylkaPotwierdzona, propozycjaZFaktow, type PropozycjaWerdyktu } from "./werdykt-automatu.js";
 import { db as defaultDb, transaction, type Db } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { czyPdfZNazwy } from "./typ-podgladu.js";
@@ -1135,6 +1136,11 @@ export interface SzczegolReklamacji {
    * dokumentów, a symbol z dokumentu jest potrzebny przy jednej sprawie.
    */
   paragon: ParagonReklamacji;
+  /**
+   * Co orzekłby automat (tryb cienia). Czysty odczyt reguł z
+   * `werdykt-automatu.ts`; werdykt dalej wysyła człowiek.
+   */
+  automat: PropozycjaWerdyktu;
 }
 
 /**
@@ -1362,13 +1368,15 @@ export function szczegolReklamacji(
      Bez spornej pozycji licznika nie ma, bo towar sprawy byłby zgadnięty. */
   const towarSprawy = paragon.spornaTwId;
 
+  const czat = czatReklamacji(database, id);
+  const zalaczniki = zalacznikiSprawy(database, id);
+  const historia = historiaSprawy(database, konto, id, towarSprawy, reklamacja.kupujacyLogin);
   return {
-    reklamacja,
-    czat: czatReklamacji(database, id),
-    zalaczniki: zalacznikiSprawy(database, id),
+    reklamacja, czat, zalaczniki,
     zwroty, rozmowy, sprawy, droga, zamowienie, przesylka,
-    historia: historiaSprawy(database, konto, id, towarSprawy, reklamacja.kupujacyLogin),
-    paragon,
+    historia, paragon,
+    automat: propozycjaZFaktow({ reklamacja, czat, zalaczniki, historia },
+      pomylkaPotwierdzona(database, reklamacja.orderId)),
   };
 }
 
