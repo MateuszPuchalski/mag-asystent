@@ -10,6 +10,15 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.654.1 — 21 grudnia 2026
+
+Zestaw testowy szkiców dostaje ocenę jakości. Sędzia-model (Claude Sonnet 5.5)
+ocenia szkic według tych samych znaczników co biuro: fakty, ton i okazja do
+sprzedaży. `--kalibracja` liczy zgodność sędziego z ocenami biura na szkicach
+już ocenionych. `--sedzia` ocenia nowe szkice, dzieli sprawy na naukę
+i sprawdzian i porównuje dwa warianty instrukcji albo modelu. Zestaw puszcza się
+ręcznie na serwerze; agent przy kliencie działa bez zmian.
+
 ## 0.654.0 — 21 grudnia 2026
 
 **Automat podpowiada zamówienie rozmowy.** Gdy klient pisze bez numeru
