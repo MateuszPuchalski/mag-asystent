@@ -107,7 +107,7 @@ export interface RozniceLiczenia {
   podsumowanie: PostepLiczenia;
 }
 
-/** Postęp cyklu dwóch lat; liczy serwer, powód w `services/liczenie.ts`. */
+/** Postęp cyklu dwóch lat; liczy serwer, powód w `services/liczenie-roznice.ts`. */
 export interface PostepLiczenia {
   wCyklu: number;
   policzone30d: number;
@@ -146,7 +146,7 @@ export function useZlecPrzeliczenie() {
   });
 }
 
-/** Adres zdjęty z kartoteki zerem przy regale; kształt z `services/liczenie.ts`. */
+/** Adres zdjęty z kartoteki zerem przy regale; kształt z `services/liczenie-adresy.ts`. */
 export interface UsunietyAdres {
   czescId: number;
   twId: number;

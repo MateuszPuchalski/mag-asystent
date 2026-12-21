@@ -564,7 +564,7 @@ test("nowa wiadomość klienta otwiera rozmowę uznaną za rozwiązaną", async 
   });
   const rozmowa = Number((database.prepare("SELECT id FROM conversation").get() as { id: number }).id);
 
-  const { statusRozmowy, ustawStatus } = await import("./conversations.js");
+  const { statusRozmowy, ustawStatus } = await import("./rozmowa-status.js");
   ustawStatus(database, rozmowa, "resolved", agent, null);
   assert.equal(statusRozmowy(database, rozmowa), "resolved");
 

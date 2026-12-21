@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { migrate } from "../db/db.js";
+import { ConversationConflict } from "./rozmowa-wspolne.js";
+import { dodajKomentarz, przejmijRozmowe, zapiszSzkic } from "./conversations.js";
 import {
-  ConversationConflict, dodajKomentarz, obudzPrzychodzaca, przejmijRozmowe,
-  klientPodziekowal, statusRozmowy, ustawStatus, zapiszSzkic, type DecyzjaDoStatusu,
-  CISZA_ZAKONCZENIA_MS, odlozRozmowe, otworzRozmowe, statusIZakonczenie, wyliczStatus, zakonczRozmowe,
-} from "./conversations.js";
+  obudzPrzychodzaca, klientPodziekowal, statusRozmowy, ustawStatus, type DecyzjaDoStatusu,
+  CISZA_ZAKONCZENIA_MS, odlozRozmowe, otworzRozmowe, statusIZakonczenie, wyliczStatus,
+  zakonczRozmowe,
+} from "./rozmowa-status.js";
 
 /* Ten plik pilnuje dwóch rzeczy naraz: że wyścig agentów rozstrzyga się
    jednym zapisem ORAZ że każda mutacja zostawia ślad w dzienniku.

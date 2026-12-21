@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { db as defaultDb } from "../db/db.js";
 import { sprawaOtwarta } from "./statusy-spraw.js";
-import { statusRozmowy } from "./conversations.js";
+import { statusRozmowy } from "./rozmowa-status.js";
 import { ofertyKartoteki } from "./dopasowanie-sku.js";
 import { config } from "../config.js";
 

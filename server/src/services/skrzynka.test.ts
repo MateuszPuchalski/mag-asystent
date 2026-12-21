@@ -15,7 +15,7 @@ let stanSkrzynki: typeof import("./skrzynka.js").stanSkrzynki;
 let stanKolejkiWysylek: typeof import("./skrzynka.js").stanKolejkiWysylek;
 let przejmijRozmowe: typeof import("./conversations.js").przejmijRozmowe;
 let zapiszWiadomosc: typeof import("./conversations.js").zapiszWiadomosc;
-let wskazKartoteke: typeof import("./conversations.js").wskazKartoteke;
+let wskazKartoteke: typeof import("./rozmowa-wskazania.js").wskazKartoteke;
 let ustawPriorytet: typeof import("./conversations.js").ustawPriorytet;
 let wezZadanie: typeof import("./zadania-terenowe.js").wezZadanie;
 let wykonajZadanie: typeof import("./zadania-terenowe.js").wykonajZadanie;
@@ -30,7 +30,8 @@ before(async () => {
   ({ db } = await import("../db/db.js"));
   ({ listaRozmow, osRozmowy, zlecPomiar, stanSkrzynki, stanKolejkiWysylek } =
     await import("./skrzynka.js"));
-  ({ przejmijRozmowe, wskazKartoteke, ustawPriorytet, zapiszWiadomosc } = await import("./conversations.js"));
+  ({ przejmijRozmowe, ustawPriorytet, zapiszWiadomosc } = await import("./conversations.js"));
+  ({ wskazKartoteke } = await import("./rozmowa-wskazania.js"));
   ({ wezZadanie, wykonajZadanie, odeslijZadanie, ponowZadanie } = await import("./zadania-terenowe.js"));
   const d = db();
   BIURO.id = Number(d.prepare(
@@ -630,7 +631,7 @@ test("odłożenie po terminie wraca do kolejki jako otwarte i widać, że termin
      „Żywa" znaczy KONKRETNIE, kto ma następny ruch: odłożenie
      wygasa, a potem rozmowa sama mówi, czyja kolej. W tej rozmowie ostatnia
      jest NASZA odpowiedź, więc piłka stoi po stronie klienta. */
-  const { ustawStatus } = await import("./conversations.js");
+  const { ustawStatus } = await import("./rozmowa-status.js");
   const d = db();
   ustawStatus(d, rozmowaId, "snoozed", BIURO.id, "2026-08-31T06:00:00.000Z");
   /* Nasza odpowiedź GODZINĘ temu: dwa dni ciszy kończą
@@ -785,7 +786,7 @@ test("rozmowa z samym zamówieniem: jedyna pozycja daje ofertę rozmowy, a pozyc
   /* Zrzut od właściciela: rozmowa bez oferty, z zamówieniem na jedną
      pozycję — a kolumna mówiła „nie ma z czego wywieść kartoteki". Zamówienie
      nazywa towar dokładniej niż oferta i ma SKU od razu, z formularza zakupu. */
-  const { wskazOferte } = await import("./conversations.js");
+  const { wskazOferte } = await import("./rozmowa-wskazania.js");
   const d = db();
   const konto = Number((d.prepare("SELECT id FROM channel_account LIMIT 1").get() as { id: number }).id);
   const r = Number(d.prepare(`INSERT INTO conversation(channel_account_id,external_conversation_id,
@@ -839,7 +840,7 @@ test("rozmowa z samym zamówieniem: jedyna pozycja daje ofertę rozmowy, a pozyc
 });
 
 test("ręczne wskazanie oferty przebija numer z wiadomości — jak w doborze", async () => {
-  const { wskazOferte } = await import("./conversations.js");
+  const { wskazOferte } = await import("./rozmowa-wskazania.js");
   const d = db();
   const konto = Number((d.prepare("SELECT id FROM channel_account LIMIT 1").get() as { id: number }).id);
   const r = Number(d.prepare(`INSERT INTO conversation(channel_account_id,external_conversation_id,
@@ -950,7 +951,7 @@ test("Problem z zakupem niesie powód i zamknięcie, a doradca podpisuje się �
 });
 
 test("głos Allegro po zamknięciu nie jest ruchem; pytanie klienta dalej czeka, a w otwartym doradca czeka na nas", async () => {
-  const { statusIZakonczenie } = await import("./conversations.js");
+  const { statusIZakonczenie } = await import("./rozmowa-status.js");
   const d = db();
   const konto = Number(d.prepare(
     "INSERT INTO channel_account(channel,external_account_id) VALUES ('allegro','glos-allegro')")
@@ -1005,7 +1006,7 @@ test("„dziękuję” kupującego nie zamyka otwartego Problemu, w którym dora
   /* Rozpoznanie celuje w kupującego, więc decyzja dla jego „dziękuję” zostaje
      aktualna także wtedy, gdy po nim napisał doradca. Prośba Allegro czeka
      na nas i nie wolno jej zamknąć podziękowaniem klienta. */
-  const { statusIZakonczenie, podziekowanieKlienta } = await import("./conversations.js");
+  const { statusIZakonczenie, podziekowanieKlienta } = await import("./rozmowa-status.js");
   const d = db();
   const konto = Number(d.prepare(
     "INSERT INTO channel_account(channel,external_account_id) VALUES ('allegro','dzieki-doradca')")

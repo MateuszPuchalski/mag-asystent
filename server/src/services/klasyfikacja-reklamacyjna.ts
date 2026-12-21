@@ -20,7 +20,7 @@ import type { Kategoria } from "./klasyfikacja-slownik.js";
    z reklamacji na inną też go nie zdejmuje: agent zdejmuje go sam, jednym
    kliknięciem w menu rozmowy, bo tylko on wie, czy sprawa przestała nią być.
 
-   Moduł osobno, a nie w `conversations.ts`, bo tamten importuje
+   Moduł osobno, a nie w `rozmowa-status.ts`, bo tamten importuje
    `copilot-klasyfikacja.ts`, a ta woła ten plik. Osobny moduł nie robi
    cyklu importów między nimi.                                              */
 

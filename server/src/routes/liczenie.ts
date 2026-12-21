@@ -1,8 +1,13 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { autorOperacji, sesjaZadania } from "../context.js";
 import { ROLE_BIUROWE } from "../services/users.js";
-import { cofnijLiczenie, listaDoLiczenia, listaRegalu, pokrycieRegalow, przyOkazji, przywrocUsunietyAdres, towarDoLiczenia, rozliczRoznice, rozniceLiczenia,
-  towaryPolki, usunieteAdresy, zapiszLiczenie, zlecPrzeliczenie } from "../services/liczenie.js";
+import { cofnijLiczenie, zapiszLiczenie } from "../services/liczenie-zapis.js";
+import { listaDoLiczenia, towarDoLiczenia } from "../services/liczenie.js";
+import {
+  listaRegalu, pokrycieRegalow, przyOkazji, towaryPolki,
+} from "../services/liczenie-regal.js";
+import { przywrocUsunietyAdres, usunieteAdresy } from "../services/liczenie-adresy.js";
+import { rozliczRoznice, rozniceLiczenia, zlecPrzeliczenie } from "../services/liczenie-roznice.js";
 
 /* Liczenie cykliczne. Liczy hala i biuro (kierownik też bywa przy półce),
    więc lista i zapis nie bramkują roli. Rozstrzyga wyłącznie biuro. */

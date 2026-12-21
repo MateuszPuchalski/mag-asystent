@@ -4,7 +4,7 @@ import { db as defaultDb, transaction } from "../db/db.js";
 import { allegroTryb, BladLimituAllegro, BladOdpowiedziAllegro } from "../adapters/allegro.js";
 import { logEvent } from "./events.js";
 import { publishConversationEvent } from "./conversation-realtime.js";
-import { ConversationConflict } from "./conversations.js";
+import { ConversationConflict } from "./rozmowa-wspolne.js";
 import { niejednoznaczny } from "./idempotencja.js";
 import {
   wyslijDoAllegro, type OznaczPrzeczytany, type WyslijDoAllegro,

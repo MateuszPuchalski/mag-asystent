@@ -1,10 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import { db, transaction } from "../db/db.js";
 import { logEvent } from "./events.js";
-/* `imieAutora` jest WSPÓLNE z `conversations.ts`, a nie przepisane: imię do
+/* `imieAutora` jest WSPÓLNE z `rozmowa-wspolne.ts`, a nie przepisane: imię do
    dziennika ma pochodzić z konta, nie z nagłówka, i druga kopia tej reguły
    rozjechałaby się przy pierwszej poprawce. */
-import { imieAutora } from "./conversations.js";
+import { imieAutora } from "./rozmowa-wspolne.js";
 import { linkZamowienia } from "./allegro-linki.js";
 import { publishConversationEvent } from "./conversation-realtime.js";
 import { propozycjaWiazania } from "./wiazanie-automatu.js";

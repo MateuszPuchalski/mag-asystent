@@ -261,7 +261,7 @@ z nim dwie różne sprawy. Odhaczone zostają na liście jako dowód.
 ### 7.1. Statusy rozmowy w kodzie (0.158.0)
 
 Lista rozmowy stoi w trzech miejscach naraz: `STATUSY_ROZMOWY`
-w `services/conversations.ts`, `CHECK` na kolumnie `conversation.status`
+w `services/rozmowa-status.ts`, `CHECK` na kolumnie `conversation.status`
 i typ `StatusRozmowy` w panelu. Każda kopia pilnuje innej granicy — typów,
 API i bazy — a rozjazd wychodzi przy kompilacji albo przy zapisie.
 
@@ -5702,7 +5702,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Copilot — OCR, kandydaci, porównanie (§14.1) | **projekt** | etap F, przyrosty dalsze |
 | Front na TanStack, Router, shadcn | **działa** | `panel/src/api/`, `panel/src/ui/` |
 | Testy frontu (Vitest, Playwright) | **działa** | `panel/src/**/*.test.tsx`, `panel/e2e/` |
-| Audyt mutacji rozmowy | **działa** | `logEvent` w `services/conversations.ts` |
+| Audyt mutacji rozmowy | **działa** | `logEvent` w `services/conversations.ts` i `services/rozmowa-*.ts` |
 | Status synchronizacji (§7) | **działa** | `statusSynchronizacji` |
 | Trwały alarm synchronizacji (§21) | **działa** | `skrzynka/AlarmSynchronizacji.tsx` |
 | Ustawienia obsługi za zębatką (§21) | **działa** | `panel/src/ekrany/Ustawienia.tsx`, trasa `/obsluga/ustawienia` |

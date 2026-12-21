@@ -17,7 +17,7 @@
    W otwartym wątku głos Allegro liczy się jak przychodzący: doradca pyta
    sprzedawcę o stanowisko i to na nas czeka odpowiedź.
 
-   Moduł jest liściem bez importów, bo czytają go `conversations.ts`
+   Moduł jest liściem bez importów, bo czytają go `rozmowa-status.ts`
    i `copilot-klasyfikacja.ts`, które importują siebie nawzajem. */
 
 /** Role `author.role` z `beta.v1`, które nie są ani klientem, ani nami. */
