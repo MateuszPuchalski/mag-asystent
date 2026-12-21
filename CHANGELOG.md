@@ -10,6 +10,11 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.656.3 — 21 grudnia 2026
+
+Porządki bez zmiany działania. Obsługa dostaw i koszyków zwrotów na serwerze
+oraz ekran zwrotów w panelu mają teraz osobny plik na każdą czynność.
+
 ## 0.656.2 — 21 grudnia 2026
 
 Porządki bez zmiany działania. Trzy największe pliki pracy biura i hali miały
