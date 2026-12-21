@@ -328,7 +328,7 @@ export const KLUCZE: readonly Klucz[] = [
     opis: "Ile rozmów na jeden poranek: tyle rozpoznań i tyle szkiców; hamulec kosztów poranka." },
   { klucz: "PRZEPLYW_NA_ZYWO", grupa: "copilot", kto: "wlasciciel", edycja: TEKST,
     nazwa: "Odpowiedzi bez człowieka",
-    opis: "Kategorie, w których automat sam wysyła szkic klientowi; dziś tylko ORDER_STATUS, puste = nic." },
+    opis: "Kategorie wysyłane bez człowieka: ORDER_STATUS, PRODUCT_QUESTION, PRODUCT_AVAILABILITY, RETURN; puste = nic." },
   { klucz: "PRZEPLYW_NA_ZYWO_NA_GODZINE", grupa: "copilot", kto: "wlasciciel", edycja: LICZBA,
     nazwa: "Sufit odpowiedzi bez człowieka", jednostka: NA_GODZINE,
     opis: "Ile odpowiedzi automat wyśle sam w ciągu godziny; hamulec na awarię." },

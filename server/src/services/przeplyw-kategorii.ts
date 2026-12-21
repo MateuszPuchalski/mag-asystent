@@ -119,8 +119,16 @@ export const PRZEPLYWY: Readonly<Record<Kategoria, Przeplyw>> = {
  * `PRZEPLYW_NA_ZYWO` spoza tej listy nie włącza niczego: dopisanie słowa do
  * pliku nie może otworzyć drogi do klienta, której nikt nie sprawdził.
  * Każda następna kategoria to osobna zmiana, dopisująca ją tutaj.
+ *
+ * Obsługa klienta idzie w stronę „agent pierwszy, człowiek do wyjątków"
+ * (decyzja właściciela). Dlatego lista obejmuje każdą kategorię, której wzorzec
+ * zamyka pytanie bez obietnicy pracy człowieka: stan zamówienia, parametr
+ * z kartoteki, stan na dziś bez terminu dostawy i wskazanie drogi zwrotu.
+ * Lista niczego nie włącza; włącza właściciel w `PRZEPLYW_NA_ZYWO`
+ * po spojrzeniu na zgodność kategorii w karcie pomiaru.
  */
-export const NA_ZYWO_MOZLIWE: readonly Kategoria[] = ["ORDER_STATUS"];
+export const NA_ZYWO_MOZLIWE: readonly Kategoria[] =
+  ["ORDER_STATUS", "PRODUCT_QUESTION", "PRODUCT_AVAILABILITY", "RETURN"];
 
 /** Kategorie faktycznie wysyłane na żywo: wpis z pliku przecięty z listą przejrzanych. */
 export function kategorieNaZywo(surowe: readonly string[]): Kategoria[] {

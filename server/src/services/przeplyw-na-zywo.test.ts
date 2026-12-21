@@ -141,21 +141,35 @@ test("pusta lista na żywo przy gotowej rozmowie nie zmienia w bazie nic", async
   assert.equal(propozycja(b.d, r.propozycja).wykonana_at, null);
 });
 
-test("kategoria spoza NA_ZYWO_MOZLIWE nie wysyła, choćby stała w pliku", async () => {
-  assert.deepEqual(K.kategorieNaZywo(["RETURN", "ORDER_STATUS", "BLEDNA"]), ["ORDER_STATUS"]);
-  assert.deepEqual(K.kategorieNaZywo(["RETURN"]), []);
-  const ostrz = K.ostrzezeniaNaZywo(["RETURN", "ORDER_STATUS", "BLEDNA"]);
+test("kategoria spoza NA_ZYWO_MOZLIWE nie wysyła, choćby stała w pliku", () => {
+  /* COMPLAINT stoi poza listą i ma `wysylka: false`; BLEDNA nie jest kategorią. */
+  assert.deepEqual(K.kategorieNaZywo(["COMPLAINT", "ORDER_STATUS", "BLEDNA"]), ["ORDER_STATUS"]);
+  assert.deepEqual(K.kategorieNaZywo(["COMPLAINT"]), []);
+  const ostrz = K.ostrzezeniaNaZywo(["COMPLAINT", "ORDER_STATUS", "BLEDNA"]);
   assert.equal(ostrz.length, 2);
-  assert.match(ostrz[0]!, /RETURN/);
+  assert.match(ostrz[0]!, /COMPLAINT/);
   assert.match(ostrz[1]!, /BLEDNA/);
+});
 
+test("lista przejrzanych obejmuje każdą kategorię, której przepływ zamyka pytanie", () => {
+  /* Kategoria z `wysylka: true` poza listą byłaby cichą dziurą w agent-first:
+     cień proponuje wysyłkę, a przełącznik jej nie włączy. */
+  const zamykajace = Object.entries(K.PRZEPLYWY).filter(([, p]) => p.wysylka).map(([k]) => k).sort();
+  assert.deepEqual([...K.NA_ZYWO_MOZLIWE].sort(), zamykajace);
+});
+
+test("kategoria z listy wysyła dopiero po wpisie w PRZEPLYW_NA_ZYWO", async () => {
   const b = baza();
-  /* RETURN ma w tabeli przepływów `wysylka: true`, więc propozycja „wyslij” stoi. */
+  /* RETURN ma propozycję „wyslij”, ale plik włącza tylko stan zamówienia. */
   const r = gotowa(b, "RETURN");
-  const { wynik, atrapa } = biegnij(b, [r.rozmowa], { naZywo: ["RETURN", "ORDER_STATUS"] });
+  const { wynik, atrapa } = biegnij(b, [r.rozmowa], { naZywo: ["ORDER_STATUS"] });
   assert.deepEqual(await wynik, { wyslanych: 0, pominietych: 0, bledow: 0, przerwane: null });
   assert.equal(atrapa.strzaly.length, 0);
   assert.equal(propozycja(b.d, r.propozycja).wykonana_at, null);
+
+  const w = biegnij(b, [r.rozmowa], { naZywo: ["RETURN"] });
+  assert.deepEqual(await w.wynik, { wyslanych: 1, pominietych: 0, bledow: 0, przerwane: null });
+  assert.deepEqual(w.atrapa.strzaly, [{ watek: r.watek, tresc: SZKIC }]);
 });
 
 /* ── Wysyłka ────────────────────────────────────────────────────────────── */
