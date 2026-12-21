@@ -135,7 +135,8 @@ beforeEach(() => {
       reklamacje: [], liczniki: {}, stan: null, prog: null,
       statystyki: { doDecyzji: { teraz: 18, tydzienTemu: 12 }, doOdpowiedzi: { teraz: 11, tydzienTemu: null },
         poTerminie: { teraz: 1, tydzienTemu: null }, sredniDniDoWerdyktu: { teraz: 2.4, poprzednio: 3.3, okresDni: 30 } },
-      przypomnienia: [{ rodzaj: "nadanie", stalo: 7 }] }));
+      przypomnienia: [{ rodzaj: "nadanie", stalo: 7 }],
+      krokiAutomatu: [{ rodzaj: "paczka_klienta", ruchow: 12, zakonczylCzlowiek: 3, terminZgodny: 9 }] }));
     /* Stan Sellasist ma własny test przy `analiza/Strefa.tsx`; tu liczy się skład. */
     if (url === "/api/biuro/sellasist/stan") return new Response(JSON.stringify({ wlaczony: false,
       ostatniaProbaAt: null, ostatniSukcesAt: null, blad: null, wKolejce: 0, dni: [] }));
@@ -286,6 +287,9 @@ describe("zakres Obsługa klienta", () => {
       { name: "Odpowiedzi biura, gdy automat by przypomniał" })).toBeInTheDocument();
     expect(within(cien).getByRole("row", { name: "Nadanie paczki 7" })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Automat w cieniu" })).getByText("—")).toBeInTheDocument();
+    /* Następny krok automatu w cieniu: rodzaj słowem i trzy liczby ruchów biura. */
+    const kroki = screen.getByRole("region", { name: "Następny krok automatu w cieniu" });
+    expect(within(kroki).getByRole("row", { name: "Paczka od klienta 12 3 9" })).toBeInTheDocument();
     expect(zapisy).toEqual([]);
   });
 

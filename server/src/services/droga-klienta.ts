@@ -2,6 +2,7 @@ import { db as defaultDb, type Db } from "../db/db.js";
 import { sprawaOtwarta } from "./statusy-spraw.js";
 import { statusRozmowy } from "./conversations.js";
 import { opisPomylki } from "./pomylki.js";
+import type { KrokAutomatu } from "./krok-automatu.js";
 
 /* ── Droga klienta przez kolejki (`docs/obsluga-klienta-calosc.md`) ───
    Panel prowadzi TRZY kolejki: skrzynkę, zwroty i reklamacje. Nowe sprawy
@@ -317,6 +318,8 @@ export interface MojaSprawa {
   /** Stan najważniejszej dosyłki sprawy: kłopot, brak numeru, w drodze,
    *  doręczona — zdaniem z serwera; `null`, gdy sprawa dosyłki nie ma. */
   dosylka?: string | null;
+  /** Następny krok automatu w trybie cienia; tylko przy wierszu `klient`. */
+  krokAutomatu?: KrokAutomatu;
 }
 
 /**

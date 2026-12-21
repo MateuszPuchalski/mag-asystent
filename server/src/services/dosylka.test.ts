@@ -178,7 +178,9 @@ test("odmowa zakłada sprawę: krok „dosłać” na trzy dni robocze, prowadzi
   const [krok, zalozona] = wpisy();
   assert.equal(krok.type, "klient_sprawa_krok");
   assert.deepEqual(JSON.parse(krok.payload),
-    { sprawa: s.id, znakow: 40, termin: "2026-10-01T06:00:00.000Z", nowa: true, domyslny: true });
+    { sprawa: s.id, znakow: 40, termin: "2026-10-01T06:00:00.000Z", nowa: true, domyslny: true,
+      /* Propozycja cienia sprzed odmowy: zwrot czekał na decyzję biura. */
+      automat: { rodzaj: "zwrot", termin: "2026-10-08T08:00:00.000Z", wersja: "k1" } });
   assert.deepEqual([zalozona.type, JSON.parse(zalozona.payload)], ["klient_dosylka_zalozona", { sprawa: s.id, zrodlo: "odmowa" }]);
   for (const e of wpisy()) assert.doesNotMatch(e.payload.toLowerCase(), /kowalski|dosłać|sellasist/);
 });

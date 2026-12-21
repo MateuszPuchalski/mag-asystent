@@ -500,6 +500,41 @@ export interface MojaSprawa {
   nowe?: string | null;
   /** Zdanie najważniejszej dosyłki sprawy: kłopot, brak numeru, w drodze, doręczona. */
   dosylka?: string | null;
+  /** Następny krok, który proponuje automat w cieniu; brak = serwer nie liczy. */
+  krokAutomatu?: KrokAutomatu;
+}
+
+/** Rodzaj następnego kroku, który proponuje automat. */
+export type RodzajKrokuAutomatu =
+  | "odpowiedz" | "werdykt" | "paczka_klienta" | "zwrot" | "dosylka" | "serwis" | "zakoncz" | "brak";
+
+/**
+ * Następny krok sprawy klienta, który proponuje automat W CIENIU.
+ *
+ * Podpowiada, nigdy nie zapisuje: krok stawia i sprawę kończy człowiek (S6).
+ * `opis` składa serwer, jak zdanie `NoweZdarzenie`, żeby profil i „Moje”
+ * mówiły o tym samym kroku tymi samymi słowami.
+ */
+export interface KrokAutomatu {
+  rodzaj: RodzajKrokuAutomatu;
+  opis: string;
+  /** Do kiedy; `null`, gdy krok nie ma terminu. */
+  termin: string | null;
+  /** Dlaczego automat to proponuje — zdanie dla człowieka. */
+  powod: string;
+  /** Gdzie ten krok się robi: ścieżka panelu albo adres zewnętrzny. */
+  link: string | null;
+}
+
+/** Wiersz pomiaru następnego kroku automatu w cieniu z 30 dni. */
+export interface KrokiAutomatuWCieniu {
+  rodzaj: RodzajKrokuAutomatu;
+  /** Ruchy człowieka przy sprawie, gdy automat miał ten krok. */
+  ruchow: number;
+  /** Z nich: ile skończyło się zakończeniem sprawy przez człowieka. */
+  zakonczylCzlowiek: number;
+  /** Z nich: ile kroków człowieka miało termin zgodny z automatem. */
+  terminZgodny: number;
 }
 
 /** Jeden miesiąc miary eskalacji (S5 spoiwa) — zawsze z własną podstawą. */
@@ -1754,6 +1789,8 @@ export interface KolejkaReklamacji {
   /** Ile odpowiedzi biura z 30 dni padło, gdy automat miał przypomnienie do
       klienta; brak = starszy serwer. */
   przypomnienia?: PrzypomnieniaWCieniu[];
+  /** Następny krok automatu w cieniu wobec ruchów biura z 30 dni; brak = starszy serwer. */
+  krokiAutomatu?: KrokiAutomatuWCieniu[];
 }
 
 export interface SzczegolReklamacji {

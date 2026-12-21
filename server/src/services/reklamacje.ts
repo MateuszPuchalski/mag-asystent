@@ -867,6 +867,24 @@ export function listaReklamacji(
   });
 }
 
+/**
+ * Reklamacje jednego kupującego, po loginie bez wielkości liter, w tym samym
+ * składzie co kolejka. Czyta je następny krok automatu, który patrzy na
+ * klienta, nie na sprawę. Bez progu daty, bo klient z reklamacją sprzed progu
+ * dalej jest tym samym klientem.
+ */
+export function reklamacjeKlienta(
+  database: Db, login: string, teraz = Date.now(),
+): WierszReklamacji[] {
+  const wiersze = wierszeReklamacji(database, "r.kupujacy_login = ? COLLATE NOCASE", login);
+  const zParagonow = zParagonu(database, wiersze.map((w) => w.sku_paragonu as string | null));
+  return wiersze.map((w) => {
+    const r = zWiersza(w, teraz);
+    zParagonuNaWiersz(r, w.sku_paragonu, zParagonow);
+    return r;
+  });
+}
+
 export function licznikiKubelkow(lista: WierszReklamacji[]): Record<Kubelek, number> {
   const l: Record<Kubelek, number> = { decyzja: 0, odpowiedz: 0, zamknieta: 0, bez_ruchu: 0 };
   for (const r of lista) l[r.kubelek] += 1;

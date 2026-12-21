@@ -141,6 +141,26 @@ describe("Ekran Moje", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
+  /* Automat w cieniu: jedna linijka przy wierszu sprawy klienta, bez
+     przycisku (S4). „Nic do zrobienia” nie stoi, bo byłby szumem. */
+  it("wiersz sprawy klienta mówi krok automatu jedną linijką, bez przycisku", () => {
+    moje.mockReturnValue({ data: { lista: [
+      sprawa({ kolejka: "klient", id: 5, opis: "zielony: czekamy na zwrot", login: "zielony",
+        krokAutomatu: { rodzaj: "paczka_klienta", opis: "sprawdzić nadanie paczki", termin: null,
+          powod: "Uzgodniono odesłanie", link: null } }),
+      sprawa({ kolejka: "klient", id: 6, opis: "kosiarz: dosłać", login: "kosiarz",
+        krokAutomatu: { rodzaj: "brak", opis: "nic", termin: null, powod: "", link: null } }),
+      sprawa({ kolejka: "klient", id: 7, opis: "ogrodnik_7: dosłać", login: "ogrodnik_7" }),
+    ] }, isLoading: false });
+
+    render(<MemoryRouter><Moje /></MemoryRouter>);
+    const [zKrokiem, brak, bezPola] = screen.getAllByRole("listitem");
+    expect(zKrokiem).toHaveTextContent("Automat: sprawdzić nadanie paczki");
+    expect(brak).not.toHaveTextContent("Automat");
+    expect(bezPola).not.toHaveTextContent("Automat");
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("nie ma tu ani jednego przycisku pracy — to odczyt, nie piąta kolejka", () => {
     moje.mockReturnValue({ data: { sprawy: [sprawa()] }, isLoading: false });
 
