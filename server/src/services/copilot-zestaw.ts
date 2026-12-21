@@ -7,7 +7,7 @@ import { kosztUsd, type Tokeny } from "./copilot-koszt.js";
 import { narzedziaZZapisu, type ZestawNarzedzi } from "./copilot-narzedzia.js";
 import { zostalyDaneOsobowe } from "./copilot-maskowanie.js";
 import {
-  bezZnacznikow, faktyZTekstu, ocenTwierdzenia, sitaSzkicu, zRozpoznaniaNiepewne,
+  bezZnacznikow, faktyBez, faktyZTekstu, ocenTwierdzenia, sitaSzkicu, zRozpoznaniaNiepewne,
   type NadawcaSzkicu, type SzkicSurowy,
 } from "./copilot-szkic.js";
 import { wejsciaSzkicow, ZADANIA_SZKICU, type WejscieSzkicu } from "./copilot-wejscie.js";
@@ -179,6 +179,23 @@ export function sprawyZestawu(
         : zostalyDaneOsobowe(String(w.watek)) ? "maskowanie" : null,
     };
   });
+}
+
+/**
+ * Wariant faktów do porównania: te same sprawy bez faktów podanych rodzajów,
+ * np. lekcji biura. `tylkoZ` zostawia wyłącznie sprawy, które fakt danego
+ * rodzaju miały, bo sprawa bez lekcji wygląda w obu wariantach tak samo
+ * i tylko rozmywa różnicę. Filtr patrzy na fakty PRZED zdjęciem, więc oba
+ * warianty dostają te same sprawy i pary się zgadzają.
+ */
+export function wariantFaktow(
+  sprawy: readonly SprawaZestawu[], o: { bez: ReadonlySet<string>; tylkoZ: ReadonlySet<string> },
+): SprawaZestawu[] {
+  return sprawy
+    .filter((s) => o.tylkoZ.size === 0
+      || faktyZTekstu(String(s.wejscie.fakty)).some((f) => o.tylkoZ.has(f.rodzaj)))
+    .map((s) => (o.bez.size === 0 ? s
+      : { ...s, wejscie: { ...s.wejscie, fakty: faktyBez(s.wejscie.fakty, o.bez) } }));
 }
 
 /**
