@@ -829,7 +829,7 @@ export function migrate(database: DatabaseSync) {
   }
   /* INDEKSY LOGINU BEZ WIELKOŚCI LITER (sprawa klienta). Profil
      i sprawa klienta pytają o login w czterech tabelach przy każdym otwarciu,
-     a „Moje” — przy każdym odświeżeniu, raz na każdą prowadzoną sprawę.
+     a lista terminów — przy każdym odświeżeniu, raz na każdą sprawę na niej.
      Porównanie idzie `COLLATE NOCASE`, a indeksu z kolatacją BINARY SQLite do
      niego nie użyje (ta sama para co `ix_towar_symbol_nocase` w schemacie).
      Złączenie wątku z rozmową idzie po samym `external_conversation_id`, bez

@@ -614,8 +614,8 @@ function wyczysc(): void {
     /* Sprawa klienta wskazuje prowadzącego i kończącego kluczem
        obcym bez kaskady. Sprawa założona na koncie ze scenariuszy (ktoś
        przeklikał profil na bazie pokazowej) wywracałaby kasowanie kont niżej
-       i ponowny seed stawałby w pół drogi. Sprawy odchodzą z kontami: bez
-       prowadzącego nikt by ich nie zobaczył na „Moje”. */
+       i ponowny seed stawałby w pół drogi. Sprawy odchodzą więc razem
+       z kontami. */
     const kontaScenariuszy = `SELECT user_id FROM app_user
        WHERE login IN (${luki(LOGINY.length)})
           OR (login IS NULL AND name IN (${luki(PODPISY.length)}))`;

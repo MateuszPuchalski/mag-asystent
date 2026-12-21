@@ -22,7 +22,6 @@ process.env.SGT_MODE = "seeded";
      wersji nie podnosi;
    - doręczenie i kłopot budzą sprawę licznikami PRZEJŚĆ, a zapamiętany
      odcisk bez klucza nie;
-   - „Moje” stawia na dziś dosyłkę bez numeru i z kłopotem;
    - dziennik nie niesie numeru przesyłki, loginu ani kroku. */
 
 let db: typeof import("../db/db.js").db;
@@ -383,7 +382,7 @@ test("sprawa sprzed wydania (odcisk bez `k` i `q`): odmowa dopisuje klucze, wię
   assert.ok(sprawa("kl", za(31)).nowe.some((n) => n.rodzaj === "dosylka_doreczona"));
 });
 
-test("klucz nieobecny w odcisku nie budzi — ani w sicie „Moje”, ani w „nowe”; obecny budzi w obu", () => {
+test("klucz nieobecny w odcisku nie budzi „nowego”; obecny budzi", () => {
   const zakonczona = (login: string, zam: string) => {
     zamowienie(zam, login);
     D.zalozDosylkeZOdmowy(db(), zwrot(login, { zamowienie: zam }), ala, TERAZ);
@@ -394,7 +393,6 @@ test("klucz nieobecny w odcisku nie budzi — ani w sicie „Moje”, ani w „n
   zakonczona("bezklucza", "z-b");
   db().prepare(`UPDATE klient_prowadzenie SET znane_json = json_remove(znane_json, '$.k', '$.q')
     WHERE login = 'bezklucza'`).run();
-  assert.deepEqual(P.mojaLista(db(), ala.id, za(2)), [], "zakończone i ciche");
   /* Licznik zakończonej sprawy rośnie tu WPISEM WPROST. Ticker jej nie pyta,
      a spóźniony wynik odrzuca straż zapisu (test „wynik spóźniony…” niżej).
      Sito i „nowe” czytają jednak jedną definicję liczników, więc na tych
@@ -403,41 +401,6 @@ test("klucz nieobecny w odcisku nie budzi — ani w sicie „Moje”, ani w „n
   doreczona("z-b", iso(3));
   assert.deepEqual(sprawa("zkluczem", za(4)).nowe.map((n) => n.rodzaj), ["dosylka_doreczona"]);
   assert.deepEqual(sprawa("bezklucza", za(4)).nowe, []);
-  const lista = P.mojaLista(db(), ala.id, za(4));
-  assert.deepEqual(lista.map((w) => [w.login, w.nowe]), [["zkluczem", `Dosyłka doręczona ${
-    new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", timeZone: "Europe/Warsaw" })
-      .format(za(3)).replace(/\.$/, "")}`]]);
-});
-
-/* ── „Moje” ─────────────────────────────────────────────────────────────── */
-
-test("„Moje”: bez numeru dwa dni robocze albo z kłopotem — na dziś, ze zdaniem dosyłki zamiast terminu", () => {
-  zamowienie("z-1", "kl");
-  D.zalozDosylkeZOdmowy(db(), zwrot("kl"), ala, TERAZ);
-  const wiersz1 = (teraz: Date) => P.mojaLista(db(), ala.id, teraz).find((w) => w.kolejka === "klient")!;
-  const wtorek = new Date("2026-09-29T10:00:00Z");
-  assert.deepEqual([wiersz1(wtorek).czeka, wiersz1(wtorek).dzis, wiersz1(wtorek).dosylka],
-    [true, false, "Czekamy na numer dosyłki z Allegro"]);
-  const sroda = new Date("2026-09-30T10:00:00Z");
-  assert.deepEqual([wiersz1(sroda).czeka, wiersz1(sroda).dzis, wiersz1(sroda).dosylka],
-    [false, true, "Allegro nie ma numeru dosyłki od 2 dni roboczych — wpisz go z Sellasist"]);
-
-  db().prepare("UPDATE klient_dosylka SET waybill = 'W1', przewoznik = 'DPD', status = 'ISSUE', sprawdzono_at = ?")
-    .run("2026-09-29T09:00:00.000Z");
-  potwierdz("kl", wtorek);
-  const w = wiersz1(wtorek);
-  assert.deepEqual([w.czeka, w.dzis, w.dosylka, w.nowe], [false, true, "Przewoźnik zgłosił problem z dosyłką", null]);
-  assert.equal(w.opis, "kl: Dosłać nowy towar (etykieta w Sellasist)", "opis kroku bez doklejonej dosyłki");
-
-  /* Doręczona po ostatnim ruchu mówi zamiast terminu; po nowym kroku agenta
-     — już nie, bo „czeka do …” jego kroku mówi więcej niż stare doręczenie. */
-  /* Jak ticker: doręczenie zapisuje też chwilę sprawdzenia, bo po nią sięga
-     porównanie z ruchem człowieka. */
-  db().prepare("UPDATE klient_dosylka SET status = 'DELIVERED', dostarczono_at = ?1, sprawdzono_at = ?1")
-    .run("2026-09-29T11:00:00.000Z");
-  assert.equal(wiersz1(sroda).dosylka, "Dosyłka doręczona 29.09");
-  potwierdz("kl", sroda);
-  assert.equal(wiersz1(sroda).dosylka, null);
 });
 
 /* ── Zapisy z profilu ───────────────────────────────────────────────────── */
@@ -739,21 +702,21 @@ test("stan zwrotu pieniędzy: dosyłka pod odmową albo propozycja „Śledź do
     [{ opis: "Czekamy na numer dosyłki z Allegro", login: "kl", ton: null }, false]);
 });
 
-test("odczyty niczego nie zapisują: sprawa z dosyłkami, „Moje”, stan zwrotu pieniędzy", () => {
+test("odczyty niczego nie zapisują: sprawa z dosyłkami, lista terminów, stan zwrotu pieniędzy", () => {
   zamowienie("z-1", "kl");
   const zw = zwrot("kl");
   D.zalozDosylkeZOdmowy(db(), zw, ala, TERAZ);
   doreczona("z-1", iso(1));
   const przed = zmiany();
   sprawa("kl", za(2));
-  P.mojaLista(db(), ala.id, za(2));
+  P.sprawyZTerminem(db(), za(24 * 10));
   ZP.stanZwrotuPieniedzy(db(), zw, za(2));
   assert.equal(zmiany(), przed);
 });
 
 /* ── Poprawki po przeglądzie ───────────────────────────────────────────── */
 
-test("wznowienie zakończonej sprawy odkłada jej skończone dosyłki do historii: karta, „Moje” i ticker ich nie widzą", async () => {
+test("wznowienie zakończonej sprawy odkłada jej skończone dosyłki do historii: karta i ticker ich nie widzą", async () => {
   /* Dosyłka dotarła, numeru drugiej nikt nie wpisał, sprawę zakończono.
      Ponad miesiąc później klient wraca w innej sprawie — stara dosyłka nie
      może wołać „brak numeru od 25 dni” w nowej. Obie są skończone: jedna
@@ -774,8 +737,6 @@ test("wznowienie zakończonej sprawy odkłada jej skończone dosyłki do histori
     odcisk: s.odcisk }, ala, pozniej, db());
   const t = za(1, pozniej);
   assert.deepEqual(sprawa("kl", t).dosylki, []);
-  const m = P.mojaLista(db(), ala.id, t).find((w) => w.kolejka === "klient")!;
-  assert.deepEqual([m.dosylka, m.dzis, m.czeka], [null, false, true]);
   assert.equal(PK.profilKlienta("kl", t, db())!.podpowiedzPowod, null);
   const a = allegro();
   await D.sledzDosylki(db(), a.deps(t));
@@ -833,7 +794,7 @@ test("wznowienie zostawia żywą dosyłkę, która jeszcze jedzie: karta ją pok
   assert.deepEqual(a.wolane.map((u) => u.includes("/tracking")), [true], "dosyłka w drodze jest dalej pytana");
 });
 
-test("numer wpisany po doręczeniu: sprawa wstaje z datą, profil pyta „Zakończ sprawę?”, „Moje” mówi o doręczeniu", async () => {
+test("numer wpisany po doręczeniu: sprawa wstaje z datą, profil pyta „Zakończ sprawę?”", async () => {
   /* Środa: odmowa, Allegro numeru nie pokazuje. Piątek: kurier doręcza.
      Poniedziałek: agent wpisuje numer z Sellasist. Data kuriera jest
      „sprzed” jego ruchu, ale serwer zapisał doręczenie PO nim — i to się
@@ -855,8 +816,6 @@ test("numer wpisany po doręczeniu: sprawa wstaje z datą, profil pyta „Zakoń
   assert.notEqual(nowe[0].at, null, "obudzenie z datą, nie na końcu listy");
   const profil = PK.profilKlienta("kl", po, db())!;
   assert.deepEqual([profil.podpowiedzZakonczenia, profil.podpowiedzPowod], [true, "dosylka"]);
-  const m = P.mojaLista(db(), ala.id, po).find((w) => w.kolejka === "klient")!;
-  assert.match(String(m.dosylka), /^Dosyłka doręczona/);
 });
 
 test("numer wpisany do wiersza pierwszej odmowy zostaje przy odmowie drugiego zwrotu", () => {
@@ -894,8 +853,6 @@ test("kłopot, „w drodze” i znów kłopot budzi dwa razy; ISSUE, potem RETUR
   statusy.P1 = [...statusy.P1, { code: "ISSUE", occurredAt: iso(40) }];
   await D.sledzDosylki(db(), a.deps(za(41)));
   assert.deepEqual(nowe(za(41)), ["Problem z dosyłką: przewoźnik zgłosił kłopot"], "drugi kłopot to nowe zdarzenie");
-  assert.equal(P.mojaLista(db(), ala.id, za(41)).find((w) => w.kolejka === "klient")?.nowe,
-    "Problem z dosyłką: przewoźnik zgłosił kłopot", "sito „Moje” mówi to samo co „nowe”");
   potwierdz("kl", za(41));
 
   statusy.P1 = [...statusy.P1, { code: "RETURNED", occurredAt: iso(50) }];
@@ -907,7 +864,7 @@ test("kłopot, „w drodze” i znów kłopot budzi dwa razy; ISSUE, potem RETUR
 
 test("wynik spóźniony za zakończeniem sprawy albo za odłożeniem dosyłki nie zapisuje się i nie budzi", async () => {
   /* Ticker czyta wiersze PRZED żądaniem. Człowiek, który w tym czasie
-     zamknął sprawę, nie dostaje jej z powrotem na „Moje” przez paczkę. */
+     zamknął sprawę, nie dostaje jej z powrotem przez paczkę. */
   zNumerem("kl", "z-1", "P1");
   let zamknieta = false;
   const a = allegro({ statusy: { P1: [{ code: "DELIVERED", occurredAt: iso(1) }] },

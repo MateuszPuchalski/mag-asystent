@@ -18,8 +18,9 @@ process.env.SGT_MODE = "seeded";
    - „Cofnij” przywraca „nowe” sprzed zakończenia, a obudzoną zakończoną
      kończy się znów jednym zapisem;
    - obudzenie tylko w oknie trzydziestu dni od zakończenia;
-   - „Moje” scala kolejki i sprawy w czterech piętrach, na dobie LOKALNEJ,
-     a odcisk liczy tylko sprawom, które przeszły przez sito;
+   - lista terminów biura bierze sprawy w toku z krokiem dziś albo po
+     terminie, bez względu na prowadzącego, na dobie LOKALNEJ, a odcisk liczy
+     tylko sprawom, które przeszły przez sito daty;
    - znacznik bez strefy to UTC, jak w SQLite;
    - dziennik niesie numer sprawy, nigdy loginu ani treści kroku;
    - odczyty niczego nie zapisują. */
@@ -225,20 +226,14 @@ test("wiadomość klienta po zakończeniu budzi sprawę: zdanie z godziną lokal
   const c = rozmowa("w-1", "kl");
   const s = zaloz("kl");
   P.zakonczSprawe("kl", { wersja: s.wersja, odcisk: s.odcisk }, ala, za(1), db());
-  assert.deepEqual(P.mojaLista(db(), ala.id, za(1)), [], "zakończona bez nowego schodzi z „Moje”");
 
   wiadomosc(c, "incoming", "2026-09-26T12:10:00.000Z", "2026-09-26T12:10:05.000Z");
   const obudzona = P.sprawaKlienta("kl", za(3), db())!;
   assert.equal(obudzona.stan, "zakonczona");
   assert.deepEqual(obudzona.nowe, [{ rodzaj: "rozmowa", tekst: "Klient napisał 26.09 14:10",
     at: "2026-09-26T12:10:00.000Z", cel: `/obsluga/skrzynka/${c}` }]);
-  const [wiersz] = P.mojaLista(db(), ala.id, za(3));
-  assert.equal(wiersz.kolejka, "klient");
-  assert.equal(wiersz.id, s.id);
-  assert.equal(wiersz.nowe, "Klient napisał 26.09 14:10");
-  assert.equal(wiersz.cel, `/obsluga/skrzynka/${c}`);
-  assert.equal(wiersz.terminDo, null, "zakończona sprawa nie ma biegnącego terminu");
-  assert.equal(wiersz.opis, "kl: czekamy na zwrot");
+  assert.deepEqual(P.sprawyZTerminem(db(), za(24 * 10)), [],
+    "zakończona, choć obudzona, nie ma biegnącego terminu");
 
   /* Cofnięcie zakończenia PRZYWRACA stan sprzed niego, nie potwierdza nowego:
      wiadomość przyszła po zakończeniu, więc po cofnięciu dalej jest nowa. */
@@ -432,10 +427,10 @@ test("dziś i po terminie liczą się na dobie LOKALNEJ magazynu, nie UTC", () =
   assert.deepEqual(krok("wczoraj", "2026-09-25T21:00:00.000Z"), [false, true]);
 });
 
-test("„Moje”: nowe na górze, terminy scalone po dacie, reszta kolejek, kroki na przyszłość na dole", () => {
+test("lista terminów: dziś i po terminie na dobie lokalnej, cudze też, przyszłe i zakończone nie", () => {
   const d = db();
   const zalozono = new Date("2026-09-20T08:00:00Z");
-  const odczyt = new Date("2026-09-26T21:30:00Z"); // 23:30 lokalnie
+  const odczyt = new Date("2026-09-26T21:30:00Z"); // 23:30 lokalnie, 26.09
   const sprawa = (login: string, krokDo: string, kto = ala) => {
     zamowienie(`z-${login}`, login);
     return P.ustawKrok(login, { krok: `krok ${login}`, krokDo, wersja: 0, odcisk: "" }, kto, zalozono, d);
@@ -443,54 +438,47 @@ test("„Moje”: nowe na górze, terminy scalone po dacie, reszta kolejek, krok
   const dzis = sprawa("dzis", "2026-09-26T21:45:00.000Z");
   const nocna = sprawa("nocna", "2026-09-25T23:00:00.000Z"); // 01:00 lokalnie 26.09 — dziś
   const stara = sprawa("stara", "2026-09-24T10:00:00.000Z");
-  const jutro = sprawa("jutro", "2026-09-26T22:30:00.000Z"); // 00:30 lokalnie 27.09 — czeka
-  const pozniej = sprawa("pozniej", "2026-10-01T10:00:00.000Z");
-  sprawa("cudza", "2026-09-24T10:00:00.000Z", bob);
-  const zakoncz = (login: string) => {
-    const s = P.sprawaKlienta(login, zalozono, d)!;
-    return P.zakonczSprawe(login, { wersja: s.wersja, odcisk: s.odcisk }, ala, zalozono, d);
-  };
-  const cicha = sprawa("cicha", "2026-09-28T10:00:00.000Z");
-  zakoncz("cicha");
-  /* Dwie obudzone: klient pisał najpierw w „drugiej”, potem w „pierwszej”
-     — dłużej czeka „druga”, więc stoi wyżej. */
-  const pierwsza = sprawa("pierwsza", "2026-09-28T10:00:00.000Z");
-  const druga = sprawa("druga", "2026-09-28T10:00:00.000Z");
-  zakoncz("pierwsza");
-  zakoncz("druga");
-  wiadomosc(rozmowa("w-p", "pierwsza"), "incoming", "2026-09-26T15:00:00.000Z", "2026-09-26T15:00:00.000Z");
-  wiadomosc(rozmowa("w-d", "druga"), "incoming", "2026-09-26T12:00:00.000Z", "2026-09-26T12:00:00.000Z");
+  const cudza = sprawa("cudza", "2026-09-24T09:00:00.000Z", bob);
+  sprawa("jutro", "2026-09-26T22:30:00.000Z"); // 00:30 lokalnie 27.09 — jutro
+  sprawa("pozniej", "2026-10-01T10:00:00.000Z");
+  const zakonczona = sprawa("koniec", "2026-09-24T10:00:00.000Z");
+  P.zakonczSprawe("koniec", { wersja: zakonczona.wersja, odcisk: zakonczona.odcisk }, ala, zalozono, d);
 
-  /* Kolejki: reklamacja z terminem między krokami i rozmowa bez terminu. */
+  /* Reklamacja z terminem między krokami — scala się po dacie, bez piętra. */
   const rek = sprawaAllegro("rekl", "CLAIM");
-  d.prepare("UPDATE reklamacja_klienta SET prowadzi_user_id=?, decyzja_do=? WHERE id=?")
-    .run(ala.id, "2026-09-26T12:00:00.000Z", rek);
-  const c = rozmowa("w-moja", "ktos");
-  wiadomosc(c, "incoming", iso(-1), iso(-1));
-  d.prepare("UPDATE conversation SET assigned_user_id=?, status='open' WHERE id=?").run(ala.id, c);
+  d.prepare("UPDATE reklamacja_klienta SET prowadzi='A. Lewandowska', decyzja_do=? WHERE id=?")
+    .run("2026-09-26T12:00:00.000Z", rek);
 
-  const lista = P.mojaLista(d, ala.id, odczyt);
+  const lista = P.sprawyZTerminem(d, odczyt);
   assert.deepEqual(lista.map((w) => `${w.kolejka}:${w.id}`), [
-    `klient:${druga.id}`, `klient:${pierwsza.id}`,
-    `klient:${stara.id}`, `klient:${nocna.id}`, `reklamacja:${rek}`, `klient:${dzis.id}`,
-    `rozmowa:${c}`,
-    `klient:${jutro.id}`, `klient:${pozniej.id}`,
+    `klient:${cudza.id}`, `klient:${stara.id}`, `klient:${nocna.id}`, `reklamacja:${rek}`, `klient:${dzis.id}`,
   ]);
-  assert.ok(!lista.some((w) => w.id === cicha.id && w.kolejka === "klient"), "zakończona bez nowego nie wraca");
   const po = (id: number) => lista.find((w) => w.kolejka === "klient" && w.id === id)!;
-  assert.deepEqual([po(stara.id).poTerminie, po(stara.id).dzis, po(stara.id).czeka], [true, false, false]);
-  assert.deepEqual([po(nocna.id).dzis, po(nocna.id).poTerminie], [true, false]);
-  assert.deepEqual([po(jutro.id).czeka, po(jutro.id).dzis], [true, false]);
-  assert.equal(po(jutro.id).terminDo, "2026-09-26T22:30:00.000Z");
-  assert.equal(po(jutro.id).cel, "/obsluga/klient/jutro");
-  assert.equal(po(jutro.id).login, "jutro");
-  assert.equal(po(jutro.id).nowe, null);
-  assert.equal(po(druga.id).nowe, "Klient napisał 26.09 14:00");
-
-  assert.deepEqual(P.mojaLista(d, bob.id, odczyt).map((w) => w.kolejka), ["klient"], "cudzej sprawy nie ma");
+  assert.deepEqual(po(stara.id), {
+    kolejka: "klient", id: stara.id, opis: "stara: krok stara", terminDo: "2026-09-24T10:00:00.000Z",
+    poTerminie: true, prowadzi: "A. Lewandowska", cel: "/obsluga/klient/stara",
+  });
+  assert.deepEqual([po(nocna.id).poTerminie, po(dzis.id).poTerminie], [false, false], "dziś to nie po terminie");
+  assert.equal(po(cudza.id).prowadzi, "B. Nowak", "lista jest biura, nie osoby");
 });
 
-test("odczyty niczego nie zapisują: sprawa, odcisk, „Moje”", () => {
+test("lista terminów: przy równym terminie reklamacja przed krokiem, a cel prowadzi do źródła nowego", () => {
+  const d = db();
+  zamowienie("z-kl", "kl");
+  const s = P.ustawKrok("kl", { krok: "odpisać", krokDo: "2026-09-26T08:00:00.000Z", wersja: 0, odcisk: "" },
+    ala, za(-48), d);
+  const c = rozmowa("w-kl", "kl");
+  wiadomosc(c, "incoming", iso(-1), iso(-1));
+  const rek = sprawaAllegro("rekl", "CLAIM");
+  d.prepare("UPDATE reklamacja_klienta SET decyzja_do=? WHERE id=?").run("2026-09-26T08:00:00.000Z", rek);
+
+  const lista = P.sprawyZTerminem(d, TERAZ);
+  assert.deepEqual(lista.map((w) => `${w.kolejka}:${w.id}`), [`reklamacja:${rek}`, `klient:${s.id}`],
+    "termin Allegro stawia ktoś inny niż my");
+  assert.equal(lista[1].cel, `/obsluga/skrzynka/${c}`);
+});
+
+test("odczyty niczego nie zapisują: sprawa, odcisk, lista terminów", () => {
   zamowienie("z-1", "kl");
   const c = rozmowa("w-1", "kl");
   const s = zaloz("kl");
@@ -499,7 +487,7 @@ test("odczyty niczego nie zapisują: sprawa, odcisk, „Moje”", () => {
   const przed = zmiany();
   P.sprawaKlienta("kl", za(2), db());
   P.odciskTeraz("kl", db());
-  P.mojaLista(db(), ala.id, za(2));
+  P.sprawyZTerminem(db(), za(24 * 10));
   assert.equal(zmiany(), przed);
 });
 
@@ -526,7 +514,6 @@ test("obudzoną zakończoną kończy się znów jednym zapisem; bez nowego — d
   wiadomosc(c, "incoming", iso(2), iso(2));
   const obudzona = P.sprawaKlienta("kl", za(3), db())!;
   assert.equal(obudzona.nowe.length, 1);
-  assert.equal(P.mojaLista(db(), ala.id, za(3))[0]?.id, obudzona.id);
 
   /* Stary odcisk przegrywa także tu — ponowne zakończenie potwierdza nowe. */
   assert.throws(() => P.zakonczSprawe("kl", { wersja: obudzona.wersja, odcisk: s.odcisk }, ala, za(3), db()),
@@ -534,7 +521,6 @@ test("obudzoną zakończoną kończy się znów jednym zapisem; bez nowego — d
 
   const z = P.zakonczSprawe("kl", { wersja: obudzona.wersja, odcisk: obudzona.odcisk }, ala, za(3), db());
   assert.deepEqual([z.stan, z.nowe, z.wersja, z.zakonczonoAt], ["zakonczona", [], obudzona.wersja + 1, iso(3)]);
-  assert.deepEqual(P.mojaLista(db(), ala.id, za(3)), [], "zgaszone obudzenie schodzi z „Moje”");
   assert.deepEqual(JSON.parse(zdarzenia().at(-1)!.payload), { sprawa: s.id, ponownie: true,
     /* Klient napisał, więc automat w cieniu mówił „odpowiedz”, a człowiek zakończył. */
     automat: { rodzaj: "odpowiedz", termin: iso(3), wersja: "k1" } },
@@ -561,8 +547,6 @@ test("„Cofnij” oddaje sprawie nowe sprzed zakończenia, zamiast je potwierdz
   assert.deepEqual(z.nowe, [], "zakończenie potwierdza, co było widać");
   const w = P.wznowSprawe("kl", { wersja: z.wersja, odcisk: z.odcisk }, ala, za(2), db());
   assert.deepEqual([w.stan, w.nowe], ["w_toku", przed.nowe], "pomyłka i jej cofnięcie nie załatwiają klienta");
-  const [wiersz] = P.mojaLista(db(), ala.id, za(2));
-  assert.deepEqual([wiersz.kolejka, wiersz.nowe, wiersz.cel], ["klient", przed.nowe[0].tekst, `/obsluga/skrzynka/${c}`]);
 });
 
 test("„Przejmij” i „Cofnij” z ekranu sprzed wiadomości klienta to 409 bez zapisu", () => {
@@ -605,14 +589,13 @@ test("okno obudzenia: zakończona 29 dni temu budzi się, 31 dni temu — już n
     wiadomosc(rozmowa(`w-${login}`, login), "incoming", iso(-1), iso(-1));
     return s.id;
   };
-  const swieza = sprawa("swieza", 29);
+  sprawa("swieza", 29);
   sprawa("stara", 31);
 
   assert.equal(P.sprawaKlienta("swieza", TERAZ, db())!.nowe.length, 1);
   const stara = P.sprawaKlienta("stara", TERAZ, db())!;
   assert.deepEqual([stara.stan, stara.nowe], ["zakonczona", []],
-    "po miesiącu nowa wiadomość to nowa sprawa — profil i lista mówią to samo");
-  assert.deepEqual(P.mojaLista(db(), ala.id, TERAZ).map((w) => w.id), [swieza]);
+    "po miesiącu nowa wiadomość to nowa sprawa");
   /* Starej nie kończy się drugi raz — zaczyna się ją krokiem. */
   assert.throws(() => P.zakonczSprawe("stara", { wersja: stara.wersja, odcisk: stara.odcisk }, ala, TERAZ, db()),
     (e: unknown) => e instanceof P.KonfliktSprawy && e.message === "Sprawa nie jest w toku");
@@ -645,41 +628,23 @@ function odciskiPrzy(zrob: (d: ReturnType<typeof db>) => void): string[] {
   return loginy.sort();
 }
 
-test("„Moje” nie liczy odcisku zakończonej sprawie, przy której klient się nie ruszył", () => {
+test("lista terminów liczy odcisk tylko sprawom w toku z krokiem dziś albo po terminie", () => {
   const d = db();
-  const zakonczona = (login: string, dni = 2) => {
+  const krok = (login: string, krokDo: string) => {
     zamowienie(`z-${login}`, login);
-    const od = za(-24 * dni);
-    const s = zaloz(login, ala, od);
-    return P.zakonczSprawe(login, { wersja: s.wersja, odcisk: s.odcisk }, ala, od, d);
+    return P.ustawKrok(login, { krok: "odpisać", krokDo, wersja: 0, odcisk: "" }, ala, za(-72), d);
   };
-  zakonczona("cicha");
-  /* Wiadomość wstawiona PRZED zakończeniem — znana, sita nie przechodzi. */
-  const c = rozmowa("w-cicha", "cicha");
-  wiadomosc(c, "incoming", iso(-24 * 3), iso(-24 * 3));
-  zakonczona("zwrot");
-  zwrot("zwrot");
-  zakonczona("pisze");
-  wiadomosc(rozmowa("w-pisze", "pisze"), "incoming", iso(-1), iso(-1));
-  /* Rozmowa bez rozmówcy w wątku: do klienta prowadzi ją tylko numer
-     zamówienia — sito musi ją znaleźć tą samą drogą co profil. */
-  zakonczona("bezwatku");
-  const x = rozmowa("w-x", null);
-  d.prepare(`INSERT INTO message(conversation_id,channel_account_id,external_message_id,direction,body,
-      related_order_id,sent_at,created_at) VALUES (?,?,'m-x','incoming','treść','z-bezwatku',?,?)`)
-    .run(x, konto, iso(-1), iso(-1));
-  zakonczona("dawna", 31);
-  zwrot("dawna");
-  zamowienie("z-wtoku", "wtoku");
-  zaloz("wtoku");
+  krok("po", iso(-24));
+  krok("dzis", iso(2));
+  krok("jutro", iso(24));
+  const z = krok("zakonczona", iso(-24));
+  P.zakonczSprawe("zakonczona", { wersja: z.wersja, odcisk: z.odcisk }, ala, za(-48), d);
+  wiadomosc(rozmowa("w-z", "zakonczona"), "incoming", iso(-1), iso(-1));
 
-  let lista: ReturnType<typeof P.mojaLista> = [];
-  const liczone = odciskiPrzy((podglad) => { lista = P.mojaLista(podglad, ala.id, TERAZ); });
-  /* Bez powtórzeń: krok automatu pyta o konta loginu drugi raz, ale tylko
-     przy wierszach, które przeszły przez sito. */
-  assert.deepEqual([...new Set(liczone)], ["bezwatku", "pisze", "wtoku", "zwrot"],
-    "cicha i dawna nie przechodzą przez sito — odcisk się dla nich nie liczy");
-  assert.deepEqual(lista.map((w) => w.login).sort(), ["bezwatku", "pisze", "wtoku", "zwrot"]);
+  let lista: ReturnType<typeof P.sprawyZTerminem> = [];
+  const liczone = odciskiPrzy((podglad) => { lista = P.sprawyZTerminem(podglad, TERAZ); });
+  assert.deepEqual(liczone, ["dzis", "po"], "krok za dobę i zakończona nie przechodzą przez sito daty");
+  assert.deepEqual(lista.map((w) => w.opis).sort(), ["dzis: odpisać", "po: odpisać"]);
 });
 
 test("znacznik bez strefy to UTC, jak w SQLite — próg obudzenia nie zależy od strefy maszyny", () => {
@@ -693,7 +658,6 @@ test("znacznik bez strefy to UTC, jak w SQLite — próg obudzenia nie zależy o
     wiadomosc(rozmowa("w-po", "po"), "incoming", "2026-09-26 10:30:00", "2026-09-26 10:30:00");
     const po = P.sprawaKlienta("po", za(1), db())!;
     assert.deepEqual(po.nowe.map((n) => [n.tekst, n.at]), [["Klient napisał 26.09 12:30", "2026-09-26T10:30:00.000Z"]]);
-    assert.deepEqual(P.mojaLista(db(), ala.id, za(1)).filter((w) => w.nowe).map((w) => w.login), ["po"]);
 
     /* São Paulo: tu `Date.parse` przesunąłby 09:30 o trzy godziny naprzód,
        za ruch agenta — i wiadomość sprzed ruchu obudziłaby sprawę fałszywie. */

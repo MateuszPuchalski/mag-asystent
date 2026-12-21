@@ -3,9 +3,11 @@ rodzaj: minor
 tytul: mniej w panelu — usunięte funkcje pracy ręcznej, które przejmuje agent
 ---
 
-**Ekran startowy bez „Moje" i „Wzmianek".** Obsługę prowadzi agent, a człowiek
-zatwierdza, więc z panelu znikają też obecność przy rozmowie, znak
-prowadzącego i dialog przejęcia rozmowy.
+**Ekran startowy bez „Moje" i „Wzmianek", za to z „Terminami".** Na górze
+stoją sprawy klientów i reklamacje, którym dziś mija albo minął termin,
+niezależnie od prowadzącego. Obsługę prowadzi agent, a człowiek zatwierdza,
+więc z panelu znikają też obecność przy rozmowie, znak prowadzącego i dialog
+przejęcia rozmowy.
 
 **Odpowiedź w cudzej rozmowie przechodzi.** Wysyłka nie odbija się już od
 tego, że rozmowę prowadzi ktoś inny. Konflikt świeżości zostaje.

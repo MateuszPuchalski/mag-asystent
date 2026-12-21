@@ -3,14 +3,14 @@ import { Link } from "react-router-dom";
 import {
   AlertTriangle, Barcode, ChevronRight, CircleCheck, Inbox, ListChecks, MessageSquareReply,
   FlaskConical, Package, PackageSearch, PlugZap, ShieldQuestion, Truck, Undo2,
-  ClipboardList, PackageX, ExternalLink,
+  ClipboardList, PackageX, ExternalLink, CalendarClock,
 } from "lucide-react";
 import {
-  useDoDecyzji, useKlientPowiadomiony, type AkcjaDecyzji, type Obszar, type PozycjaDecyzji, type ZrodloDecyzji,
+  useDoDecyzji, useKlientPowiadomiony, useTerminy, type AkcjaDecyzji, type Obszar, type PozycjaDecyzji, type ZrodloDecyzji,
 } from "../api/decyzje";
 import { useSledzDosylkeZwrotu } from "../api/zwroty";
-import type { DosylkaZalozona } from "../api/typy";
-import { Blad, FiltrSegmentowy, Karta, NaglowekSekcji, Przycisk, Pusto, wiek } from "../ui";
+import type { DosylkaZalozona, SprawaZTerminem } from "../api/typy";
+import { Blad, FiltrSegmentowy, Karta, NaglowekSekcji, Przycisk, Pusto, czas, kiedy, wiek } from "../ui";
 
 /* ── DO DECYZJI — ekran startowy biura ─────────────────────────────────────
    Cel biura z `docs/obsluga-klienta.md` §7: rozstrzyga to, czego hala nie
@@ -214,10 +214,62 @@ function WierszBraku({ p, akcja, onZalozona }: {
   </li>;
 }
 
+/* ── TERMINY ─────────────────────────────────────────────────────────────
+   Sprawy z terminem dziś albo po terminie, dla całego biura naraz. Termin,
+   którego nikt nie widzi, mija po cichu, a osobnego ekranu „Moje” już nie
+   ma. Stoją nad decyzjami, bo termin nie czeka, a decyzja czeka.
+
+   PUSTA LISTA NIE RYSUJE NIC. „Brak terminów” stałby codziennie i oko
+   nauczyłoby się go omijać. Błąd zapytania rysuje się jednak zawsze: brak
+   danych to nie „nic nie mija”.
+
+   Kolejność i granica „po terminie” są serwera, jak przy decyzjach. */
+const KOLEJKI: Record<SprawaZTerminem["kolejka"], string> = {
+  klient: "Sprawa klienta", reklamacja: "Reklamacja",
+};
+
+function Termin({ s }: { s: SprawaZTerminem }) {
+  /* Czerwień tylko po terminie, jak w pastylce wieku. Słowo stoi obok
+     barwy, bo samej barwy czytnik ekranu nie przeczyta. */
+  return <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-bold tabular-nums ${
+    s.poTerminie ? "bg-red-100 text-ranga-zle" : "bg-slate-100 text-slate-600"}`}
+    title={czas(s.terminDo)}>
+    {s.poTerminie ? `po terminie · ${kiedy(s.terminDo)}` : `dziś ${kiedy(s.terminDo)}`}</span>;
+}
+
+function Terminy() {
+  const dane = useTerminy();
+  const sprawy = dane.data?.sprawy ?? [];
+  if (dane.error && !dane.data) {
+    return <Karta className="overflow-hidden p-0" role="region" aria-label="Terminy">
+      <Blad>Terminów nie wczytano — {(dane.error as Error).message}</Blad>
+    </Karta>;
+  }
+  if (sprawy.length === 0) return null;
+  return <Karta className="overflow-hidden p-0" role="region" aria-label="Terminy">
+    <div className="border-b border-slate-200 bg-slate-50 px-4 py-2">
+      <NaglowekSekcji jako="h3" ikona={<CalendarClock size={14} />}>
+        Terminy · {sprawy.length}</NaglowekSekcji>
+    </div>
+    <ul className="py-1.5">{sprawy.map((s) => <li key={`${s.kolejka}:${s.id}`}>
+      <Link to={s.cel} className="flex items-center gap-3 px-4 py-1.5 hover:bg-slate-50">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm">{s.opis}</span>
+          <span className="block text-xs text-slate-600">
+            {KOLEJKI[s.kolejka]} · {s.prowadzi ? `prowadzi ${s.prowadzi}` : "nikt nie prowadzi"}</span>
+        </span>
+        <Termin s={s} />
+        <ChevronRight size={18} className="shrink-0 text-slate-600" aria-hidden />
+      </Link>
+    </li>)}</ul>
+  </Karta>;
+}
+
 /* ── JEDNA LISTA „DO ZROBIENIA" ─────────────────────────────────────────────
-   Ekran odpowiada na jedno pytanie: co czeka na decyzję biura. Spraw
-   prowadzonych i wzmianek tu nie ma, bo pracę na sprawach prowadzi agent,
-   a człowiek rozstrzyga to, czego agent rozstrzygnąć nie może.
+   Ekran odpowiada na jedno pytanie: co czeka na biuro. Spraw prowadzonych
+   i wzmianek tu nie ma, bo pracę na sprawach prowadzi agent, a człowiek
+   rozstrzyga to, czego agent rozstrzygnąć nie może. Wyjątkiem są terminy
+   dziś i po terminie: tych agent nie przesunie za człowieka.
 
    TO JEST ODCZYT, nie kolejna kolejka. Wiersz prowadzi na ekran, gdzie
    sprawę się załatwia; wspólnego statusu nie ma. */
@@ -246,6 +298,7 @@ export function DoDecyzji() {
      nad nim. Nagłówek sekcji bierze `NaglowekSekcji` i licznik po kropce,
      jak „Zawartość · 4" w koszu. */
   return <div className="space-y-4 lg:h-full lg:overflow-y-auto">
+    <Terminy />
     <Karta className="overflow-hidden p-0" role="region" aria-label="Do decyzji biura">
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2">
         <NaglowekSekcji jako="h3" ikona={<ListChecks size={14} />} className="mr-auto">

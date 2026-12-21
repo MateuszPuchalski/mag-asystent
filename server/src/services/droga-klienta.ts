@@ -1,8 +1,7 @@
 import { db as defaultDb, type Db } from "../db/db.js";
 import { sprawaOtwarta } from "./statusy-spraw.js";
-import { statusRozmowy } from "./conversations.js";
 import { opisPomylki } from "./pomylki.js";
-import type { KrokAutomatu } from "./krok-automatu.js";
+import { chwilaUtc, dataLokalna } from "../czas.js";
 
 /* ── Droga klienta przez kolejki (`docs/obsluga-klienta-calosc.md`) ───
    Panel prowadzi TRZY kolejki: skrzynkę, zwroty i reklamacje. Nowe sprawy
@@ -285,111 +284,67 @@ export function kontekstZwrotu(
   return { sprawy: sprawyZakupu(database, konto, zam), droga: drogaZakupu(database, konto, zam) };
 }
 
-/** Jedna pozycja listy „Moje" — z której kolejki i co to za sprawa. */
-export interface MojaSprawa {
-  /* Dwie kolejki, nie trzy: zwrot nie ma prowadzącego. Powód
-     stoi przy zapytaniach w `mojeSprawy`.
+/** Jedna pozycja listy terminów biura — z której kolejki i co to za sprawa. */
+export interface SprawaZTerminem {
+  /* Dwie kolejki, bo termin mają tylko te dwie. Rozmowa go nie ma, a zwrot
+     przechodzi przez biuro jako kolejka decyzji, nie jako czyjaś sprawa.
 
-     `klient` to sprawa klienta (S6) — nie kolejka, tylko nasz
-     następny krok przy kliencie. Wiersze dokłada `mojaLista`
+     `klient` to sprawa klienta (S6) — nie kolejka, tylko nasz następny krok
+     przy kliencie. Wiersze dokłada `sprawyZTerminem`
      w `prowadzenie-klienta.ts`; ten plik zna wyłącznie TYP, bo import
      w drugą stronę zamknąłby cykl (`statusy-spraw.ts`). */
-  kolejka: "rozmowa" | "reklamacja" | "klient";
+  kolejka: "reklamacja" | "klient";
   id: number;
-  /** Zdanie na wiersz: temat rozmowy, numer zwrotu albo temat sprawy. */
+  /** Zdanie na wiersz: temat reklamacji albo login z krokiem sprawy. */
   opis: string;
-  /** Ostatni ruch przy sprawie — zegar opisowy, nie termin. */
-  at: string;
-  /** Termin z Allegro albo ustawowy; `null` przy rozmowie. Przy
-   *  sprawie klienta — termin kroku, gdy sprawa jest w toku. */
-  terminDo: string | null;
-  /* Pola niżej niesie WYŁĄCZNIE wiersz `klient`. Wiersz kolejki prowadzi na
-     ekran swojej kolejki po `id`, a sprawa klienta — tam, gdzie klient się
-     ruszył (źródło najnowszego zdarzenia), albo na jego profil. */
-  /** Adres w panelu; przy sprawie klienta źródło najnowszego zdarzenia albo profil. */
-  cel?: string;
-  login?: string;
-  /** Krok na przyszłość — na liście, ale nie woła o ruch dziś. */
-  czeka?: boolean;
-  poTerminie?: boolean;
-  dzis?: boolean;
-  /** Zdanie najnowszego zdarzenia po stronie klienta; `null`, gdy nic nowego. */
-  nowe?: string | null;
-  /** Stan najważniejszej dosyłki sprawy: kłopot, brak numeru, w drodze,
-   *  doręczona — zdaniem z serwera; `null`, gdy sprawa dosyłki nie ma. */
-  dosylka?: string | null;
-  /** Następny krok automatu w trybie cienia; tylko przy wierszu `klient`. */
-  krokAutomatu?: KrokAutomatu;
+  /** Termin z Allegro albo ustawowy; przy sprawie klienta — termin kroku. */
+  terminDo: string;
+  poTerminie: boolean;
+  /** Imię prowadzącego; `null`, gdy nikt sprawy nie wziął. */
+  prowadzi: string | null;
+  /** Adres w panelu: ekran reklamacji albo, przy sprawie klienta, źródło
+   *  najnowszego zdarzenia lub profil. */
+  cel: string;
 }
 
 /**
- * Wszystko, co prowadzi jedna osoba — kolejki jedną listą (S4 spoiwa).
- * Sprawy klienta (S6) dokłada do niej `mojaLista`
- * w `prowadzenie-klienta.ts`. Ekranu „Moje” nie ma, a obie funkcje zostają
- * bez trasy celowo: właściciel ma zdecydować, gdzie pokazać sprawy
- * z mijającym terminem.
+ * Reklamacje z terminem, które wołają o ruch DZIŚ: termin wypada do końca
+ * dzisiejszej doby lokalnej magazynu albo już minął. Bez filtra osoby, bo
+ * obsługę prowadzi agent, a człowiek zatwierdza — biuro patrzy na jedną
+ * listę, nie na swoje sito.
  *
- * ODCZYT Z DWÓCH ZAPYTAŃ, nie piąta kolejka i nie nowa tabela. Kliknięcie
- * prowadzi na ekran właściwy dla rodzaju sprawy, bo to tam stoją jej bramki.
- * Wspólny ekran roboczy nad kolejkami byłby piątą kolejką z własnym statusem.
+ * Tylko `CLAIM`: wiersze dawnych dyskusji zostały w tabeli i nie są sprawą.
+ * Zakończoną rozstrzyga `sprawaOtwarta`, ta sama reguła co na ekranie
+ * reklamacji, bo status z Allegro bywa nowy, a nieznany znaczy „otwarta”.
  *
- * KAŻDA KOLEJKA MA WŁASNE POJĘCIE WŁAŚCICIELA i to nie jest niedoróbka.
- * Rozmowa ma `assigned_user_id` — przydział, bo odpowiada jedna osoba. Sprawa
- * posprzedażowa i zwrot mają `prowadzi_user_id` — ZNACZNIK, nie zamek.
- * Sprowadzenie obu do jednej kolumny skasowałoby tę różnicę w miejscu,
- * w którym jest ona całą treścią.
+ * DOBA LOKALNA na wejściu, CHWILA przy „po terminie”. Termin Allegro to
+ * godzina, nie dzień: werdykt do 12:00 o 13:00 jest już spóźniony, choć
+ * doba jeszcze trwa. Wejście po dobie, bo termin o 23:00 też trzeba
+ * załatwić dziś, póki biuro jest w pracy.
  *
- * KOLEJNOŚĆ MA DWA PIĘTRA, nie jedno pole. Najpierw sprawy z TERMINEM, wedle
- * terminu; potem reszta, wedle ostatniego ruchu. Jedno pole na oba zegary
- * ustawiłoby sprawę ruszoną wczoraj nad sprawą, której termin mija jutro.
- * Zegar rządzi kolejnością pracy, ale wyłącznie tam, gdzie zegar jest.
+ * CZYSTY ODCZYT: jedno zapytanie, zero zapisu.
  */
-export function mojeSprawy(
-  database: Db = defaultDb(), userId: number,
-): MojaSprawa[] {
-  const lista: MojaSprawa[] = [];
-
+export function reklamacjeZTerminem(
+  database: Db = defaultDb(), teraz = new Date(),
+): SprawaZTerminem[] {
+  const dzis = dataLokalna(teraz.toISOString());
+  const lista: SprawaZTerminem[] = [];
   for (const w of database.prepare(`
-    SELECT id, subject, updated_at FROM conversation
-     WHERE assigned_user_id = ?
-       AND status NOT IN ('resolved','closed','spam')`).all(userId) as Wiersz[]) {
-    /* Zakończenie liczy się też SAMO, przy odczycie:
-       podziękowanie, dwa dni ciszy, wątek zamknięty w Allegro. Kolumna tego
-       nie zna, więc filtr SQL zostaje tylko wstępnym sitem — rozstrzyga ta
-       sama reguła, co w skrzynce. */
-    if (statusRozmowy(database, Number(w.id)) === "resolved") continue;
-    lista.push({
-      kolejka: "rozmowa", id: Number(w.id),
-      opis: tekst(w.subject) ?? "Rozmowa bez tematu",
-      at: String(w.updated_at), terminDo: null,
-    });
-  }
-
-  for (const w of database.prepare(`
-    SELECT id, reference_number, temat, decyzja_do, otwarto_at,
-           ostatnia_wiadomosc_at, status_allegro
+    SELECT id, reference_number, temat, decyzja_do, prowadzi, status_allegro
       FROM reklamacja_klienta
-     WHERE typ = 'CLAIM' AND prowadzi_user_id = ?`).all(userId) as Wiersz[]) {
+     WHERE typ = 'CLAIM' AND decyzja_do IS NOT NULL`).all() as Wiersz[]) {
     if (!sprawaOtwarta(tekst(w.status_allegro))) continue;
     const termin = tekst(w.decyzja_do);
+    if (!termin || dataLokalna(termin) > dzis) continue;
     lista.push({
       kolejka: "reklamacja",
       id: Number(w.id),
       opis: tekst(w.temat) ?? tekst(w.reference_number) ?? "Sprawa bez tematu",
-      at: tekst(w.ostatnia_wiadomosc_at) ?? String(w.otwarto_at),
       terminDo: termin,
+      poTerminie: chwilaUtc(termin) < teraz.getTime(),
+      prowadzi: tekst(w.prowadzi),
+      cel: `/obsluga/reklamacje/${Number(w.id)}`,
     });
   }
-
-  /* ZWROTÓW TU NIE MA, decyzją właściciela: zwrot przechodzi przez biuro
-     jako KOLEJKA DECYZJI, nie jako czyjaś sprawa. Kolumn `prowadzi_*` nikt
-     nie pisze, więc lista z nich byłaby pusta albo pokazywała stare
-     przydziały. */
-
-  return lista.sort((a, b) => {
-    if (a.terminDo && b.terminDo) return a.terminDo.localeCompare(b.terminDo);
-    if (a.terminDo) return -1;
-    if (b.terminDo) return 1;
-    return a.at.localeCompare(b.at);
-  });
+  return lista.sort((a, b) => chwilaUtc(a.terminDo) - chwilaUtc(b.terminDo));
 }

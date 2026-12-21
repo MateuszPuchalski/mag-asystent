@@ -5,13 +5,15 @@ import { nowyKlientZapytan } from "./klient-zapytan";
    Rozstrzygnięty zwrot nie ma prawa wisieć w „Do zrobienia" przez pół minuty.
    Test składa TEN SAM klient, co panel, i sprawdza skutek, nie listę kluczy. */
 describe("klient zapytań panelu", () => {
-  it("udana mutacja unieważnia „Do zrobienia” i rozmowę; nieudana — nie", async () => {
+  it("udana mutacja unieważnia „Do zrobienia”, terminy i rozmowę; nieudana — nie", async () => {
     const qc = nowyKlientZapytan();
     qc.setQueryData(["do-decyzji"], { pozycje: [] });
+    qc.setQueryData(["terminy"], { sprawy: [] });
     qc.setQueryData(["rozmowa", 7], { id: 7 });
     qc.setQueryData(["zwroty", "kolejka"], []);
     await qc.getMutationCache().build(qc, { mutationFn: async () => "ok" }).execute(undefined);
     expect(qc.getQueryState(["do-decyzji"])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(["terminy"])?.isInvalidated).toBe(true);
     expect(qc.getQueryState(["rozmowa", 7])?.isInvalidated).toBe(true);
     expect(qc.getQueryState(["zwroty", "kolejka"])?.isInvalidated).toBe(false);
 

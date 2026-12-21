@@ -10,7 +10,7 @@ import { useJa } from "./api/rozmowy";
 import { BrakDostepu } from "./ekrany/BrakDostepu";
 import { EtykietaInstancji } from "./stan/Instancja";
 import { PlakietkaSpoznien } from "./stan/Spoznione";
-import { useDoDecyzji } from "./api/decyzje";
+import { useDoDecyzji, useTerminy } from "./api/decyzje";
 import { Logowanie } from "./ekrany/Logowanie";
 import { Skrzynka } from "./ekrany/Skrzynka";
 import { Zwroty } from "./ekrany/Zwroty";
@@ -93,10 +93,15 @@ function Licznik({ liczba, opis }: { liczba: number; opis: string }) {
 }
 
 /* Sprawa czekająca na biuro widoczna z każdego ekranu, a nie dopiero
-   po wejściu na „Do zrobienia". */
+   po wejściu na „Do zrobienia". Sprawy z terminem dziś albo po terminie
+   liczą się razem z decyzjami, bo stoją na tym samym ekranie, a termin
+   mija tak samo po cichu jak decyzja. */
 function LicznikDoZrobienia() {
   const decyzje = useDoDecyzji().data?.liczniki.wszystko ?? 0;
-  return <Licznik liczba={decyzje} opis={`do zrobienia: ${decyzje} do decyzji`} />;
+  const terminy = useTerminy().data?.sprawy.length ?? 0;
+  const opis = terminy ? `do zrobienia: ${decyzje} do decyzji, ${terminy} z terminem`
+    : `do zrobienia: ${decyzje} do decyzji`;
+  return <Licznik liczba={decyzje + terminy} opis={opis} />;
 }
 
 /* Pomyłka założona sama przy odmowie wypłaty czeka na imiona z hali.

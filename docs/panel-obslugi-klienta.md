@@ -1013,7 +1013,15 @@ wprost.
 **Jedna lista „Do zrobienia”.** Trzy zakładki odpowiadały na pytanie „co
 teraz”. Ekran startowy niesie dziś jedną z nich: decyzje biura. Wzmianki
 i moje sprawy usunięto (@wydanie), bo obsługę prowadzi agent, a człowiek
-zatwierdza. Gdzie stanie lista spraw z terminem, zdecyduje właściciel.
+zatwierdza.
+
+**Terminy nad decyzjami (@wydanie).** Sprawy z terminem dziś albo po
+terminie stoją na górze ekranu startowego, jedną listą dla całego biura.
+Wiersz niesie opis, termin i to, kto prowadzi, a prowadzi tam, gdzie
+sprawę się załatwia. Po terminie świeci czerwienią i słowem, dziś zostaje
+zwykłe. Pusta lista nie rysuje nic, a błąd zapytania rysuje się zawsze.
+Licznik zakładki liczy decyzje razem z terminami. Listę liczy
+`GET /api/obsluga/terminy`.
 
 **Szukanie Ctrl+K** (`services/szukaj-wszedzie.ts`). Mostem między bytami
 jest numer zamówienia, jak w `droga-klienta.ts`. Login kupującego trafia
@@ -1369,7 +1377,7 @@ Agent przy szkicu tylko weryfikuje, więc zostaje pięć warstw:
   model i twierdzenia spoza bazy, każde z cichym źródłem. Szkic w całości
   z bazy nie rysuje jej wcale.
 - **„Skąd to wiem” zawsze zwinięte**, z liczbą twierdzeń spoza bazy
-  w podpisie. Dopytanie zostaje zwiniętą linią pod nim.
+  w podpisie.
 - **Pasek działań bez licznika.** Licznik znaków staje dopiero przy progu,
   bo dopiero tam zmienia decyzję. „Wyślij bez zmian” zostaje tarciem, bez
   plakietki z liczbą, którą lista mówi tuż wyżej.
@@ -1378,8 +1386,8 @@ Druga runda, też słowami właściciela: „uprość tak, że panel po lewej, p
 po prawej, usuń, co jest niepotrzebne”. O dopytaniu powiedział: „Dopytaj
 Copilota jest sygnałem, że agent nie zrozumiał, czego oczekuje klient”.
 
-- **Źródła i dopytanie to dwa ciche odnośniki w jednym rzędzie.** Dopytanie
-  jest wyjątkiem, więc nie ma ramki ani zaproszenia przy każdym szkicu.
+- **Źródła to cichy odnośnik pod szkicem.** Dopytanie Copilota odeszło.
+  Agent, który nie rozumie klienta, mówi to w uwadze dla agenta.
 - **Lista rozmów ma jedną kolejność**: PILNE, potem najdłużej czekające.
   Przełącznik „od najnowszych” odszedł, a pole szukania dostało cały rząd.
 - **Kolumna kontekstu nie mówi o normie.** Numer oferty schodzi do dymku.
@@ -1390,7 +1398,7 @@ Copilota jest sygnałem, że agent nie zrozumiał, czego oczekuje klient”.
 razu uczymy agenta, czy odpowiada dobrze, czy źle. Chciał też uwagi, czy
 szkic pominął okazję do zaproponowania produktu. Usług nie sprzedajemy.
 
-- **Trzeci cichy odnośnik pod szkicem.** „Ocena dla agenta” ma trzy
+- **Drugi cichy odnośnik pod szkicem.** „Ocena dla agenta” ma trzy
   przełączniki: pominięta okazja do sprzedaży, błąd w faktach i zły ton.
   Do tego zwykłe pole komentarza, które wystarcza też samo, i jawny zapis.
 - **Uwaga wraca jako lekcja.** Szkice tej samej kategorii dostają pięć

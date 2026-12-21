@@ -1888,3 +1888,23 @@ export type WynikTowaruWerdyktu =
   | { pominiety: string }
   | { blad: string }
   | { konflikt: SzczegolyWysylki & { error?: string } };
+
+/* ── Terminy biura ───────────────────────────────────────────────────────
+   Sprawy z terminem dziś albo po terminie, z `GET /api/obsluga/terminy`.
+   Jedna lista dla całego biura, bez podziału na „moje": ekran „Moje”
+   odszedł, a termin, którego nikt nie widzi, mija po cichu. Kolejność
+   i to, co jest „po terminie”, liczy serwer, żeby dwie strefy czasu nie
+   rozjechały granicy dnia. */
+export type KolejkaTerminu = "klient" | "reklamacja";
+
+export interface SprawaZTerminem {
+  kolejka: KolejkaTerminu;
+  id: number;
+  opis: string;
+  terminDo: string;
+  poTerminie: boolean;
+  /** Kto prowadzi sprawę; `null`, gdy nikt jej nie wziął. */
+  prowadzi: string | null;
+  /** Adres w panelu, gdzie sprawę się załatwia. */
+  cel: string;
+}
