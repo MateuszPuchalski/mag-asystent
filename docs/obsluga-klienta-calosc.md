@@ -284,7 +284,7 @@ tydzień. Trzecia to udział numerów dosyłki wpisanych ręką
 (`klient_dosylka_numer` wobec `klient_dosylka_wykryta`). Czwarta to czas od
 odmowy do numeru. Liczy się je bez osi osobowej, a dziś nie liczy ich nic.
 
-**Następny krok automatu w cieniu (@wydanie).** Automat mówi, jaki krok
+**Następny krok automatu w cieniu (0.653.0).** Automat mówi, jaki krok
 postawiłby sam, patrząc na wszystkie kolejki klienta naraz. Nic nie zapisuje
 i nic nie wysyła, a krok dalej stawia człowiek. Regułę niesie
 `services/krok-automatu.ts`, a fakty czyta z istniejących dróg kolejek.
