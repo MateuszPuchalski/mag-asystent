@@ -324,10 +324,21 @@ export interface Porownanie {
 }
 
 /**
- * Różnica na PARACH spraw: ta sama wiadomość w obu przebiegach. Para usuwa
- * z porównania trudność samej sprawy, więc przedział jest węższy niż
- * z dwóch osobnych trafności przy tej samej liczbie wywołań.
+ * Średnia różnica z przedziałem 95 % z listy różnic na PARACH spraw (ta sama
+ * sprawa w obu przebiegach). Para usuwa z porównania trudność samej sprawy,
+ * więc przedział jest węższy niż z dwóch osobnych trafności przy tej samej
+ * liczbie wywołań. Wspólna dla zestawu klasyfikatora i evala szkiców, żeby
+ * „ponad szum" znaczyło w obu to samo.
  */
+export function przedzialRoznic(d: readonly number[]): PorownanieCzesci | null {
+  if (d.length < 2) return null;
+  const sr = d.reduce((p, x) => p + x, 0) / d.length;
+  const sd = Math.sqrt(d.reduce((p, x) => p + (x - sr) ** 2, 0) / (d.length - 1));
+  const pol = 1.96 * sd / Math.sqrt(d.length);
+  const r = (x: number) => Number(x.toFixed(3));
+  return { par: d.length, roznica: r(sr), dolna: r(sr - pol), gorna: r(sr + pol) };
+}
+
 function roznicaCzesci(a: WynikKlasyfikatora, b: WynikKlasyfikatora, czesc: Czesc): PorownanieCzesci | null {
   const zA = new Map(a.sprawy.filter((s) => s.czesc === czesc && !s.pominieta)
     .map((s) => [s.messageId, wynikSprawy(s)]));
@@ -338,12 +349,7 @@ function roznicaCzesci(a: WynikKlasyfikatora, b: WynikKlasyfikatora, czesc: Czes
     const y = wynikSprawy(s);
     if (x != null && y != null) d.push(y - x);
   }
-  if (d.length < 2) return null;
-  const sr = d.reduce((p, x) => p + x, 0) / d.length;
-  const sd = Math.sqrt(d.reduce((p, x) => p + (x - sr) ** 2, 0) / (d.length - 1));
-  const pol = 1.96 * sd / Math.sqrt(d.length);
-  const r = (x: number) => Number(x.toFixed(3));
-  return { par: d.length, roznica: r(sr), dolna: r(sr - pol), gorna: r(sr + pol) };
+  return przedzialRoznic(d);
 }
 
 /**
@@ -352,6 +358,30 @@ function roznicaCzesci(a: WynikKlasyfikatora, b: WynikKlasyfikatora, czesc: Czes
  * sprawdzianu to przeuczenie i też ją cofa; poprawa obu zostaje. Reszta to
  * szum: zmiana mniejsza niż to, co przebieg potrafi odróżnić od przypadku.
  */
+export function werdyktPorownania(
+  nauka: PorownanieCzesci | null, sprawdzian: PorownanieCzesci | null,
+): { werdykt: Werdykt; powod: string } {
+  const lepiej = (c: PorownanieCzesci | null) => !!c && c.dolna > 0;
+  const gorzej = (c: PorownanieCzesci | null) => !!c && c.gorna < 0;
+  if (gorzej(nauka) || gorzej(sprawdzian)) {
+    return { werdykt: "regres", powod: "Wynik spadł ponad szum. Cofnij poprawkę." };
+  }
+  if (lepiej(nauka) && lepiej(sprawdzian)) {
+    return { werdykt: "zostaw", powod: "Nauka i sprawdzian poprawiły się ponad szum. Poprawka zostaje." };
+  }
+  if (lepiej(nauka)) {
+    return {
+      werdykt: "przeuczenie",
+      powod: "Nauka się poprawiła, a sprawdzian nie. Poprawka pasuje do znanych spraw. Cofnij ją.",
+    };
+  }
+  return {
+    werdykt: "szum",
+    powod: "Różnica mieści się w szumie. Nie scalaj tego jako poprawy. "
+      + "Przy tańszym wariancie to dobra wiadomość: taniej, bez straty, której da się dowieść.",
+  };
+}
+
 export function porownaj(bazowy: WynikKlasyfikatora, nowy: WynikKlasyfikatora): Porownanie {
   if (bazowy.ziarno !== nowy.ziarno) {
     throw new Error(`Różne ziarna (${bazowy.ziarno} i ${nowy.ziarno}) dają różne sprawdziany. `
@@ -366,26 +396,7 @@ export function porownaj(bazowy: WynikKlasyfikatora, nowy: WynikKlasyfikatora): 
   const a = naSprawe(bazowy);
   const b = naSprawe(nowy);
   const usdNaSprawe = a === null || b === null ? null : Number((b - a).toFixed(6));
-
-  const lepiej = (c: PorownanieCzesci | null) => !!c && c.dolna > 0;
-  const gorzej = (c: PorownanieCzesci | null) => !!c && c.gorna < 0;
-  let werdykt: Werdykt;
-  let powod: string;
-  if (gorzej(nauka) || gorzej(sprawdzian)) {
-    werdykt = "regres";
-    powod = "Wynik spadł ponad szum. Cofnij poprawkę.";
-  } else if (lepiej(nauka) && lepiej(sprawdzian)) {
-    werdykt = "zostaw";
-    powod = "Nauka i sprawdzian poprawiły się ponad szum. Poprawka zostaje.";
-  } else if (lepiej(nauka)) {
-    werdykt = "przeuczenie";
-    powod = "Nauka się poprawiła, a sprawdzian nie. Poprawka pasuje do znanych spraw. Cofnij ją.";
-  } else {
-    werdykt = "szum";
-    powod = "Różnica mieści się w szumie. Nie scalaj tego jako poprawy. "
-      + "Przy tańszym wariancie to dobra wiadomość: taniej, bez straty, której da się dowieść.";
-  }
-  return { nauka, sprawdzian, usdNaSprawe, werdykt, powod };
+  return { nauka, sprawdzian, usdNaSprawe, ...werdyktPorownania(nauka, sprawdzian) };
 }
 
 /* ── Raporty ─────────────────────────────────────────────────────────────── */
