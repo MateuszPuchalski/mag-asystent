@@ -24,31 +24,11 @@ import { useNoweKlucze } from "./Ruch";
    Znacznik „po terminie" na wierszu liczy SERWER (`poTerminie`). */
 type Kubelek = "doOdpowiedzi" | "nieprzypisane" | "moje" | "oczekujace" | "zakonczone" | "wszystkie";
 
-/* ── Kolejność listy ─────────────────────────────────────────────────────────
-   Domyślna zostaje po serwerze: PILNE, potem najdłużej czekające pytanie —
-   decyzja właściciela i odpowiedź na pytanie „za co się wziąć".
-   „Od najnowszych" odpowiada na INNE pytanie — „co właśnie przyszło" — i jest
-   przełącznikiem, nie nową regułą, tym samym wzorem co data nadania przy
-   zwrotach. PILNE zostaje na górze w obu porządkach: flaga ręczna przebija
-   automat, bez względu na to, który automat wybrano. Wybór pamięta
-   przeglądarka, bo kolejność to nawyk stanowiska, nie decyzja na jedno
-   otwarcie ekranu. */
-type Porzadek = "czekanie" | "najnowsze";
-const KLUCZ_PORZADKU = "wertis.kolejka.porzadek";
-
-function zapamietanyPorzadek(): Porzadek {
-  try {
-    return localStorage.getItem(KLUCZ_PORZADKU) === "najnowsze" ? "najnowsze" : "czekanie";
-  } catch { return "czekanie"; }
-}
-
-/** Kolejność dla „od najnowszych": PILNE przed resztą, potem ostatnia wiadomość malejąco. */
-export function odNajnowszych(rozmowy: Rozmowa[]): Rozmowa[] {
-  return [...rozmowy].sort((a, b) =>
-    Number(b.priorytet === "pilny") - Number(a.priorytet === "pilny")
-    || b.ostatniaWiadomoscAt.localeCompare(a.ostatniaWiadomoscAt)
-    || b.id - a.id);
-}
+/* ── JEDNA KOLEJNOŚĆ: NAJDŁUŻEJ CZEKAJĄCE ────────────────────────────────────
+   Lista stoi w kolejności serwera: PILNE, potem najdłużej czekające.
+   Przełącznik „od najnowszych” odszedł decyzją właściciela („usuń, co jest
+   niepotrzebne”). Człowiek bierze to, czego automat nie załatwił, i bierze
+   od najstarszego, więc drugi porządek był wyborem bez zastosowania. */
 
 /** Kubełki przeglądania, nie pracy — pod „Więcej". */
 const POD_WIECEJ: ReadonlyArray<Kubelek> = ["oczekujace", "zakonczone", "wszystkie"];
@@ -180,14 +160,8 @@ export function Kolejka({ rozmowy, stan, copilot, klasyfikacja, onRozpoznaj = ()
      Filtr liczy się W PAMIĘCI EKRANU, bez debounce'u i bez ruchu do serwera —
      lista i tak przyjeżdża w całości, ten sam wzorzec co przy kubełkach. */
   const [fraza, setFraza] = useState("");
-  const [porzadek, setPorzadek] = useState<Porzadek>(zapamietanyPorzadek);
-  const ustawPorzadek = (p: Porzadek) => {
-    setPorzadek(p);
-    try { localStorage.setItem(KLUCZ_PORZADKU, p); } catch { /* prywatne okno — wybór na jedno otwarcie */ }
-  };
   const szukane = fraza.trim().toLowerCase();
-  const uporzadkowane = porzadek === "najnowsze" ? odNajnowszych(rozmowy) : rozmowy;
-  const wKubelkuTeraz = uporzadkowane.filter((r) => wKubelku(r, kubelek, mojeId));
+  const wKubelkuTeraz = rozmowy.filter((r) => wKubelku(r, kubelek, mojeId));
   /* Szukamy po LOGINIE i po TREŚCI. Login, bo tak się wraca do znanej sprawy;
      treść, bo tak się szuka sprawy, której loginu nikt nie pamięta. Właściciel
      rozmowy dochodzi trzeci: „co ma Ola" jest pytaniem zadawanym na głos. */
@@ -324,20 +298,10 @@ export function Kolejka({ rozmowy, stan, copilot, klasyfikacja, onRozpoznaj = ()
       pozycje={KUBELKI.map((k) => ({ klucz: k.klucz, etykieta: k.etykieta,
         ile: bladBezDanych ? undefined : rozmowy.filter((r) => wKubelku(r, k.klucz, mojeId)).length }))} />}
     /* Pole stoi pod kubełkami: kubełek wybiera się raz na wejście, a szuka się
-       w środku tego, co się wybrało. Kolejność obok pola, bo to trzecie sito
-       na tę samą listę, a osobny rząd zjadałby wysokość listy.
-
-       Podpowiedź MIEŚCI SIĘ w polu: „Szukaj: login, treść, prowadzący" nie
-       mieści się w 136 px, więc „Szukaj" mówi lupa i nazwa pola. */
-    szukaj={<div className="flex items-center gap-2">
-      <SzukajWKolejce wartosc={fraza} onZmien={setFraza}
-        etykieta="Szukaj w rozmowach" placeholder="Login, treść, prowadzący" />
-      <select className="field w-auto shrink-0 py-1 text-xs" aria-label="Kolejność" value={porzadek}
-        onChange={(e) => ustawPorzadek(e.target.value as Porzadek)}>
-        <option value="czekanie">najdłużej czekające</option>
-        <option value="najnowsze">od najnowszych</option>
-      </select>
-    </div>}
+       w środku tego, co się wybrało. Pole ma cały rząd, bo przełącznik
+       kolejności odszedł. „Szukaj" mówi lupa i nazwa pola. */
+    szukaj={<SzukajWKolejce wartosc={fraza} onZmien={setFraza}
+      etykieta="Szukaj w rozmowach" placeholder="Login, treść, prowadzący" />}
     nad={<PasekCopilota stan={copilot} kandydaci={doRozpoznania(wKubelkuTeraz, copilot)}
       trwa={klasyfikacja?.trwa} wynik={klasyfikacja?.wynik} blad={klasyfikacja?.blad}
       onRozpoznaj={onRozpoznaj} />}>

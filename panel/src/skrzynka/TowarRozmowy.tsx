@@ -38,12 +38,9 @@ export { grupujCeny, polozenieOferty } from "./cenyNaOsi";
  * z Subiekta, a podpis przy kartotece mówi, czy stoi za nią SKU z Allegro,
  * czy decyzja człowieka.
  */
-export function TowarRozmowy({ oferta, rozmowaId, skuPozycji = null }: {
+export function TowarRozmowy({ oferta, rozmowaId }: {
   oferta: OfertaRozmowy;
   rozmowaId: number;
-  /** SKU pozycji zamówienia tej oferty. Serwer bez treści oferty dopasowuje
-   *  kartotekę właśnie po nim i pisze to samo zdanie „SKU oferty „X"". */
-  skuPozycji?: string | null;
 }) {
   const [szukam, setSzukam] = useState(false);
   const zapisz = useWskazKartoteke();
@@ -79,10 +76,10 @@ export function TowarRozmowy({ oferta, rozmowaId, skuPozycji = null }: {
           sekcje tej samej rangi miały trzy różne kształty, więc nie było jak
           odczytać, że stoją na jednym poziomie. */}
       <NaglowekSekcji ikona={<Database size={13} />}>Subiekt GT</NaglowekSekcji>
-      {/* Puste `sku` w pamięci znaczy „wskazał człowiek". Zdanie pisze serwer,
-          a panel skraca je tylko przy powiązaniu po SKU (`zrodloKartoteki`). */}
-      {potwierdzona !== null && <span className="text-podpis text-slate-500" title={k.zrodlo}>
-        {zrodloKartoteki(k, oferta.pobrana?.sku ?? skuPozycji)}</span>}
+      {/* Zdanie pisze serwer. Powiązanie po SKU to norma i podpisu nie ma
+          (`zrodloKartoteki`); wskazanie człowieka i ostrzeżenia stoją. */}
+      {potwierdzona !== null && zrodloKartoteki(k) !== null && <span className="text-podpis text-slate-500" title={k.zrodlo}>
+        {zrodloKartoteki(k)}</span>}
       {/* Powiązanie po sygnaturze nie ma czego zdjąć — wróciłoby przy
           następnym odczycie; właściwym ruchem jest wskazanie INNEJ kartoteki.
           Zdjąć da się WSKAZANIE człowieka (kasuje pamięć). */}
@@ -171,21 +168,17 @@ export function TowarRozmowy({ oferta, rozmowaId, skuPozycji = null }: {
 }
 
 /**
- * Podpis źródła kartoteki (§4.3).
+ * Podpis źródła kartoteki (§4.3) albo `null`, gdy powiązanie jest normą.
  *
- * BEZ DRUGIEGO SKU. Przy powiązaniu po sygnaturze serwer pisze „SKU oferty
- * „X"", a to samo X stoi w karcie zakupu, a przy zamówieniu także w paśmie
- * przy „Zamówił". Podpis
- * mówi wtedy samą regułę, a pełne zdanie zostaje w dymku. Zdanie z czymkolwiek
+ * NORMA NIE MA PODPISU. Właściciel: „usuń, co jest niepotrzebne”. Samo
+ * „SKU oferty „X"" mówi, że sygnatura oferty równa się symbolowi kartoteki,
+ * czyli to, co dzieje się przy prawie każdej rozmowie. Zdanie z czymkolwiek
  * więcej, np. z dopiskiem o zmienionej sygnaturze, stoi w całości, bo dopisek
- * jest ostrzeżeniem, a nie powtórzeniem. Nieznany kształt zdania też.
+ * jest ostrzeżeniem. Wskazanie człowieka i nieznany kształt zdania też stoją.
  */
-export function zrodloKartoteki(k: Pick<DopasowanieKartoteki, "pewnosc" | "zrodlo">,
-  sku: string | null | undefined): string {
-  const s = sku?.trim();
-  if (k.pewnosc !== "sku" || !s) return k.zrodlo;
-  const reszta = k.zrodlo.replace(s, "").replace(/[„”"]/g, "").trim();
-  return reszta === "SKU oferty" ? "SKU oferty = symbol kartoteki" : k.zrodlo;
+export function zrodloKartoteki(k: Pick<DopasowanieKartoteki, "pewnosc" | "zrodlo">): string | null {
+  if (k.pewnosc === "sku" && /^SKU oferty „[^„”"]*"$/.test(k.zrodlo.trim())) return null;
+  return k.zrodlo;
 }
 
 /**
@@ -271,7 +264,6 @@ function StanTowaru({ karta }: { karta: KartaTowaru }) {
         + (karta.zamienniki.obce.length ? ` (+${karta.zamienniki.obce.length} numery obce w opisie)` : "")
       : karta.zamienniki?.obce.length ? `brak naszych; ${karta.zamienniki.obce.length} numery obce w opisie` : "brak"],
   ];
-  const braki = pozostale.filter(([, w]) => w === "brak").map(([nazwa]) => (nazwa === "EAN" ? nazwa : nazwa.toLowerCase()));
   /* ── ODPOWIEDŹ WYCHODZI PRZED DANE ──────────────────────────────────────────
      Osiem wierszy stało w jednej wadze 12 px, a dwa z nich są odpowiedzią na
      pytanie, po które agent w ogóle otwiera tę kolumnę: CZY MAMY i GDZIE.
@@ -283,9 +275,9 @@ function StanTowaru({ karta }: { karta: KartaTowaru }) {
      obok, bo pytanie „gdzie" pada zaraz po „czy". `Stan` i `Rezerwacje`
      schodzą pod spód drobnym drukiem: one tę liczbę TŁUMACZĄ, nie zastępują.
 
-     Reszta zostaje w całości — §4.3 nie pozwala chować faktów — ale wartości
-     „brak" gasną. Brak identyfikatorów jest normą, a norma nie ma prawa
-     wyglądać jak ustalenie. */
+     Wartości stoją w całości, a braków nie ma wcale. Właściciel: „usuń, co
+     jest niepotrzebne”. Brak identyfikatorów jest normą, a linia „brak: …”
+     była zdaniem o normie, z którym agent nic nie robi. */
   /* ── LICZBA I PÓŁKA STOJĄ W PAŚMIE ────────────────────────────────────────
      Liczba i półka stoją w paśmie odpowiedzi nad zakładkami. Dwa razy to samo
      w jednej kolumnie to chaos. Tu stoi pasek: pasmo mówi „ile", pasek — ile z tego jest
@@ -310,7 +302,6 @@ function StanTowaru({ karta }: { karta: KartaTowaru }) {
           miejsca co wartości. Fakt „tego nie mamy" zostaje, znika obrys, który
           ważył jak ustalenie. Nazwy małą literą, bo to ciąg zdania, a „EAN"
           jest skrótem i zostaje wersalikami. */}
-      {braki.length > 0 && <p className="pt-0.5 text-podpis text-slate-500">brak: {braki.join(" · ")}</p>}
       {karta.magazyny.length > 0 && <p className="pt-0.5 text-podpis text-slate-500">
         Inne magazyny: {karta.magazyny.map((m) => `${m.kod} ${m.stan}`).join(" · ")}
       </p>}

@@ -1356,6 +1356,18 @@ Agent przy szkicu tylko weryfikuje, więc zostaje pięć warstw:
   bo dopiero tam zmienia decyzję. „Wyślij bez zmian” zostaje tarciem, bez
   plakietki z liczbą, którą lista mówi tuż wyżej.
 
+Druga runda, też słowami właściciela: „uprość tak, że panel po lewej, panel
+po prawej, usuń, co jest niepotrzebne”. O dopytaniu powiedział: „Dopytaj
+Copilota jest sygnałem, że agent nie zrozumiał, czego oczekuje klient”.
+
+- **Źródła i dopytanie to dwa ciche odnośniki w jednym rzędzie.** Dopytanie
+  jest wyjątkiem, więc nie ma ramki ani zaproszenia przy każdym szkicu.
+- **Lista rozmów ma jedną kolejność**: PILNE, potem najdłużej czekające.
+  Przełącznik „od najnowszych” odszedł, a pole szukania dostało cały rząd.
+- **Kolumna kontekstu nie mówi o normie.** Numer oferty schodzi do dymku.
+  Powiązanie kartoteki po SKU nie ma podpisu, a ostrzeżenie o zmienionej
+  sygnaturze i wskazanie człowieka zostają. Linia „brak: …” odeszła.
+
 **Rzędy edytora (0.249.0).** Właściciel: „niepotrzebnie ułóż odpowiedź i add
 attachment mają swój własny rząd". Miał rację — dwa rzędy szły na pomoc przy
 pisaniu i na czynność od święta. Copilot wraca do rzędu przełącznika trybu,

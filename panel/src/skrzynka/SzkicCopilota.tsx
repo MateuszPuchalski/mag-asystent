@@ -283,19 +283,26 @@ export function KartaSzkicu({ p, wPolu = false, zwinieta = false }: {
         Agent czyta go z miniaturą na osi przed oczami; dopiero potem ma sens
         pytanie, czy twierdzenie oparte na tym odczycie jest do przyjęcia. */}
     <OdczytZdjec odczyt={s.odczytZeZdjec} />
-    {/* Klucz z wersji: inna wersja w polu otwiera okno od nowa wg własnych twierdzeń. */}
-    <ProcesCopilota key={podstawa ? `${podstawa.nr}-${podstawa.at}` : s.at} twierdzenia={twierdzenia} />
-    {/* DOPYTANIE POD SZKICEM, nie obok: agent czyta szkic, rodzi mu się
-        wątpliwość, pyta. Odwrotna kolejność kazałaby pytać na ślepo. */}
-    {p.dopytanie && <Dopytanie
-      wymiany={p.dopytanie.wymiany}
-      szkic={s}
-      pole={p.dopytanie.pole}
-      onWstaw={p.dopytanie.onWstaw}
-      wylaczony={p.wylaczony}
-      blad={p.dopytanie.blad}
-      pracuje={p.dopytanie.pracuje}
-      onPytaj={p.dopytanie.onPytaj}
-      limitZnakow={p.dopytanie.limitZnakow} />}
+    {/* ── ŹRÓDŁA I DOPYTANIE W JEDNYM CICHYM RZĘDZIE ───────────────────────
+        Dwa bloki w ramkach, każdy na własny rząd, stały pod listą „Sprawdź”
+        jak dwie kolejne rzeczy do przeczytania. To narzędzia na żądanie,
+        więc są dwoma odnośnikami w jednym rzędzie. Otwarta treść schodzi pod
+        rząd na pełną szerokość (`Zwijka` z `cicha`).
+        DOPYTANIE PO ŹRÓDŁACH: agent czyta, na czym szkic stoi, rodzi mu się
+        wątpliwość, pyta. Klucz z wersji: inna wersja w polu otwiera okno od
+        nowa wg własnych twierdzeń. */}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <ProcesCopilota cicha key={podstawa ? `${podstawa.nr}-${podstawa.at}` : s.at} twierdzenia={twierdzenia} />
+      {p.dopytanie && <Dopytanie cicha
+        wymiany={p.dopytanie.wymiany}
+        szkic={s}
+        pole={p.dopytanie.pole}
+        onWstaw={p.dopytanie.onWstaw}
+        wylaczony={p.wylaczony}
+        blad={p.dopytanie.blad}
+        pracuje={p.dopytanie.pracuje}
+        onPytaj={p.dopytanie.onPytaj}
+        limitZnakow={p.dopytanie.limitZnakow} />}
+    </div>
   </section>;
 }

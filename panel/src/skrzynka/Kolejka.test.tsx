@@ -418,7 +418,7 @@ describe("Szukanie w kolejce", () => {
   });
 });
 
-describe("kolejność listy (0.215.0)", () => {
+describe("kolejność listy", () => {
   const LISTA = [
     rozmowa({ id: 1, klient: "Najstarsze pytanie", ostatniaWiadomoscAt: "2026-09-01T07:00:00.000Z" }),
     rozmowa({ id: 2, klient: "Świeże pytanie", ostatniaWiadomoscAt: "2026-09-06T09:00:00.000Z" }),
@@ -427,22 +427,11 @@ describe("kolejność listy (0.215.0)", () => {
   const klienci = () => screen.getAllByText(/Najstarsze pytanie|Świeże pytanie|Pilna sprzed tygodnia/)
     .map((e) => e.textContent);
 
-  it("domyślnie zostaje kolejność serwera — PILNE i najdłużej czekające", () => {
-    localStorage.removeItem("wertis.kolejka.porzadek");
+  it("kolejność serwera — PILNE i najdłużej czekające — bez przełącznika", () => {
     render(<Kolejka rozmowy={LISTA} stan={STAN} wybranaId={null} laduje={false}
       onWybierz={() => {}} onOdswiez={() => {}} />);
-    expect(screen.getByLabelText("Kolejność")).toHaveValue("czekanie");
+    expect(screen.queryByLabelText("Kolejność")).toBeNull();
     expect(klienci()).toEqual(["Najstarsze pytanie", "Świeże pytanie", "Pilna sprzed tygodnia"]);
-  });
-
-  it("„od najnowszych” ustawia ostatnią wiadomość na górze, ale PILNE dalej przebija", async () => {
-    localStorage.removeItem("wertis.kolejka.porzadek");
-    render(<Kolejka rozmowy={LISTA} stan={STAN} wybranaId={null} laduje={false}
-      onWybierz={() => {}} onOdswiez={() => {}} />);
-    await userEvent.selectOptions(screen.getByLabelText("Kolejność"), "najnowsze");
-    expect(klienci()).toEqual(["Pilna sprzed tygodnia", "Świeże pytanie", "Najstarsze pytanie"]);
-    /* Wybór to nawyk stanowiska — przeglądarka go pamięta. */
-    expect(localStorage.getItem("wertis.kolejka.porzadek")).toBe("najnowsze");
   });
 });
 

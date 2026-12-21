@@ -40,7 +40,7 @@ describe("towar przy rozmowie", () => {
     expect(karta).toHaveBeenCalledWith(null);
   });
 
-  it("jedno trafienie po SKU jest powiązaniem: stan od razu, bez „Zatwierdź”, z podpisem źródła", () => {
+  it("jedno trafienie po SKU jest powiązaniem: stan od razu, bez „Zatwierdź” i bez podpisu normy", () => {
     /* Decyzja właściciela: sygnatura jeden do jednego łączy sama, bez
        przycisku, a stan pobiera się od razu. */
     karta.mockReturnValue({ isLoading: false, error: null, data: PELNA });
@@ -50,7 +50,8 @@ describe("towar przy rozmowie", () => {
     })} />);
     expect(karta).toHaveBeenCalledWith(7701);
     expect(screen.queryByRole("button", { name: /Zatwierdź/ })).toBeNull();
-    expect(screen.getByText(/SKU oferty/)).toBeInTheDocument();
+    /* Powiązanie po SKU to norma, więc nie ma zdania o źródle. */
+    expect(screen.queryByText(/SKU oferty/)).toBeNull();
     /* Liczba „dostępny" stoi WYŁĄCZNIE w paśmie
        odpowiedzi nad zakładkami (`PasmoOdpowiedzi.test.tsx`). Tu zostaje
        proporcja wolne–zarezerwowane, której pasmo nie pokazuje. */
@@ -181,28 +182,14 @@ describe("towar przy rozmowie", () => {
     }
   });
 
-  /* SKU oferty stoi w paśmie przy „Zamówił" i w karcie zakupu. Podpis źródła
-     mówi więc samą regułę, a pełne zdanie serwera zostaje w dymku. */
-  it("podpis źródła po SKU nie powtarza samego SKU; zdanie z dopiskiem stoi w całości", () => {
-    expect(zrodloKartoteki({ pewnosc: "sku", zrodlo: 'SKU oferty „NOZ-STIGA-43"' }, "NOZ-STIGA-43"))
-      .toBe("SKU oferty = symbol kartoteki");
+  /* Powiązanie po SKU to norma, więc nie ma podpisu. Zdanie z dopiskiem
+     jest ostrzeżeniem i stoi w całości, tak samo jak wskazanie człowieka. */
+  it("norma po SKU nie ma podpisu; dopisek i wskazanie człowieka stoją w całości", () => {
+    expect(zrodloKartoteki({ pewnosc: "sku", zrodlo: 'SKU oferty „NOZ-STIGA-43"' })).toBeNull();
     const zDopiskiem = 'SKU oferty „NOZ-STIGA-43" — sygnatura zmieniła się z „NOZ-43”, dawne wskazanie (Ola) nie obowiązuje';
-    expect(zrodloKartoteki({ pewnosc: "sku", zrodlo: zDopiskiem }, "NOZ-STIGA-43")).toBe(zDopiskiem);
-    expect(zrodloKartoteki({ pewnosc: "pamiec", zrodlo: "Wskazane wcześniej przez: Ola" }, "X"))
+    expect(zrodloKartoteki({ pewnosc: "sku", zrodlo: zDopiskiem })).toBe(zDopiskiem);
+    expect(zrodloKartoteki({ pewnosc: "pamiec", zrodlo: "Wskazane wcześniej przez: Ola" }))
       .toBe("Wskazane wcześniej przez: Ola");
-    expect(zrodloKartoteki({ pewnosc: "sku", zrodlo: 'SKU oferty „A"' }, null)).toBe('SKU oferty „A"');
-  });
-
-  /* Bez treści oferty serwer dopasowuje kartotekę po SKU pozycji zamówienia
-     i pisze to samo zdanie. To SKU stoi w paśmie przy „Zamówił", więc podpis
-     skraca się tak samo jak przy SKU oferty. */
-  it("bez treści oferty podpis źródła skraca się po SKU pozycji zamówienia", () => {
-    karta.mockReturnValue({ isLoading: false, error: null, data: PELNA });
-    render(<TowarRozmowy rozmowaId={1} skuPozycji="NOZ-STIGA-43" oferta={oferta({
-      pewnosc: "sku", twId: 7701, symbol: "NOZ-STIGA-43",
-      zrodlo: 'SKU oferty „NOZ-STIGA-43"', powod: null,
-    })} />);
-    expect(screen.getByText("SKU oferty = symbol kartoteki")).toBeInTheDocument();
   });
 
   /* Brak połączenia ogłasza pasek pod nagłówkiem, a pasmo mówi przy nim
@@ -263,12 +250,12 @@ describe("towar przy rozmowie", () => {
     expect(opis).not.toHaveClass("text-tresc");
   });
 
-  it("braki stoją jedną linią, bez przerywanych obrysów", () => {
+  it("braków nie ma ani linią, ani przerywanymi obrysami", () => {
     karta.mockReturnValue({ isLoading: false, error: null, data: { ...PELNA, ean: null } });
     const { container } = render(<TowarRozmowy rozmowaId={1} oferta={oferta({
       pewnosc: "pamiec", twId: 7701, symbol: "NOZ-STIGA-43", zrodlo: "Wskazane", powod: null,
     })} />);
-    expect(screen.getByText(/^brak: EAN · identyfikatory · zamienniki$/)).toBeInTheDocument();
+    expect(screen.queryByText(/brak:/)).toBeNull();
     expect(container.querySelector(".border-dashed")).toBeNull();
   });
 

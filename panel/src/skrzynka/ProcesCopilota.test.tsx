@@ -37,7 +37,7 @@ describe("okno procesu Copilota", () => {
     ]} />);
     const przelacznik = screen.getByRole("button", { name: /Skąd to wiem/ });
     expect(przelacznik.getAttribute("aria-expanded")).toBe("false");
-    expect(przelacznik).toHaveTextContent("2 twierdzeń, 1 spoza bazy");
+    expect(przelacznik).toHaveTextContent("1 spoza bazy");
     fireEvent.click(przelacznik);
     expect(screen.getByText("z wiedzy modelu")).toBeTruthy();
     expect(screen.getByText("Ten gaźnik zwykle ma gwint M10")).toBeTruthy();

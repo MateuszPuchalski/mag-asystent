@@ -54,8 +54,9 @@ export function OfertaRozmowy({ oferta, zTytulem = true, cenaZakupuGrosze = null
      a odstęp wewnątrz bloku — jego rodzic. */
   return <section aria-label="Oferta" className="space-y-2 text-sm">
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <NaglowekSekcji ikona={<Package size={13} />}>Oferta</NaglowekSekcji>
-      <span className="font-mono text-podpis text-slate-500">{oferta.externalId}</span>
+      <span title={`Oferta ${oferta.externalId}`}><NaglowekSekcji ikona={<Package size={13} />}>Oferta</NaglowekSekcji></span>
+      {/* Numer oferty schodzi do dymku nagłówka. Agent go nie czyta, a jako
+          pierwszy tekst bloku ważył tyle co nazwa towaru. */}
       {/* Status oferty („aktywna", „zakończona") mówi streszczenie wiersza,
           słowem po polsku. Surowy kod z Allegro obok numeru był drugim
           zapisem tego samego faktu. */}

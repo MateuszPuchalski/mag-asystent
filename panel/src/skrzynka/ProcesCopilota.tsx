@@ -67,7 +67,11 @@ export function SprawdzPrzedWyslaniem({ zastrzezenia, twierdzenia }: {
   </section>;
 }
 
-export function ProcesCopilota({ twierdzenia }: { twierdzenia: TwierdzenieCopilota[] }) {
+export function ProcesCopilota({ twierdzenia, cicha = false }: {
+  twierdzenia: TwierdzenieCopilota[];
+  /** Cichy odnośnik w rzędzie pod szkicem, zamiast bloku w ramce. */
+  cicha?: boolean;
+}) {
   const ile = twierdzenia.filter(doSprawdzenia).length;
   if (twierdzenia.length === 0) return null;
 
@@ -83,8 +87,9 @@ export function ProcesCopilota({ twierdzenia }: { twierdzenia: TwierdzenieCopilo
      dla tego, kto chce zajrzeć głębiej, więc nie zabiera wysokości. */
   return <Zwijka
     tytul="Skąd to wiem"
-    podpis={`${twierdzenia.length} twierdzeń${ile > 0 ? `, ${ile} spoza bazy` : ""}`}
+    podpis={ile > 0 ? `${ile} spoza bazy` : `${twierdzenia.length} z bazy`}
     domyslnieOtwarte={false}
+    cicha={cicha}
   >
     <ul className="p-2 text-xs" aria-label="Twierdzenia szkicu ze źródłem">
       {twierdzenia.map((t, i) => {
