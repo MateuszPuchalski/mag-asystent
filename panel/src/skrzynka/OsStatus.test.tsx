@@ -122,6 +122,11 @@ describe("spokojniejsza oś", () => {
     expect(within(pasek).queryByRole("button", { name: /open → resolved/ })).toBeNull();
   });
 
+  it("samo otwarcie sprawy nie dostaje paska — mówi to, co widać po rozmowie", () => {
+    pokaz([wiadomosc(), status({ zdarzenie: { rodzaj: "status", po: "open" } })]);
+    expect(screen.queryByRole("navigation", { name: /przebieg sprawy/i })).toBeNull();
+  });
+
   it("nasza długa wypowiedź zwinięta, puste wiersze ściśnięte, całość na żądanie", () => {
     const dluga = "Po otrzymaniu potwierdzenia nadamy nową przesyłkę.\n\n\n\n\n\nZ poważaniem,\nNatalia\n" + "x".repeat(400);
     pokaz([wiadomosc({ id: "msg-9", odKlienta: false, autor: "Natalia", tresc: dluga })]);
@@ -134,10 +139,10 @@ describe("spokojniejsza oś", () => {
 
   it("pytanie klienta bez odpowiedzi ma ramkę, odpowiedziane — nie", () => {
     const { container, unmount } = pokaz([wiadomosc()]);
-    expect(container.querySelector("[data-wpis='msg-1'] article")?.className).toMatch(/border-amber-400/);
+    expect(container.querySelector("[data-wpis='msg-1'] article")?.className).toMatch(/border-slate-700/);
     unmount();
     const r = pokaz([wiadomosc(), wiadomosc({ id: "msg-2", odKlienta: false, autor: "Ala", tresc: "Już sprawdzam" })]);
-    expect(r.container.querySelector("[data-wpis='msg-1'] article")?.className).not.toMatch(/border-amber-400/);
+    expect(r.container.querySelector("[data-wpis='msg-1'] article")?.className).not.toMatch(/border-slate-700/);
   });
 
   it("„Zleć” na wierzchu tylko przy pytaniu bez odpowiedzi, przy starszych czeka pod myszą", () => {

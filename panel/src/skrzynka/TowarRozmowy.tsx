@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Check, Database, PackageSearch, X as Krzyzyk } from "lucide-react";
-import { NaglowekSekcji } from "../ui";
-import type { DopasowanieKartoteki, KartaTowaru, OfertaRozmowy } from "../api/typy";
+import { NaglowekSekcji, ile } from "../ui";
+import type { CenaPoziomu, DopasowanieKartoteki, KartaTowaru, OfertaRozmowy } from "../api/typy";
 import { useKartaTowaru, useWskazKartoteke } from "../api/rozmowy";
 import { BrakPolaczenia } from "../api/klient";
 import { Wyszukiwarka, type Towar as TowarZWyszukiwarki } from "../wyszukiwarka";
@@ -10,6 +10,8 @@ import { PrzyciskTowaru } from "../towar/Szuflada";
 import { dlugi } from "./DlugiTekst";
 import { ODNOSNIK_CICHY } from "./odnosniki";
 import { CenyKartoteki } from "./OsCenKartoteki";
+import { polozenieOferty as polozenie } from "./cenyNaOsi";
+import { zapamietaj, zapamietane } from "./Zwijka";
 
 /* Ceny kartoteki mieszkają w `OsCenKartoteki.tsx` i `cenyNaOsi.ts`. Stąd idą
    dalej pod starymi nazwami, bo testy tego pliku importują je właśnie stąd. */
@@ -120,7 +122,7 @@ export function TowarRozmowy({ oferta, rozmowaId }: {
                 odpowiedzi na najczęstsze pytania. Przy 1366 px wchodzi wtedy
                 do pierwszego kadru, a ceny i tak mają swoją oś niżej. */}
             <OpisKartoteki desc={karta.data.desc} />
-            <CenyKartoteki ceny={karta.data.ceny ?? []} ramka={false}
+            <CenyZwiniete ceny={karta.data.ceny ?? []}
               oferta={oferta.pobrana?.cenaGrosze != null
                 ? { grosze: oferta.pobrana.cenaGrosze, waluta: oferta.pobrana.waluta ?? "PLN" } : null} />
             {/* Wstawki do szkicu tu NIE MA — stoi w paśmie odpowiedzi nad
@@ -326,5 +328,29 @@ export function PasekStanu({ stan, wolne, rezerwacje }: { stan: number; wolne: n
       <span className="bg-amber-500" style={{ width: `${proc(rezerwacje)}%` }} />
     </div>
     <span className="sr-only">{zdanie}</span>
+  </div>;
+}
+
+const KLUCZ_CEN = "wertis.skrzynka.ceny";
+
+/* ── CENY JEDNĄ LINIĄ, OŚ NA ŻĄDANIE ────────────────────────────────────────
+   Oś cen zajmowała pół kolumny przy każdej rozmowie, a o cenę klient pyta
+   rzadko. Zwinięta linia mówi najważniejsze: gdzie stoi oferta wobec
+   kartoteki. Całość otwiera jedno kliknięcie, a wybór pamięta stanowisko.
+   Oś montuje się dopiero po otwarciu, bo mierzy szerokość kolumny. */
+function CenyZwiniete({ ceny, oferta }: {
+  ceny: CenaPoziomu[];
+  oferta: { grosze: number; waluta: string } | null;
+}) {
+  const [otwarte, setOtwarte] = useState(() => zapamietane(KLUCZ_CEN) ?? false);
+  if (ceny.length === 0) return null;
+  const gdzie = oferta ? polozenie(ceny, oferta) : null;
+  const podpis = gdzie ? `oferta ${gdzie.krotko}` : ile(ceny.length, "poziom", "poziomy", "poziomów");
+  const przelacz = () => { setOtwarte(!otwarte); zapamietaj(KLUCZ_CEN, !otwarte); };
+  return <div>
+    <button type="button" aria-expanded={otwarte} onClick={przelacz}
+      className={`text-xs ${ODNOSNIK_CICHY}`}>
+      {otwarte ? "zwiń ceny z Subiekta" : `ceny z Subiekta · ${podpis}`}</button>
+    {otwarte && <div className="mt-1"><CenyKartoteki ceny={ceny} ramka={false} oferta={oferta} /></div>}
   </div>;
 }

@@ -24,8 +24,16 @@ describe("Kolejka", () => {
     render(<Kolejka rozmowy={[]} stan={STAN} wybranaId={null} laduje={false}
       onWybierz={() => {}} onOdswiez={() => {}} />);
     expect(screen.getByText(/Brak rozmów/)).toBeInTheDocument();
-    /* Data stoi PODPISEM pod tytułem kolumny, a nie własnym pasmem. */
-    expect(screen.getByText(/synchronizacja/)).toBeInTheDocument();
+    /* Przy zdrowej synchronizacji data stoi w dymku odświeżania. Stary stan
+       mówi baner alarmu, więc linijka pod tytułem byłaby drugim głosem. */
+    expect(screen.getByRole("button", { name: "Odśwież" }).title).toMatch(/synchronizacja/);
+    expect(screen.queryByText(/synchronizacja/)).toBeNull();
+  });
+
+  it("bez synchronizacji linijka pod tytułem mówi to wprost", () => {
+    render(<Kolejka rozmowy={[]} stan={{ ...STAN, ostatniaSynchronizacja: null }} wybranaId={null}
+      laduje={false} onWybierz={() => {}} onOdswiez={() => {}} />);
+    expect(screen.getByText("bez synchronizacji")).toBeInTheDocument();
   });
 
   it("liczba błędów synchronizacji jest widoczna, gdy jest niezerowa", () => {
@@ -976,7 +984,7 @@ describe("problemy z zakupem nie dochodzą — nagłówek kolejki", () => {
     const bezPola = { ostatniaSynchronizacja: STAN.ostatniaSynchronizacja, bledy: 0 };
     pokazStan(bezPola as StanSkrzynki);
     expect(ostrzezenie()).toBeNull();
-    expect(screen.getByText(/synchronizacja/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Odśwież" }).title).toMatch(/synchronizacja/);
   });
 
   it("wyłączona w konfiguracji: zdanie w barwie uwagi, przyczyna w dymku i dla czytnika", () => {
@@ -988,7 +996,7 @@ describe("problemy z zakupem nie dochodzą — nagłówek kolejki", () => {
     /* Co zrobić teraz, nie tylko co jest nie tak (dekalog, p. 6). */
     expect(zdanie.getAttribute("title")).toMatch(/Sprawdzaj je w Centrum Wiadomości/);
     /* Data synchronizacji zostaje — ostrzeżenie staje obok, nie zamiast. */
-    expect(screen.getByText(/synchronizacja/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Odśwież" }).title).toMatch(/synchronizacja/);
   });
 
   it("wstrzymana przez Allegro: termin następnej próby i odmowa w dymku", () => {

@@ -1385,6 +1385,25 @@ szkic pominął okazję do zaproponowania produktu. Usług nie sprzedajemy.
   listę `potrzebne`: dana i kto ją ma. Stoi w ramce „Sprawdź przed
   wysłaniem” pod osobnym podtytułem.
 
+**Spokojniejsza skrzynka (@wydanie).** Właściciel: „co jest jeszcze do
+poprawy UI, taka zwykła przejrzystość”. Sześć poprawek, żadna nie zabiera
+informacji, każda zdejmuje powtórzenie albo szum.
+
+- **Oferta stoi raz.** Bez zamówienia karta w środku nie powtarza oferty.
+  Pokazuje ją prawa kolumna, a karta z samym klientem nazywa się „Klient”.
+- **Ceny jedną linią.** „ceny z Subiekta · oferta 12% nad najwyższym
+  poziomem” i klik do osi. Wybór pamięta stanowisko.
+- **Nagłówek listy bez szumu.** Data synchronizacji jest w dymku
+  odświeżania. Linijka pod tytułem staje przy kłopocie: brak synchronizacji,
+  błędy, stary stan. Znak Copilota widać tylko przy wyłączonym Copilocie.
+- **Pytanie bez odpowiedzi ma ciemną ramkę.** Bursztyn znaczy „pilne”,
+  a pytanie bez odpowiedzi to zwykły stan pracy.
+- **Podpisy zwykłymi literami.** `NaglowekSekcji` i `EtykietaWartosci` nie
+  piszą wersalikami, a szarość jest o stopień ciemniejsza. Dotyczy całego
+  panelu, bo to wspólne składniki.
+- **Pasek „Ostatnio” nie staje przy samym otwarciu.** „Ostatnio: Otwarta”
+  stało pod prawie każdą nową rozmową i nic nie mówiło.
+
 **Rzędy edytora (0.249.0).** Właściciel: „niepotrzebnie ułóż odpowiedź i add
 attachment mają swój własny rząd". Miał rację — dwa rzędy szły na pomoc przy
 pisaniu i na czynność od święta. Copilot wraca do rzędu przełącznika trybu,

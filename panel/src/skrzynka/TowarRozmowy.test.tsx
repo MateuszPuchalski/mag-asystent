@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CenaPoziomu, DopasowanieKartoteki, KartaTowaru, OfertaRozmowy } from "../api/typy";
@@ -20,6 +20,10 @@ const oferta = (kartoteka: DopasowanieKartoteki): OfertaRozmowy => ({
 });
 
 const PUSTA = { data: undefined, isLoading: false, error: null };
+
+/* Ceny stoją domyślnie jedną linią. Testy osi i listy czytają blok otwarty,
+   tak jak stanowisko, które raz go rozwinęło; zwinięcie ma własny test. */
+beforeEach(() => { localStorage.setItem("wertis.skrzynka.ceny", "1"); });
 
 /** Kartoteka jak z Subiekta — testy opisu podmieniają w niej jedno pole. */
 const PELNA: KartaTowaru = {
@@ -305,6 +309,24 @@ describe("ceny kartoteki", () => {
        detaliczna, i podał klientowi cenę hurtową. */
     zKartoteka([{ poziom: 4, nazwa: "", nettoGrosze: 7317, bruttoGrosze: 9000, waluta: "PLN" }]);
     expect(screen.getByText("poziom 4")).toBeInTheDocument();
+  });
+
+  it("domyślnie jedna linia z położeniem oferty, oś po kliknięciu", async () => {
+    /* Oś zajmowała pół kolumny przy każdej rozmowie, a o cenę klient pyta
+       rzadko. Zwinięta linia mówi najważniejsze; całość jest o klik dalej. */
+    localStorage.removeItem("wertis.skrzynka.ceny");
+    karta.mockReturnValue({ isLoading: false, error: null, data: { ...PELNA, ceny: [
+      { poziom: 1, nazwa: "Detaliczna", nettoGrosze: 4062, bruttoGrosze: 4996, waluta: "PLN" }] } });
+    render(<TowarRozmowy rozmowaId={1} oferta={{ ...oferta({
+      pewnosc: "sku", twId: 7701, symbol: "NOZ-STIGA-43", zrodlo: 'SKU oferty „NOZ-STIGA-43"', powod: null,
+    }), pobrana: { nazwa: "Nóż", sku: "NOZ-STIGA-43", cenaGrosze: 5996, waluta: "PLN", status: "ACTIVE",
+      syncedAt: "2026-09-02T14:50:00Z", zdjecie: "brak" } }} />);
+    const linia = screen.getByRole("button", { name: /ceny z Subiekta · oferta .* nad najwyższym poziomem/ });
+    expect(linia).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Detaliczna")).toBeNull();
+    await userEvent.click(linia);
+    expect(screen.getAllByText(/Detaliczna/).length).toBeGreaterThan(0);
+    expect(localStorage.getItem("wertis.skrzynka.ceny")).toBe("1");
   });
 
   it("BEZ CEN nie rysuje pustego bloku", () => {

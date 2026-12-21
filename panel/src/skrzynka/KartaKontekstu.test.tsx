@@ -124,12 +124,21 @@ describe("KartaKontekstu", () => {
     expect(container.querySelector("section")).toBeNull();
   });
 
-  it("bez zamówienia pokazuje ofertę, o którą pyta klient, i mówi, że zamówienia nie powiązano", () => {
-    pokaz(dane({ zamowienie: null, oferta: { externalId: "o-9", pobrana: {
-      nazwa: "Kosiarka testowa", sku: "KT-1", cenaGrosze: 1000, waluta: "PLN", zdjecie: "brak" } } }));
+  it("bez zamówienia nie powtarza oferty, którą pokazuje kolumna obok", () => {
+    /* Ta sama oferta stała trzy razy: w karcie, w kolumnie i w paśmie
+       odpowiedzi. Bez zakupu i bez historii karta nie ma nic własnego. */
+    const { container } = pokaz(dane({ zamowienie: null, oferta: { externalId: "o-9", pobrana: {
+      nazwa: "Kosiarka testowa", sku: "KT-1", cenaGrosze: 1000, waluta: "PLN", zdjecie: "brak" } } }),
+    historia({ login: null }));
+    expect(container.querySelector("section")).toBeNull();
+    expect(screen.queryByText("Kosiarka testowa")).toBeNull();
+  });
+
+  it("bez zamówienia karta nazywa się „Klient”, nie „Zakup”", () => {
+    pokaz(dane({ zamowienie: null, oferta: null }), historia());
     const karta = screen.getByRole("region", { name: "Kontekst zakupu" });
-    expect(karta).toHaveTextContent("Kosiarka testowa");
-    expect(karta).toHaveTextContent("zamówienia jeszcze nie powiązano");
+    expect(karta).toHaveTextContent("Klient");
+    expect(karta).not.toHaveTextContent("Zakup");
   });
 
   it("pasek klienta: nowy klient, gdy login znany, a historii brak", () => {
