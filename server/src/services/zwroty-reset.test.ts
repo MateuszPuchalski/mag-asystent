@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { migrate, type Db } from "../db/db.js";
 import { policzZwroty, wyczyscZwroty } from "./zwroty-reset.js";
-import { ocenPozycje, rozstrzygnijZwrot } from "./zwroty.js";
+import { ocenPozycje, rozstrzygnijZwrot } from "./zwrot-decyzja.js";
 import { zamknijKosz } from "./kosze-zwrotow.js";
 
 /* ── Czyszczenie zwrotów przed ponownym pobraniem ───────────────────────────

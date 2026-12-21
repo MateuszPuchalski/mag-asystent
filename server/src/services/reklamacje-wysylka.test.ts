@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { migrate } from "../db/db.js";
-import { BladReklamacji, ReklamacjaConflict, czatReklamacji } from "./reklamacje.js";
+import { BladReklamacji, ReklamacjaConflict } from "./reklamacja-zapis.js";
+import { czatReklamacji } from "./reklamacja-szczegol.js";
 import {
   LIMIT_ZNAKOW, odpowiedzWSprawie,
 } from "./reklamacje-wysylka.js";

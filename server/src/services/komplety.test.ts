@@ -4,7 +4,9 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { migrate, type Db } from "../db/db.js";
 import { skladPozycji, wierszeDokumentuZwrotu } from "./komplety.js";
-import { ocenPozycje, pozycjeNaOutlet, przeniesionoNaOutlet, wskazSklad } from "./zwroty.js";
+import { ocenPozycje } from "./zwrot-decyzja.js";
+import { pozycjeNaOutlet, przeniesionoNaOutlet } from "./zwrot-outlet.js";
+import { wskazSklad } from "./zwrot-pozycje.js";
 import {
   dolozDoKosza, przeliczKosz, skladDoZaznaczenia, skladnikNaOutlet, wypuscGotoweKoszyki,
   zamknijKosz, zaznaczSkladnik, zdejmijZKosza,

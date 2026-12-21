@@ -9,20 +9,25 @@ import {
   zamknijKosz, zaznaczSkladnik, skladnikNaOutlet,
   dolozTowar, zdejmijTowar,
 } from "../services/kosze-zwrotow.js";
-import { koszeZwrotu, towarZKodu } from "../services/kosze.js";
+import { koszeZwrotu } from "../services/kosz-wglad.js";
+import { towarZKodu } from "../services/kosz-rozkladanie.js";
 import { wierszeDokumentuZwrotu } from "../services/komplety.js";
 import {
-  bilansKartotek, cofnijKorekte, cofnijKwote, cofnijWerdykt, licznikiKubelkow, listaZwrotow, zwrotyZInnymTowarem, ocenPozycje, osZwrotu,
-  potwierdzKartoteke, rozstrzygnijZwrot, zapiszIloscZwrocona, zapiszKorekte, zapiszKwote,
-  zapiszPomylonyTowar, zapiszPotracenie,
-  znajdzZwrotPoKodzie,
-  ZwrotConflict,
-  dopiszPozycje, doDopisania, usunDopisanaPozycje,
-  zapiszNotatkeZwrotu, cofnijNotatkeZwrotu,
-  wskazSklad,
-  pozycjeNaOutlet, przeniesionoNaOutlet,
-  przyjmijNieodebrana,
+  bilansKartotek, licznikiKubelkow, listaZwrotow, zwrotyZInnymTowarem,
 } from "../services/zwroty.js";
+import {
+  cofnijKorekte, cofnijKwote, zapiszKorekte, zapiszKwote, zapiszPotracenie,
+} from "../services/zwrot-kwota.js";
+import { cofnijWerdykt, ocenPozycje, rozstrzygnijZwrot } from "../services/zwrot-decyzja.js";
+import { osZwrotu, zapiszNotatkeZwrotu, cofnijNotatkeZwrotu } from "../services/zwrot-os.js";
+import {
+  potwierdzKartoteke, zapiszIloscZwrocona, zapiszPomylonyTowar, dopiszPozycje, doDopisania,
+  usunDopisanaPozycje, wskazSklad,
+} from "../services/zwrot-pozycje.js";
+import { znajdzZwrotPoKodzie } from "../services/zwrot-skan.js";
+import { ZwrotConflict } from "../services/zwrot-zapis.js";
+import { pozycjeNaOutlet, przeniesionoNaOutlet } from "../services/zwrot-outlet.js";
+import { przyjmijNieodebrana } from "../services/zwrot-nieodebrany.js";
 import { kontekstZwrotu } from "../services/droga-klienta.js";
 import { RabatConflict, zlozWniosekORabat } from "../services/rabaty.js";
 import { odmowZwrotuPieniedzy as wyslijOdmowe, zglosRabat, zwrocPlatnosc } from "../adapters/allegro.http.js";

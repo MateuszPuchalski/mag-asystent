@@ -4,7 +4,8 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { migrate, type Db } from "../db/db.js";
 import { AUTOMAT_ZW, dokolejkujZalegleZw, wpiszNumeryZw, zakolejkujZw, type OpcjeZw } from "./zw-automat.js";
-import { cofnijKorekte, cofnijKwote, listaZwrotow, zapiszKorekte } from "./zwroty.js";
+import { cofnijKorekte, cofnijKwote, zapiszKorekte } from "./zwrot-kwota.js";
+import { listaZwrotow } from "./zwroty.js";
 
 /* ── Automatyczny ZW do paragonu ────────────────────────────────────────────
    Dokument fiskalny ze skutkiem magazynowym, więc strażnicy pilnują trzech

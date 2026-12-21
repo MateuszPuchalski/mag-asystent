@@ -4,7 +4,9 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { migrate } from "../db/db.js";
 import { BladOdpowiedziAllegro } from "../adapters/allegro.js";
-import { BladReklamacji, ReklamacjaConflict, kubelek, listaReklamacji, sygnaly } from "./reklamacje.js";
+import { BladReklamacji, ReklamacjaConflict } from "./reklamacja-zapis.js";
+import { kubelek, sygnaly } from "./reklamacja-reguly.js";
+import { listaReklamacji } from "./reklamacje.js";
 import {
   LIMIT_WIADOMOSCI, ODMOWY, UZNANIA, WERDYKTY, sufitKwoty, towarZCiala, wydajWerdykt,
   wydajWerdyktZTowarem, zdecydujZwrotTowaru,

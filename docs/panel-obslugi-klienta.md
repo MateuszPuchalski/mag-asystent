@@ -5070,7 +5070,7 @@ zwrot pieniędzy WCHODZI z kwotą wpisaną przez agenta; po uznaniu jest krok
 **Dwa przyciski, potem lista.** „UZNAJĘ" otwiera cztery `ACCEPTED_*`,
 „ODRZUCAM" siedem `REJECTED_*`; jedenaście pozycji w jednym `select` to
 jedenaście decyzji naraz. Etykiety po polsku stoją w `reklamacje/statusy.ts`
-(lista wyboru) i w `services/reklamacje.ts` (zdanie na wierszu). Kod spoza
+(lista wyboru) i w `services/reklamacja-reguly.ts` (zdanie na wierszu). Kod spoza
 mapy nie kompiluje się.
 
 **Wiadomość jest wymagana i czyta ją kupujący.** Allegro nie przyjmie
@@ -5731,7 +5731,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Data doręczenia paczki zwrotnej | **działa** | `services/allegro-tracking.ts`, `zwrot_klienta.dostarczono_at` |
 | Produkt dopisany do zwrotu przez biuro | **działa** | `dopiszPozycje`, `zwrot_klienta_pozycja.zrodlo` |
 | Paczka nieodebrana jako osobny byt | formularz **wycofany** w 0.451.0, przyjęcie **działa** | `przyjmijNieodebrana`, przycisk przy wierszu paczek klienta |
-| Zwroty klienckie — odczyt i kolejka | **działa** | `services/zwroty.ts`, `panel/src/zwroty/` |
+| Zwroty klienckie — odczyt i kolejka | **działa** | `services/zwroty.ts` (kolejka), `services/zwrot-kubelek.ts` (reguły), `panel/src/zwroty/` |
 | Synchronizacja zwrotów z Allegro | **działa** | `services/allegro-zwroty-sync.ts` |
 | Ręczna synchronizacja zwrotów | **działa** | `POST /api/obsluga/zwroty/synchronizuj`, przycisk w paśmie filtrów kolejki |
 | Kształt zwrotów z dokumentacji, nie z sondy | **niepotwierdzony** | `[WERYFIKUJ]` w `docs/allegro-ksztalt.md` |
@@ -5740,7 +5740,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Powód odmowy widoczny na zwrocie | **działa** | `werdyktPowod`; zapisywał się do bazy i nikt go nie czytał |
 | Odmowa zwrotu dociera do klienta | **działa** przez ODMÓW WYPŁATY | werdykt biura jest wewnętrzny; klienta zawiadamia Allegro po zgłoszeniu odmowy wypłaty |
 | Utylizacja schodzi ze stanu | **działa** | koszyk odpadu, MM z magazynu głównego na `MAG_ID_ODP`; bez tego wpisu wyłączone; od 0.266.0 nie wchodzi na listę kolektora |
-| Powrót towaru z regału zwrotów na halę | **działa** | `zakolejkujPowrot` w `services/kosze.ts`; jedno MM ZWROTY→MAG po rozłożeniu kosza, po zapisaniu adresów; od 0.277.0 także kosz z dokumentu MM, na magazyn z tamtego dokumentu |
+| Powrót towaru z regału zwrotów na halę | **działa** | `zakolejkujPowrot` w `services/kosz-powrot.ts`; jedno MM ZWROTY→MAG po rozłożeniu kosza, po zapisaniu adresów; od 0.277.0 także kosz z dokumentu MM, na magazyn z tamtego dokumentu |
 | Dokument zejścia ze stanu dla odpadu (RW) | **nie działa** | po MM na magazyn odpadu stan zostaje; decyzja procesowa biura |
 | Ślad po zwrocie pieniędzy przy pobraniu | **działa** | `zapiszPrzelew`/`cofnijPrzelew`, kolumny `przelew_*`; sygnał `przelew_czeka` i rozjazd `zwrot_bez_przelewu` |
 | Ślad rozłożenia towaru na osi zwrotu | **działa** | `services/zwrot-slad.ts`; odłożenie i pominięcie w koszu dopisują zdarzenie zwrotu |
@@ -5754,7 +5754,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Skan w polu szukania zastępuje treść | **działa** | `SeriaWPolu` w `panel/src/skaner.ts`; próg sześciu znaków serii |
 | Panel trzyma się okna, kolumny przewijają się osobno | **działa** | `panel/src/main.tsx`, wzorzec z makiety |
 | Produkty ze zwrotu w głównym oknie, akcja na wierszu | **działa** | `panel/src/zwroty/Pozycje.tsx` |
-| Przebieg sprawy na ekranie (oś zwrotu) | **działa** | `osZwrotu` w `services/zwroty.ts`, `panel/src/zwroty/Os.tsx`; werdykt, kwota i ocena dopisują się na oś od tego wydania — wcześniej pisały ją same cofnięcia |
+| Przebieg sprawy na ekranie (oś zwrotu) | **działa** | `osZwrotu` w `services/zwrot-os.ts`, `panel/src/zwroty/Os.tsx`; werdykt, kwota i ocena dopisują się na oś od tego wydania — wcześniej pisały ją same cofnięcia |
 | Notatka biura przy zwrocie z cofnięciem | **działa** | `zapiszNotatkeZwrotu`, `cofnijNotatkeZwrotu`, kolumny `notatka_*`; wolno ją dopisać przy zwrocie zamkniętym |
 | Rozjazdy rekoncyliacji w panelu obsługi | **działa** | `GET /api/obsluga/zwroty/rozjazdy` — cztery kontrole zwrotów, bez reszty hali; od 0.319.0 pasek liczy rodzajami, a numery pokazuje po kliknięciu |
 | Prowadzący zwrot i sito „Moje"/„Niczyje" | **działa** | `stempelProwadziZwrot`, kolumny `prowadzi_*`; `panel/src/sprawy/Moje.tsx` bez zmian, klawisze `m` i `n` |
@@ -5805,7 +5805,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Reklamacja u dostawcy | **usunięte** w 0.621.2 | z ekranu zeszło w 0.575.0, trasa `…/u-dostawcy` i serwis w 0.621.2; wiersze `reklamacja_u_dostawcy` zostają w bazie |
 | Ostatnia dostawa towaru w sprawie | **usunięte** w 0.621.2 | z ekranu zeszło w 0.575.0, serwis i pole `dostawa` w 0.621.2 |
 | Tagi w kolejce reklamacji | **usunięte** w 0.621.2 | przypinanie zeszło w 0.568.0, czipy i filtr w 0.621.2; słownik zostaje w Ustawieniach |
-| Kwota sprawy w kolejce | **działa** | `kwotaSprawy` w `services/reklamacje.ts`; żądanie klienta, potem cena z paragonu razy liczba sztuk, bez zgadywania jednej sztuki |
+| Kwota sprawy w kolejce | **działa** | `kwotaSprawy` w `services/reklamacja-reguly.ts`; żądanie klienta, potem cena z paragonu razy liczba sztuk, bez zgadywania jednej sztuki |
 | Załączniki WYCHODZĄCE w sprawie | **działa** | `services/reklamacje-zalaczniki.ts`; deklaracja z polem `fileName`, adres wgrania z nagłówka `Location`, spinacz wspólny ze skrzynką |
 | Werdykt reklamacji do Allegro | **działa** | `services/reklamacja-werdykt.ts`, `reklamacje/Werdykt.tsx`; `POST /sale/issues/{id}/status`, jedenaście wartości, kwota przy częściowym, `autoryzuj("reklamacja_werdykt")`, los na wierszu |
 | Krok „towar do odesłania?" po uznaniu | **zdjęte z ekranu** | działało od 0.242.0; wybór towaru stoi w formularzu werdyktu, a ponowienie idzie z okna konfliktu. `RETURN_REQUIRED_CUSTOM` / `RETURN_NOT_REQUIRED` przez `reklamacja_outbox.typ`; `[WERYFIKUJ]` mapowanie na `returnRequired` |

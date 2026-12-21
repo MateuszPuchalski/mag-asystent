@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { migrate } from "../db/db.js";
+import { adresZalacznika, czyObrazZNazwy, szczegolReklamacji } from "./reklamacja-szczegol.js";
 import {
-  adresZalacznika, BladReklamacji, czyObrazZNazwy, dniDoTerminu, dniOdZakupu,
-  dniZakupuDoZgloszenia, klientCzeka, kubelek, kwotaSprawy, cofnijNotatke, licznikiKubelkow,
-  listaReklamacji, progKolejki, ReklamacjaConflict, statystykiReklamacji, stempelProwadzi, sygnaly,
-  szczegolReklamacji, zapiszNotatke,
-} from "./reklamacje.js";
+  BladReklamacji, cofnijNotatke, ReklamacjaConflict, stempelProwadzi, zapiszNotatke,
+} from "./reklamacja-zapis.js";
+import {
+  dniDoTerminu, dniOdZakupu, dniZakupuDoZgloszenia, klientCzeka, kubelek, kwotaSprawy,
+  sygnaly,
+} from "./reklamacja-reguly.js";
+import { licznikiKubelkow, listaReklamacji } from "./reklamacje.js";
+import { progKolejki, statystykiReklamacji } from "./reklamacja-statystyki.js";
 
 /* Ten plik pilnuje reguł, których na ekranie nie widać: że kolejka ustawia się
    po TERMINIE DECYZJI, że kubełek liczy się ze stanu (a nie stoi w kolumnie),

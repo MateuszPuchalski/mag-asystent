@@ -85,7 +85,7 @@ mapowania tych samych pól pod inną nazwą: pole opisane raz ma jedną drogę
 odczytu, jak ma jedną drogę zapisu.
 
 **Stan: punkt ŁAMANY i bez strażnika.** `kontekstZamowienia` z
-`services/reklamacje.ts` obsługuje reklamacje i dyskusje. Skrzynka czyta
+`services/reklamacja-szczegol.ts` obsługuje reklamacje i dyskusje. Skrzynka czyta
 zamówienie po swojemu (`zamowienieRozmowy` w `services/zamowienia.ts`,
 `services/skrzynka.ts`), zwroty też (`services/zwroty.ts`). To jest dług, nie
 wyjątek: nowy odczyt nie dokłada czwartej drogi, tylko korzysta z istniejącej.

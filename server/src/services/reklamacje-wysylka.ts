@@ -4,7 +4,8 @@ import { wyslijWiadomoscSprawy, type TypWiadomosciSprawy } from "../adapters/all
 import { logEvent } from "./events.js";
 import { kluczWysylki, niejednoznaczny } from "./idempotencja.js";
 import { zalacznikiDoWyslania } from "./reklamacje-zalaczniki.js";
-import { BladReklamacji, ReklamacjaConflict, szczegolReklamacji } from "./reklamacje.js";
+import { BladReklamacji, ReklamacjaConflict } from "./reklamacja-zapis.js";
+import { szczegolReklamacji } from "./reklamacja-szczegol.js";
 import { przypomnieniaZFaktow } from "./przypomnienia-automatu.js";
 
 /* ── Odpowiedź w reklamacji ──────────────────────────────────────────────────

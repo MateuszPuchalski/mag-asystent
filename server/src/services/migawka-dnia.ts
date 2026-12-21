@@ -3,10 +3,10 @@ import { dataLokalna } from "../czas.js";
 import { logEvent } from "./events.js";
 import { doDecyzji } from "./do-decyzji.js";
 import { czasOdpowiedzi } from "./czas-odpowiedzi.js";
-import { licznikiKubelkow as kubelkiZwrotow, listaZwrotow, type Kubelek as KubelekZwrotu } from "./zwroty.js";
-import {
-  licznikiKubelkow as kubelkiReklamacji, listaReklamacji, type Kubelek as KubelekReklamacji,
-} from "./reklamacje.js";
+import { licznikiKubelkow as kubelkiZwrotow, listaZwrotow } from "./zwroty.js";
+import type { Kubelek as KubelekZwrotu } from "./zwrot-kubelek.js";
+import { licznikiKubelkow as kubelkiReklamacji, listaReklamacji } from "./reklamacje.js";
+import type { Kubelek as KubelekReklamacji } from "./reklamacja-reguly.js";
 
 /* ── Migawka stanu raz na dobę (raport tygodnia) ────────────────────────────
    Pytanie właściciela: „co śledzić automatycznie". Czynności śledzi dziennik

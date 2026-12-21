@@ -2,7 +2,7 @@ import { db, nowIso } from "../db/db.js";
 import { config } from "../config.js";
 import { TYPY_SFERY, type MmItem, type SferaAdapter } from "../adapters/sfera.js";
 import { logEvent } from "../services/events.js";
-import { wypuscPowrotyKoszy } from "../services/kosze.js";
+import { wypuscPowrotyKoszy } from "../services/kosz-powrot.js";
 import { wpiszNumeryZw } from "../services/zw-automat.js";
 
 /* ── Logika kolejki Sfery ───────────────────────────────────────────────────

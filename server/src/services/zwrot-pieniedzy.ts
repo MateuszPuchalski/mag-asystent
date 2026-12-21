@@ -42,7 +42,7 @@ export class ZwrotPieniedzyConflict extends Error {}
  * ręką Allegro Protect. Dla nas obie znaczą jedno — pieniądze są u klienta —
  * bo różnica mówi, KTO zapłacił, a nie CZY.
  *
- * Mieszka TUTAJ, choć czyta to także kolejka (`zwroty.ts`): to jest wiedza
+ * Mieszka TUTAJ, choć czyta to także kolejka (`zwrot-kubelek.ts`): to jest wiedza
  * o pieniądzach, a dwie kopie tej listy rozjechałyby się przy pierwszym
  * nowym statusie — i wtedy kolejka mówiłaby co innego niż przycisk.
  */
@@ -388,7 +388,7 @@ export function stanZwrotuPieniedzy(
            zmieniło — zostaje droga, która działa. */
         + "Oddaj pieniądze w panelu Allegro." };
   }
-  /* Kwota jest migawką z chwili zaznaczenia (`kwotaRozjechana` w `zwroty.ts`).
+  /* Kwota jest migawką z chwili zaznaczenia (`kwotaRozjechana` w `zwrot-kubelek.ts`).
      Gdy pozycje zmieniły się od tamtej pory, żądanie wysłałoby inną sumę niż
      ta na ekranie. */
   if (groszy + Number(w.kwota_dostawa_grosze ?? 0) !== Number(w.kwota_grosze)) {

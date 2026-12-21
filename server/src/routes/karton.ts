@@ -8,7 +8,8 @@ import {
   zalozKarton,
   zatwierdzKarton,
 } from "../services/karton.js";
-import { BladKosza, kartonyDlaKolektora } from "../services/kosze.js";
+import { BladKosza } from "../services/kosz-wspolne.js";
+import { kartonyDlaKolektora } from "../services/kosze.js";
 
 /* ── KARTON — trasy zbierania zawartości ───────────────────────────
    Jedna publiczność: HALA. Bramka jak przy `/api/kosze/…` — każda zalogowana

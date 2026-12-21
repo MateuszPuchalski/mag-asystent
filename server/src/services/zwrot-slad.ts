@@ -6,10 +6,10 @@ import type { Db } from "../db/db.js";
    w koszu nie było. Bez tego pytanie „gdzie leży ten towar" kończyło się w Subiekcie
    albo telefonem na halę.
 
-   OSOBNY PLIK, a nie funkcja w `kosze.ts` ani w `zwroty.ts`. Rozkładanie jest
+   OSOBNY PLIK, a nie funkcja w `kosz-*.ts` ani w `zwrot-*.ts`. Rozkładanie jest
    pracą hali, oś zwrotu — sprawą biura; ten moduł jest jedynym miejscem, które
-   wie, jak jedno wskazuje drugie. Import w tamtą stronę (`kosze.ts` →
-   `zwroty.ts`) ciągnąłby cały serwis zwrotów do modułu kolektora po jeden
+   wie, jak jedno wskazuje drugie. Import w tamtą stronę (`kosz-*.ts` →
+   `zwrot-zapis.ts`) ciągnąłby serwis zwrotów do modułu kolektora po jeden
    INSERT — ta sama decyzja co przy `ilosc-zwrotu.ts`.
 
    MILCZY, GDY NIE MA CZEGO POWIEDZIEĆ. Kosz z dokumentu MM z Subiekta i karton

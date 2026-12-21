@@ -20,12 +20,14 @@ process.env.SGT_MODE = "seeded";
 
 let db: typeof import("../db/db.js").db;
 let P: typeof import("./przyjecia.js");
-let K: typeof import("./kosze.js");
+let K: typeof import("./kosz-rozkladanie.js");
 
 before(async () => {
   ({ db } = await import("../db/db.js"));
   P = await import("./przyjecia.js");
-  K = await import("./kosze.js");
+  K = {
+    ...await import("./kosz-rozkladanie.js"),
+  };
 });
 
 const DOK = 41_209;

@@ -2,10 +2,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { chwilaUtc, dataLokalna } from "../czas.js";
 import { kontaLoginu, rozmowyPoLoginie } from "./klient-historia.js";
 import { statusRozmowy } from "./conversations.js";
-import { klientCzeka, reklamacjeKlienta, rozstrzygnieta } from "./reklamacje.js";
+import { klientCzeka, rozstrzygnieta } from "./reklamacja-reguly.js";
+import { reklamacjeKlienta } from "./reklamacje.js";
 import { paczkaReklamacji, PROG_BEZ_NUMERU_DNI, type Dokad } from "./reklamacja-paczka-opis.js";
 import { PROG_SERWISU_DNI, PROG_TERMINU_DNI } from "./przypomnienia-automatu.js";
-import { listaZwrotow, TERMIN_ODESLANIA_DNI, type Kubelek as KubelekZwrotu } from "./zwroty.js";
+import { listaZwrotow } from "./zwroty.js";
+import { TERMIN_ODESLANIA_DNI, type Kubelek as KubelekZwrotu } from "./zwrot-kubelek.js";
 import {
   doreczonaDoZakonczenia, najwazniejszaDosylka, pilnaDosylka, type DosylkaSprawy,
 } from "./dosylka-opis.js";

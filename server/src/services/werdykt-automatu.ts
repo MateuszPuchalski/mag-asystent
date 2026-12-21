@@ -1,6 +1,6 @@
 import { config } from "../config.js";
 import type { Db } from "../db/db.js";
-import type { SzczegolReklamacji } from "./reklamacje.js";
+import type { SzczegolReklamacji } from "./reklamacja-szczegol.js";
 
 /* ── Werdykt automatu w trybie cienia ────────────────────────────────────────
    Decyzja właściciela: obsługa klienta idzie w stronę „agent pierwszy,

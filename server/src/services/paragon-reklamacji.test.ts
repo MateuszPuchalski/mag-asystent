@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { migrate, type Db } from "../db/db.js";
 import { config } from "../config.js";
 import { paragonReklamacji, type SprawaParagonu } from "./paragon-reklamacji.js";
-import { szczegolReklamacji } from "./reklamacje.js";
+import { szczegolReklamacji } from "./reklamacja-szczegol.js";
 
 /* Ten plik pilnuje dwóch obietnic karty „Kupiony towar". Symbol pochodzi
    wyłącznie z dokumentu Subiekta, a bez dokumentu jest powód, nie zastępstwo.

@@ -277,7 +277,8 @@ test("zwroty stoją w „Do decyzji” i w „Do zwrotu”, a tylko drugi przech
 });
 
 test("reklamacja stoi w „Do decyzji” z zamówieniem i rozmową", async () => {
-  const { listaReklamacji, szczegolReklamacji } = await import("../services/reklamacje.js");
+  const { listaReklamacji } = await import("../services/reklamacje.js");
+  const { szczegolReklamacji } = await import("../services/reklamacja-szczegol.js");
   const r = listaReklamacji(db()).find((x) => x.numer === S.SPRAWY_OBSLUGI.reklamacja.numer);
   assert.ok(r, "reklamacja spadła z kolejki — sprawdź próg REKLAMACJE_OD");
   assert.equal(r.kubelek, "decyzja");
@@ -368,7 +369,9 @@ test("reklamacja z seeda jest tym, co synchronizator zrobiłby z jej ładunku", 
 });
 
 test("zwrot z „Do zwrotu” jest tym, co zapisałoby pięć ruchów biura w serwisach", async () => {
-  const Z = await import("../services/zwroty.js");
+  const { rozstrzygnijZwrot, ocenPozycje } = await import("../services/zwrot-decyzja.js");
+  const { przeniesionoNaOutlet } = await import("../services/zwrot-outlet.js");
+  const { zapiszKwote, zapiszKorekte } = await import("../services/zwrot-kwota.js");
   const d = db();
   const numer = S.SPRAWY_OBSLUGI.zwrotDoWyplaty.numer;
   const idZwrotu = Number((d.prepare("SELECT id FROM zwrot_klienta WHERE reference_number = ?")
@@ -396,16 +399,16 @@ test("zwrot z „Do zwrotu” jest tym, co zapisałoby pięć ruchów biura w se
     wersja=1 WHERE id = ?`).run(idZwrotu);
 
   let wersja = 1;
-  wersja = Z.rozstrzygnijZwrot(d, idZwrotu, "przyjety", null, wersja, biuro, kiedy(z.werdykt_at)).wersja;
+  wersja = rozstrzygnijZwrot(d, idZwrotu, "przyjety", null, wersja, biuro, kiedy(z.werdykt_at)).wersja;
   for (const [i, pozycjaId] of pozycje.entries()) {
-    wersja = Z.ocenPozycje(d, pozycjaId, "outlet", wersja, biuro, kiedy(zasiane.pozycje[i].ocena_at)).wersja;
+    wersja = ocenPozycje(d, pozycjaId, "outlet", wersja, biuro, kiedy(zasiane.pozycje[i].ocena_at)).wersja;
   }
   for (const [i, pozycjaId] of pozycje.entries()) {
-    Z.przeniesionoNaOutlet(d, pozycjaId, biuro, kiedy(zasiane.pozycje[i].outlet_at));
+    przeniesionoNaOutlet(d, pozycjaId, biuro, kiedy(zasiane.pozycje[i].outlet_at));
   }
-  wersja = Z.zapiszKwote(d, idZwrotu, { pozycjeIds: pozycje, dostawa: true }, wersja, biuro,
+  wersja = zapiszKwote(d, idZwrotu, { pozycjeIds: pozycje, dostawa: true }, wersja, biuro,
     kiedy(z.kwota_at)).wersja;
-  Z.zapiszKorekte(d, idZwrotu, String(z.korekta_numer), wersja, biuro, kiedy(z.zamkniety_at));
+  zapiszKorekte(d, idZwrotu, String(z.korekta_numer), wersja, biuro, kiedy(z.zamkniety_at));
 
   assert.deepEqual(stanZwrotu(), zasiane);
   S.zbudujScenariusze();

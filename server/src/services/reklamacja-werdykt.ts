@@ -5,9 +5,9 @@ import { BladOdpowiedziAllegro } from "../adapters/allegro.js";
 import { logEvent } from "./events.js";
 import { niejednoznaczny } from "./idempotencja.js";
 import { zapiszUzgodnienie } from "./reklamacja-paczka.js";
-import {
-  BladReklamacji, NAZWA_WERDYKTU, ReklamacjaConflict, szczegolReklamacji, type StatusWerdyktu,
-} from "./reklamacje.js";
+import { BladReklamacji, ReklamacjaConflict } from "./reklamacja-zapis.js";
+import { NAZWA_WERDYKTU, type StatusWerdyktu } from "./reklamacja-reguly.js";
+import { szczegolReklamacji } from "./reklamacja-szczegol.js";
 import {
   LIMIT_ZNAKOW, odpowiedzWSprawie, type StatusWysylki, type WynikOdpowiedzi, type WyslijWiadomosc,
 } from "./reklamacje-wysylka.js";
@@ -28,7 +28,7 @@ import {
       na klucz.
    3. `status_allegro` zostaje własnością Allegro. Nasz werdykt to osobne
       kolumny, a potwierdzenie przychodzi z synchronizacją. Sprawa wychodzi
-      z DO DECYZJI od razu (`rozstrzygnieta()` w `reklamacje.ts`), bo dwie
+      z DO DECYZJI od razu (`rozstrzygnieta()` w `reklamacja-reguly.ts`), bo dwie
       osoby przy dwóch biurkach nie mogą widzieć jej jako otwartej przez takt.
    4. Strzał POZA transakcją, próba zapisana ZANIM wyjdzie — jak w kolejce
       odpowiedzi. Timeout to `send_uncertain` i KONIEC prób z panelu;

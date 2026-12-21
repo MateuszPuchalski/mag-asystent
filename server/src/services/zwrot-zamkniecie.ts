@@ -1,6 +1,6 @@
 import { transaction, type Db } from "../db/db.js";
 import { logEvent } from "./events.js";
-import { ZwrotConflict } from "./zwroty.js";
+import { ZwrotConflict } from "./zwrot-zapis.js";
 
 /* ── Ręczne zamknięcie zwrotu, bez korekty ───────────────────────────────────
    Korekta (ręka, automat albo Sfera) i wypłata z Allegro nie domkną spraw

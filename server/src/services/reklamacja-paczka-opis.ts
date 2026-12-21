@@ -74,7 +74,7 @@ export function dniBezNumeru(p: RdzenPaczki, teraz: number): number | null {
 /**
  * Sygnały paczki: brak numeru po progu, numer bez przewoźnika i doręczenie
  * przed werdyktem. `rozstrzygnieta` podaje wołający, bo reguła rozstrzygnięcia
- * mieszka w `reklamacje.ts` i nie ma prawa stać w dwóch miejscach.
+ * mieszka w `reklamacja-reguly.ts` i nie ma prawa stać w dwóch miejscach.
  */
 export function sygnalyPaczki(
   p: RdzenPaczki | null, rozstrzygnieta: boolean, teraz: number,

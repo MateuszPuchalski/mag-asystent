@@ -24,11 +24,25 @@ process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "wertis-ko
 process.env.SGT_MODE = "seeded";
 
 let db: typeof import("../db/db.js").db;
-let K: typeof import("./kosze.js");
+let K: typeof import("./kosze.js")
+  & typeof import("./kosz-wspolne.js")
+  & typeof import("./kosz-mm.js")
+  & typeof import("./kosz-powrot.js")
+  & typeof import("./kosz-rozkladanie.js")
+  & typeof import("./kosz-cofanie.js")
+  & typeof import("./kosz-wglad.js");
 
 before(async () => {
   ({ db } = await import("../db/db.js"));
-  K = await import("./kosze.js");
+  K = {
+    ...await import("./kosze.js"),
+    ...await import("./kosz-wspolne.js"),
+    ...await import("./kosz-mm.js"),
+    ...await import("./kosz-powrot.js"),
+    ...await import("./kosz-rozkladanie.js"),
+    ...await import("./kosz-cofanie.js"),
+    ...await import("./kosz-wglad.js"),
+  };
 });
 
 beforeEach(() => {

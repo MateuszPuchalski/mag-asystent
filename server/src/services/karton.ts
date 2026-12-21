@@ -1,13 +1,9 @@
 import { db, nowIso, transaction } from "../db/db.js";
 import { subiekt } from "../context.js";
 import { logEvent } from "./events.js";
-import {
-  BladKosza,
-  RODZAJ_KARTON,
-  szczegolKosza,
-  towarZKodu,
-  type SzczegolKosza,
-} from "./kosze.js";
+import { BladKosza, RODZAJ_KARTON } from "./kosz-wspolne.js";
+import { szczegolKosza, type SzczegolKosza } from "./kosze.js";
+import { towarZKodu } from "./kosz-rozkladanie.js";
 
 /* ── KARTON: rozkładanie od zera ─────────────────────────────────────────────
    Pakujący odkładają do jednego pudła towary źle zebrane pod zamówienia.
@@ -23,7 +19,7 @@ import {
            półki, ZAKOŃCZ
 
    Ten plik obsługuje WYŁĄCZNIE pierwsze trzy kroki. Czwarty należy do
-   `services/kosze.ts` i jest wspólny, bo rozkładanie kartonu i rozkładanie
+   `services/kosz-rozkladanie.ts` i jest wspólny, bo rozkładanie kartonu i rozkładanie
    kosza to ta sama praca — dlatego karton siedzi w tabeli `kosz`.
 
    Czego tu nie ma i nie będzie: dokumentu. Towar nie opuścił magazynu, więc

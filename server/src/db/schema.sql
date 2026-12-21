@@ -1504,7 +1504,7 @@ CREATE TABLE IF NOT EXISTS allegro_zwrot (
 );
 
 -- Model pracy. KUBEŁKA NIE MA W KOLUMNIE: wynika z faktów niżej i liczy go
--- `services/zwroty.ts`. Zdenormalizowany kubełek rozjechałby się z werdyktem
+-- `services/zwrot-kubelek.ts`. Zdenormalizowany kubełek rozjechałby się z werdyktem
 -- przy pierwszym zapisie, który go zapomni.
 CREATE TABLE IF NOT EXISTS zwrot_klienta (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2373,7 +2373,7 @@ CREATE TABLE IF NOT EXISTS allegro_reklamacja (
 );
 
 -- Model pracy. KUBEŁKA NIE MA W KOLUMNIE — wynika ze statusu i z czatu,
--- a liczy go `services/reklamacje.ts`. Ten sam powód co przy zwrotach.
+-- a liczy go `services/reklamacja-reguly.ts`. Ten sam powód co przy zwrotach.
 CREATE TABLE IF NOT EXISTS reklamacja_klienta (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_account_id INTEGER NOT NULL REFERENCES channel_account(id),

@@ -6,7 +6,7 @@ import { migrate, type Db } from "../db/db.js";
 import {
   policzRozliczonePozaAplikacja, skasujRozliczonePozaAplikacja,
 } from "./zwroty-sprzatanie.js";
-import { ocenPozycje, rozstrzygnijZwrot } from "./zwroty.js";
+import { ocenPozycje, rozstrzygnijZwrot } from "./zwrot-decyzja.js";
 
 /* ── Kasowanie zwrotów rozliczonych poza aplikacją ──────────────────────────
    Zgłoszenie właściciela: „wywal zwroty rozliczone poza aplikacją".

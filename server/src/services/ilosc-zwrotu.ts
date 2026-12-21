@@ -3,8 +3,8 @@
    przy każdym takcie. `ilosc_zwrocona` niesie to, co biuro naprawdę znalazło
    w kartonie, i nie rusza jej nic poza biurem.
 
-   OSOBNY PLIK, choć to jedna linia. Regułę czytają dwa moduły — `zwroty.ts`
-   (kwota, sygnał rozjazdu) i `kosze-zwrotow.ts` (ilość na dokumencie MM) —
+   OSOBNY PLIK, choć to jedna linia. Regułę czytają zwroty (`zwrot-kwota.ts`,
+   sygnał rozjazdu w `zwrot-kubelek.ts`) i `kosze-zwrotow.ts` (ilość na dokumencie MM) —
    a te dwa i tak już się importują w jedną stronę. Postawienie jej w którymś
    z nich domknęłoby cykl: przy module ESM wczytanym jako pierwszy wiązanie
    z drugiej strony bywa jeszcze puste. Dwie kopie tej samej decyzji też

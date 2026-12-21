@@ -27,7 +27,7 @@ import type {
   Akcja, Kategoria, Pewnosc, StatusDecyzji, Zrodlo,
 } from "./klasyfikacja-slownik.js";
 import { podzielStopke } from "./stopka.js";
-import { czyObrazZNazwy } from "./reklamacje.js";
+import { czyObrazZNazwy } from "./reklamacja-szczegol.js";
 import { zdarzeniaZwrotowRozmowy } from "./zwrot-na-osi.js";
 import { czyPdfZNazwy, typPodgladu, typPodgladuOsi } from "./typ-podgladu.js";
 import { ROLE_ALLEGRO, glosAllegroPoZamknieciu } from "./glos-allegro.js";

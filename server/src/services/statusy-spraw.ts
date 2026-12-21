@@ -11,7 +11,7 @@
  *
  * `DISPUTE_CLOSED` jest tu, bo enum `PostPurchaseIssueStatus` jest JEDEN dla
  * dyskusji i reklamacji. To lista o CZEKANIU NA RUCH, nie o werdykcie —
- * potwierdzenie naszego werdyktu ma w `reklamacje.ts` własną, węższą listę
+ * potwierdzenie naszego werdyktu ma w `reklamacja-reguly.ts` własną, węższą listę
  * i te dwie rzeczy nie mają prawa się zlać.
  */
 export const STATUSY_KONCOWE = [
