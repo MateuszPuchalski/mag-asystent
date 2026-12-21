@@ -23,6 +23,7 @@ import {
   towarZCiala, wydajWerdyktZTowarem, zdecydujZwrotTowaru,
 } from "../services/reklamacja-werdykt.js";
 import { autoryzuj } from "../services/auth.js";
+import { uzgodnijPaczke, wpiszNumerPaczki } from "../services/reklamacja-paczka.js";
 import { bladPobrania, bladPodgladu, wyslijPodglad } from "./pobranie.js";
 import { ROLE_BIUROWE } from "../services/users.js";
 
@@ -499,6 +500,30 @@ export async function reklamacjeRoutes(app: FastifyInstance) {
           reklamacja: zapiszNotatke(db(), Number(req.params.id), n ?? null, kto(),
             req.body?.wersja),
         };
+      } catch (e) { return blad(reply, e); }
+    });
+
+  /* ── Paczka, którą klient odsyła ─────────────────────────────────
+     Dwa zapisy wyłącznie u nas: uzgodnienie adresata i numer wpisany ręką.
+     Bez `autoryzuj()`, bo nic nie wychodzi do kupującego. Odpowiedzią jest
+     cały szczegół jak w `GET`, bo paczka mieszka tylko w szczególe. */
+  app.post<{ Params: { id: string }; Body: { dokad?: string; wersja?: number } }>(
+    "/api/obsluga/reklamacje/:id/paczka", async (req, reply) => {
+      const nie = odmowa(reply);
+      if (nie) return nie;
+      try {
+        return uzgodnijPaczke(db(), Number(req.params.id),
+          { dokad: req.body?.dokad, wersja: req.body?.wersja }, kto());
+      } catch (e) { return blad(reply, e); }
+    });
+
+  app.post<{ Params: { id: string }; Body: { waybill?: string; przewoznik?: string; wersja?: number } }>(
+    "/api/obsluga/reklamacje/:id/paczka/numer", async (req, reply) => {
+      const nie = odmowa(reply);
+      if (nie) return nie;
+      try {
+        return wpiszNumerPaczki(db(), Number(req.params.id),
+          { waybill: req.body?.waybill, przewoznik: req.body?.przewoznik, wersja: req.body?.wersja }, kto());
       } catch (e) { return blad(reply, e); }
     });
 

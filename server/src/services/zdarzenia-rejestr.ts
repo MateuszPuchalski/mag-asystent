@@ -62,6 +62,8 @@ export const ZDARZENIA: readonly string[] = [
   "queue_ponowione_recznie", "queue_retry", "raport_tygodnia", "read_model_po_imporcie",
   "reklamacja_notatka", "rekoncyliacja",
   "reklamacja_notatka_cofnieta", "reklamacja_odpowiedz", "reklamacja_odswiezenie",
+  "reklamacja_paczka_doreczona", "reklamacja_paczka_numer", "reklamacja_paczka_stan",
+  "reklamacja_paczka_uzgodniona", "reklamacja_paczka_wykryta",
   "reklamacja_prowadzi", "reklamacja_przesylka_reczna", "reklamacja_werdykt", "reklamacja_werdykt_proba",
   "reklamacja_wysylka_konflikt", "reklamacja_wysylka_proba", "reklamacja_zalacznik_bez_location",
   "reklamacja_zalacznik_dodany", "reklamacja_zalacznik_pobrany", "reklamacja_zalacznik_zdjety",

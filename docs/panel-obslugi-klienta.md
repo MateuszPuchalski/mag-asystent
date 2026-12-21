@@ -5008,6 +5008,14 @@ formularz z tym werdyktem. Zgodę i wiadomość daje dalej człowiek. Propozycja
 z chwili decyzji idzie do dziennika przy werdykcie, a Analiza pokazuje
 zgodność z 30 dni dla każdego kryterium.
 
+**Paczka od klienta (@wydanie).** Właściciel chce wiedzieć, czy klient w ogóle
+nadał towar. Sprawa pamięta, dokąd towar wraca: do nas, do serwisu albo do
+producenta. Decyzja „towar do odesłania” zakłada paczkę do nas sama. Takt
+szuka numeru nadania w wiadomościach kupującego i śledzi paczkę w Allegro.
+Numer wpisany ręką to droga zapasowa. Kolejka woła, gdy numeru brak ponad
+pięć dni, gdy przewoźnika nie rozpoznano i gdy paczka doszła przed werdyktem.
+Trasy: `POST /api/obsluga/reklamacje/:id/paczka` i `…/paczka/numer`.
+
 ### 25b.9. Czego panel nie wie
 
 Do której przestrzeni należy `offer.id` przy sprawie: przykład w specyfikacji

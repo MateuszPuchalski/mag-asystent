@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Konflikt } from "../api/klient";
 import { atrapaZapisow } from "../test/zapisy";
 import type {
-  KubelekReklamacji, ParagonReklamacji, Reklamacja, StatystykiReklamacji,
+  KubelekReklamacji, PaczkaKlienta, ParagonReklamacji, Reklamacja, StatystykiReklamacji,
   WiadomoscReklamacji, WynikWerdyktu,
 } from "../api/typy";
 
@@ -84,6 +84,8 @@ const scena = vi.hoisted(() => ({
   poWerdykcie: null as null | (() => void),
   /* Dokumenty sprzedaży w szczególe; `undefined` udaje starszy serwer. */
   paragon: undefined as ParagonReklamacji | undefined,
+  /* Paczka od klienta; `undefined` udaje starszy serwer bez karty. */
+  paczka: undefined as PaczkaKlienta | null | undefined,
 }));
 
 /* Tożsamość zalogowanego: bez niej sita „Moje" nie ma w drzewie, bo filtr
@@ -134,6 +136,7 @@ vi.mock("../api/reklamacje", async () => {
         zalaczniki: [], zwroty: [], rozmowy: [], sprawy: [], droga: [],
         zamowienie: null, przesylka: null, historia: { towar: null, klient: null },
         paragon: scena.paragon,
+        paczka: scena.paczka,
       },
     }),
     useOdpowiedz: zLosem("odpowiedz", () => scena.wynikWysylki),
@@ -166,6 +169,8 @@ vi.mock("../api/reklamacje", async () => {
     /* Notatka to nasz zapis — test zera zapisu ma ją widzieć. */
     useNotatkaReklamacji: zLosem("notatka", () => scena.wynikNotatki),
     useCofnijNotatkeReklamacji: mutacja("cofnij-notatke"),
+    usePaczkaKlienta: mutacja("paczka"),
+    useNumerPaczki: mutacja("paczka-numer"),
   };
 });
 
@@ -219,7 +224,7 @@ afterEach(() => { try { localStorage.clear(); } catch { /* prywatne okno */ } })
 /* Scenę ustawia test PRZED renderem, więc sprząta się ją po nim. */
 afterEach(() => {
   scena.poWerdykcie = null; scena.statystyki = undefined; scena.bladListy = null;
-  scena.paragon = undefined;
+  scena.paragon = undefined; scena.paczka = undefined;
 });
 
 /* ── MUTACJE BEZ ODŚWIEŻENIA WEJŚCIOWEGO ─────────────────────────────────────
@@ -308,6 +313,22 @@ describe("Ekran reklamacji", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  /* Karta paczki stoi w prawej kolumnie, a jej zapis to jawne kliknięcie.
+     Samo wejście w sprawę z kartą dalej wysyła wyłącznie odświeżenie. */
+  it("karta „Paczka od klienta” nic nie wysyła przy wejściu, a wybór celu jedzie z wersją", async () => {
+    scena.paczka = null;
+    pokaz("/obsluga/reklamacje/1");
+    const karta = screen.getByRole("region", { name: "Paczka od klienta" });
+    expect(scena.mutacje).toEqual(['odswiez:{"id":1}']);
+    await userEvent.click(within(karta).getByRole("button", { name: "do serwisu" }));
+    expect(bezOdswiezenia()).toEqual(['paczka:{"id":1,"dokad":"serwis","wersja":1}']);
+  });
+
+  it("starszy serwer bez pola `paczka` — karty nie ma", () => {
+    pokaz("/obsluga/reklamacje/1");
+    expect(screen.queryByRole("region", { name: "Paczka od klienta" })).not.toBeInTheDocument();
   });
 
   it("powrót do TEJ SAMEJ sprawy nie pyta Allegro drugi raz", async () => {

@@ -1573,7 +1573,12 @@ export type SygnalReklamacji =
      dopiero po synchronizacji. */
   | "werdykt_niepotwierdzony"
   | "werdykt_nieudany"
-  | "towar_do_decyzji";
+  | "towar_do_decyzji"
+  /* Paczka, którą klient odsyła po uzgodnieniu: numeru wciąż brak, numer
+     bez przewoźnika (śledzić nie ma czym) albo paczka już doszła. */
+  | "paczka_bez_numeru"
+  | "paczka_bez_przewoznika"
+  | "paczka_doreczona";
 
 /** `ClaimStatusChangeRequest.status` — jedenaście wartości ze schematu Allegro. */
 export type Werdykt =
@@ -1770,6 +1775,36 @@ export interface SzczegolReklamacji {
   paragon?: ParagonReklamacji;
   /** Co orzekłby automat (tryb cienia); brak = starszy serwer. */
   automat?: PropozycjaAutomatu;
+  /** Paczka, którą klient odsyła po uzgodnieniu; `null` = nic nie uzgodniono,
+      brak pola = starszy serwer. */
+  paczka?: PaczkaKlienta | null;
+}
+
+/** Dokąd klient odsyła towar po uzgodnieniu. */
+export type DokadPaczki = "do_nas" | "serwis" | "producent";
+
+/**
+ * Paczka od klienta — śledzenie tego, czy klient w ogóle nadał towar.
+ *
+ * Numer nadania szuka automat w wiadomościach klienta (`zrodlo: "wiadomosc"`).
+ * Człowiek wpisuje go tylko wtedy, gdy automat nie znalazł albo nie rozpoznał
+ * przewoźnika (`zrodlo: "recznie"`).
+ */
+export interface PaczkaKlienta {
+  dokad: DokadPaczki;
+  uzgodnionoAt: string;
+  /** Kto uzgodnił: imię z panelu albo „automat”. */
+  uzgodnil: string;
+  waybill: string | null;
+  /** `carrierId` Allegro; `null`, gdy numer jest, a przewoźnika nie znamy. */
+  przewoznik: string | null;
+  zrodlo: "wiadomosc" | "recznie" | null;
+  /** Kod stanu śledzenia (DELIVERED, IN_TRANSIT…); `null` = jeszcze nie sprawdzono. */
+  status: string | null;
+  dostarczonoAt: string | null;
+  sprawdzonoAt: string | null;
+  /** Ile dni czekamy na numer; `null` = numer jest albo serwer nie liczy. */
+  dniBezNumeru: number | null;
 }
 
 /** Werdykt automatu w trybie cienia. `werdykt: null` = do człowieka. */

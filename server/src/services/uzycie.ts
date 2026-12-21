@@ -35,6 +35,9 @@ const AUTOMATY = new Set([
      i podsumowanie przebiegu. Przegląd agenta idzie jako `przeplyw_werdykt`. */
   "przeplyw_na_zywo", "przeplyw_na_zywo_blad", "przeplyw_na_zywo_konto", "przeplyw_na_zywo_sufit",
   "przeplyw_wyslane_na_zywo",
+  /* Paczka klienta w reklamacji: wykrycie numeru, doręczenie i zmianę stanu
+     pisze wyłącznie ticker. Uzgodnienie i numer wpisany ręką to ruch człowieka. */
+  "reklamacja_paczka_doreczona", "reklamacja_paczka_stan", "reklamacja_paczka_wykryta",
 ]);
 
 /* Obszar po PRZEDROSTKU typu. Typy nazywa się od bytu, którego dotyczą,

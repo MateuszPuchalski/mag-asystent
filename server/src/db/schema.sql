@@ -2765,6 +2765,30 @@ CREATE TABLE IF NOT EXISTS reklamacja_u_dostawcy (
   wersja        INTEGER NOT NULL DEFAULT 1
 );
 
+-- Paczka, którą klient ODSYŁA w reklamacji: do nas, do serwisu albo do
+-- producenta. Jeden wiersz na sprawę, bo sprawa ma jedno uzgodnienie, a zmiana
+-- adresata nadpisuje poprzednie. Wynik śledzenia, nie historia — wzór
+-- `klient_dosylka`. `waybill` prowadzi do adresu nadawcy, więc nie idzie do
+-- dziennika, Copilota ani raportów (docs/obsluga-klienta.md). Adresu, telefonu
+-- i nazwy nadawcy tu nie ma. Autor uzgodnienia ma samo imię dla oka, bez klucza
+-- do `app_user` (pułapka z `klient_prowadzenie`). Bez CHECK: poszerzenie
+-- słownika byłoby przebudową tabeli. `wersja` liczy zmiany wiersza; zapis
+-- człowieka sprawdza wersję SPRAWY, bo ekran zna tylko ją.
+CREATE TABLE IF NOT EXISTS reklamacja_paczka (
+  reklamacja_id  INTEGER PRIMARY KEY REFERENCES reklamacja_klienta(id) ON DELETE CASCADE,
+  dokad          TEXT NOT NULL,           -- 'do_nas' | 'serwis' | 'producent'
+  uzgodniono_at  TEXT NOT NULL,           -- ISO UTC; od niej szukamy numeru w wiadomościach
+  uzgodnil       TEXT NOT NULL,           -- imię człowieka albo 'automat'
+  waybill        TEXT,                    -- NULL = klient jeszcze nie podał numeru
+  przewoznik     TEXT,                    -- carrierId Allegro; NULL = nie rozpoznano; 'OTHER' nie jest pytany
+  zrodlo         TEXT,                    -- 'wiadomosc' (wykrył automat) | 'recznie'
+  numer_at       TEXT,                    -- kiedy numer wykryto albo wpisano; od niego biegnie okno śledzenia
+  status         TEXT,                    -- ostatni kod przewoźnika
+  dostarczono_at TEXT,                    -- pierwsze DELIVERED; COALESCE, nigdy nadpisane
+  sprawdzono_at  TEXT,                    -- ostatnie pytanie do Allegro; NULL = jeszcze nigdy
+  wersja         INTEGER NOT NULL DEFAULT 1
+);
+
 -- Notatka biura o KLIENCIE (profil klienta). Klucz to login
 -- Allegro bez wielkości liter — ten sam kupujący bywa zapisany „Chips20"
 -- i „chips20". Jedna notatka na klienta, nie lista: profil ma mówić, co warto

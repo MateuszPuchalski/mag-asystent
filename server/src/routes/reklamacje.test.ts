@@ -100,6 +100,8 @@ const TRASY = () => [
   { method: "POST" as const, url: `/api/obsluga/reklamacje/${reklamacja}/werdykt` },
   { method: "POST" as const, url: `/api/obsluga/reklamacje/${reklamacja}/zwrot-towaru` },
   { method: "POST" as const, url: `/api/obsluga/reklamacje/${reklamacja}/notatka/cofnij` },
+  { method: "POST" as const, url: `/api/obsluga/reklamacje/${reklamacja}/paczka` },
+  { method: "POST" as const, url: `/api/obsluga/reklamacje/${reklamacja}/paczka/numer` },
 ];
 
 test("bez sesji żadna trasa reklamacji nie odpowiada danymi", async () => {
@@ -118,7 +120,7 @@ test("hala nie widzi reklamacji — bramka roli stoi też na odczycie", async ()
   }
 });
 
-test("OSIEM ZAPISÓW — licznik jest umową", () => {
+test("DZIESIĘĆ ZAPISÓW — licznik jest umową", () => {
   /* Ta liczba jest kontraktem, nie obserwacją. Rosła z dwóch na trzy razem
      z odpowiedzią w czacie (0.224.0) i z trzech na pięć z werdyktem: czwarty
      zapis to werdykt (uznanie albo odrzucenie do Allegro), piąty — decyzja
@@ -138,6 +140,10 @@ test("OSIEM ZAPISÓW — licznik jest umową", () => {
      i stanowisko o towarze cofnięcia NIE DOSTANĄ: Allegro ich nie cofnie,
      więc przycisk byłby obietnicą bez pokrycia (§25b.8).
 
+     Dziewiąty i dziesiąty to PACZKA, którą klient odsyła: uzgodnienie
+     adresata i numer wpisany ręką. Oba zostają wyłącznie u nas i niczego
+     nie wysyłają kupującemu, więc stoją bez `autoryzuj()`.
+
      `synchronizuj` i `odswiez` NIE SĄ zapisami do Allegro: to odczyty na
      żądanie, które zapisują wynik u nas. `POST`-em idą dlatego, że `GET`
      z takim skutkiem ubocznym łamałby „zero zapisu przy patrzeniu" ciszej,
@@ -146,8 +152,8 @@ test("OSIEM ZAPISÓW — licznik jest umową", () => {
   const DOCIAGNIECIA = ["synchronizuj", "odswiez"];
   const zapisy = TRASY().filter((t) => (t.method === "POST" || t.method === "DELETE")
     && !DOCIAGNIECIA.some((d) => t.url.endsWith(d)));
-  assert.equal(zapisy.length, 8,
-    "prowadzę i notatka z cofnięciem u nas; odpowiedź, werdykt, towar i dwa załączniki dalej");
+  assert.equal(zapisy.length, 10,
+    "prowadzę, notatka z cofnięciem i paczka u nas; odpowiedź, werdykt, towar i dwa załączniki dalej");
 });
 
 test("zapisów bez ekranu nie ma: dowody, reklamacja u dostawcy i tagi sprawy", async () => {
@@ -296,7 +302,7 @@ test("otwarcie kolejki i otwarcie sprawy nie zapisują NICZEGO", async () => {
   const { naglowki } = login("biuro", "Ala czwarta");
   const licz = () => {
     const d = db();
-    return ["events", "reklamacja_klienta", "reklamacja_wiadomosc", "reklamacja_zalacznik",
+    return ["events", "reklamacja_klienta", "reklamacja_wiadomosc", "reklamacja_zalacznik", "reklamacja_paczka",
       "allegro_reklamacja", "allegro_reklamacje_sync_state"]
       .map((t) => (d.prepare(`SELECT count(*) n FROM ${t}`).get() as { n: number }).n)
       .join("/");
@@ -323,6 +329,33 @@ test("„prowadzę” zapisuje znacznik, a konflikt wersji wraca jako 409 z ład
     headers: naglowki, payload: { notatka: "moje ustalenia", wersja: 1 } });
   assert.equal(konflikt.statusCode, 409);
   assert.equal(konflikt.json().prowadzi, "Ala piąta");
+});
+
+test("paczka: uzgodnienie i numer oddają szczegół, zły adresat to 400, stara wersja 409", async () => {
+  const { naglowki } = login("biuro", "Ala paczka");
+  const url = `/api/obsluga/reklamacje/${reklamacja}/paczka`;
+  const zly = await app.inject({ method: "POST", url, headers: naglowki, payload: { dokad: "gdzies", wersja: 1 } });
+  assert.equal(zly.statusCode, 400);
+
+  const r = await app.inject({ method: "POST", url, headers: naglowki, payload: { dokad: "serwis", wersja: 1 } });
+  assert.equal(r.statusCode, 200);
+  const body = r.json();
+  assert.equal(body.paczka.dokad, "serwis");
+  assert.equal(body.paczka.uzgodnil, "Ala paczka");
+  assert.equal(body.reklamacja.wersja, 2);
+  assert.ok(Array.isArray(body.czat), "odpowiedź to cały szczegół jak w GET");
+
+  const konflikt = await app.inject({ method: "POST", url: `${url}/numer`, headers: naglowki,
+    payload: { waybill: "RR123456789PL", przewoznik: "POCZTA_POLSKA", wersja: 1 } });
+  assert.equal(konflikt.statusCode, 409);
+  const numer = await app.inject({ method: "POST", url: `${url}/numer`, headers: naglowki,
+    payload: { waybill: "RR123456789PL", przewoznik: "POCZTA_POLSKA", wersja: 2 } });
+  assert.equal(numer.statusCode, 200);
+  assert.equal(numer.json().paczka.waybill, "RR123456789PL");
+  assert.equal(numer.json().paczka.zrodlo, "recznie");
+
+  const get = await app.inject({ method: "GET", url: `/api/obsluga/reklamacje/${reklamacja}`, headers: naglowki });
+  assert.equal(get.json().paczka.przewoznik, "POCZTA_POLSKA");
 });
 
 test("notatka innego typu niż tekst to 400 ze zdaniem, nie 500", async () => {

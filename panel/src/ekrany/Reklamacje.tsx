@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ShieldQuestion } from "lucide-react";
 import {
   useCofnijNotatkeReklamacji, useDodajZalacznikSprawy, useNotatkaReklamacji,
-  useOdswiez, useProwadze, useReklamacja, useReklamacje, useSprawdzPrzesylke, useSynchronizuj,
+  useNumerPaczki, useOdswiez, usePaczkaKlienta, useProwadze, useReklamacja, useReklamacje,
+  useSprawdzPrzesylke, useSynchronizuj,
   useUsunZalacznikSprawy, useZalacznikiSprawy,
 } from "../api/reklamacje";
 import { useJa } from "../api/rozmowy";
@@ -28,6 +29,7 @@ import { Kubelki } from "../reklamacje/Kubelki";
 import { PrzyciskSynchronizacji, StanSynchronizacji } from "../reklamacje/Synchronizacja";
 import { FiltrKolejki } from "../reklamacje/Filtr";
 import { Produkt } from "../reklamacje/Produkt";
+import { PaczkaKlienta } from "../reklamacje/PaczkaKlienta";
 import { Notatka } from "../reklamacje/Notatka";
 import { liniaPowodu } from "../reklamacje/slownik";
 import { useWysylki } from "../reklamacje/useWysylki";
@@ -74,7 +76,7 @@ const OPIS_PORZADKU: Partial<Record<OsPorzadku, string>> = {
 };
 
 /** Czynności na sprawie, które kończą się zdaniem o porażce przy swoim przycisku. */
-type Czynnosc = "prowadze" | "przesylka" | "zalacznik" | "notatka";
+type Czynnosc = "prowadze" | "przesylka" | "zalacznik" | "notatka" | "paczka";
 
 /**
  * Kody, po których człowiek szuka reklamacji — wszystkie, jakie sprawa niesie.
@@ -113,6 +115,8 @@ export function Reklamacje() {
   const sprawdzPrzesylke = useSprawdzPrzesylke();
   const notatka = useNotatkaReklamacji();
   const cofnijNotatke = useCofnijNotatkeReklamacji();
+  const paczka = usePaczkaKlienta();
+  const numerPaczki = useNumerPaczki();
 
   const wKubelku = useMemo(() => (data?.reklamacje ?? []).filter((r) =>
     kubelek === null || r.kubelek === kubelek), [data, kubelek]);
@@ -342,6 +346,13 @@ export function Reklamacje() {
                  nie drugi werdykt — ten sam hak co wejście w sprawę. */
               onSprawdz={() => odswiez.mutate({ id: r.id })} sprawdza={odswiez.isPending}
               automat={d.automat} />
+            {/* Paczka od klienta pod decyzją, bo odesłanie uzgadnia się przy
+                werdykcie. Klucz sprawy czyści otwarty formularz numeru. */}
+            <PaczkaKlienta key={r.id} paczka={d.paczka}
+              trwa={paczka.isPending || numerPaczki.isPending} blad={blad("paczka")}
+              onDokad={(dokad) => paczka.mutate({ id: r.id, dokad, wersja: r.wersja }, zBledem("paczka"))}
+              onNumer={(v, gotowe) => numerPaczki.mutate(
+                { id: r.id, ...v, wersja: r.wersja }, zBledem("paczka", gotowe))} />
             <Produkt szczegol={d} />
             <Notatka reklamacja={r} trwa={notatka.isPending || cofnijNotatke.isPending}
               blad={blad("notatka")}
