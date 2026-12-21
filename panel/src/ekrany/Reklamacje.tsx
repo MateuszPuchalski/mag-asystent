@@ -13,6 +13,7 @@ import type { KubelekReklamacji, Reklamacja } from "../api/typy";
 import { DialogKonfliktu } from "../skrzynka/DialogKonfliktu";
 import { Edytor } from "../reklamacje/Edytor";
 import { Werdykt } from "../reklamacje/Werdykt";
+import { PrzypomnieniaAutomatu } from "../reklamacje/PrzypomnieniaAutomatu";
 import { useSzkicSprawy } from "../sprawy/useSzkicSprawy";
 import { useBledy } from "../sprawy/useBledy";
 import { Blad, Karta, Pusto } from "../ui";
@@ -315,7 +316,11 @@ export function Reklamacje() {
                 /* Klucz sprawy: edytor trzyma własny stan (cofnięcie
                    wyczyszczenia, zwłokę Ctrl+Enter), a ekran nie montuje go
                    od nowa przy przejściu. */
-                edytor={<Edytor key={r.id} etykietaWyslij="Wyślij do klienta" tresc={tresc}
+                /* Przypomnienia automatu stoją NAD polem, bo tam agent pisze.
+                   Wstawienie zmienia tylko szkic; wysyła zawsze agent. */
+                edytor={<><PrzypomnieniaAutomatu przypomnienia={d.przypomnienia} szkic={tresc}
+                  czatAktywny={r.czatAktywny} onWstaw={setTresc} />
+                <Edytor key={r.id} etykietaWyslij="Wyślij do klienta" tresc={tresc}
                   wysyla={wysylki.odpowiedz.trwa} blad={wysylki.odpowiedz.blad}
                   zalaczniki={zalacznikiWysylki.data?.zalaczniki ?? []}
                   dodajeZalacznik={dodajZalacznik.isPending}
@@ -330,7 +335,7 @@ export function Reklamacje() {
                   onUsunZalacznik={(zid) => usunZalacznik.mutate(
                     { id: r.id, zalacznikId: zid }, zBledem("zalacznik"))}
                   czatAktywny={r.czatAktywny}
-                  onZmiana={setTresc} onWyslij={wysylki.odpowiedz.wyslij} />} />
+                  onZmiana={setTresc} onWyslij={wysylki.odpowiedz.wyslij} /></>} />
             </div>
           </section>
 

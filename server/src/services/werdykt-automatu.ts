@@ -64,6 +64,18 @@ const UZNANIE_Z_OCZEKIWANIA: Record<string, string> = {
    a temat sprawy dłuższy; bierzemy oba, bo nie każda sprawa niesie oba pola. */
 const TRANSPORT = new Set(["TRANSPORT", "PRODUCT_AND_PARCEL_DAMAGED_IN_TRANSIT"]);
 
+/**
+ * Czy klient pisze o sądzie, urzędzie albo prawniku. Wspólna dla werdyktu
+ * i przypomnień automatu, bo taką rozmowę prowadzi wyłącznie człowiek.
+ */
+export function klientGrozi(s: Pick<SzczegolReklamacji, "reklamacja" | "czat">): boolean {
+  const r = s.reklamacja;
+  const slowaKlienta = [r.temat, r.opis, r.powodOpis,
+    ...s.czat.filter((m) => m.autorRola === "BUYER").map((m) => m.tresc)]
+    .filter(Boolean).join("\n");
+  return GROZBY.test(slowaKlienta);
+}
+
 const czlowiek = (powod: string): PropozycjaWerdyktu =>
   ({ werdykt: null, kryterium: null, kwotaGrosze: null, powod, wersja: REGULY_WERSJA });
 
@@ -76,10 +88,7 @@ export function propozycjaZFaktow(
   pomylka: boolean,
 ): PropozycjaWerdyktu {
   const r = s.reklamacja;
-  const slowaKlienta = [r.temat, r.opis, r.powodOpis,
-    ...s.czat.filter((m) => m.autorRola === "BUYER").map((m) => m.tresc)]
-    .filter(Boolean).join("\n");
-  if (GROZBY.test(slowaKlienta)) return czlowiek("Klient pisze o sądzie, urzędzie albo prawniku.");
+  if (klientGrozi(s)) return czlowiek("Klient pisze o sądzie, urzędzie albo prawniku.");
 
   const werdykt = r.oczekiwanie ? UZNANIE_Z_OCZEKIWANIA[r.oczekiwanie] : undefined;
   if (!werdykt) return czlowiek("Klient nie napisał, czego oczekuje.");
