@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { migrate } from "../db/db.js";
-import { szczegolReklamacji } from "./reklamacje.js";
+import { szczegolReklamacji } from "./reklamacja-szczegol.js";
 import { odpowiedzWSprawie } from "./reklamacje-wysylka.js";
 import {
   LIMIT_TRESCI, ODSTEP_OD_NASZEJ_DOB, PROG_NADANIA_DNI, PROG_SERWISU_DNI, PROG_TERMINU_DNI,

@@ -4,7 +4,7 @@ import { ROZMOWA_ZAMOWIENIA, type PrzystanekDrogi, type SprawaZakupu } from "./d
 import type { StanPrzesylkiZamowienia } from "./przesylka-zamowienia.js";
 import {
   kontekstZamowienia, najnowszaReklamacjaZamowienia, type SzczegolReklamacji,
-} from "./reklamacje.js";
+} from "./reklamacja-szczegol.js";
 import type { Zamowienie } from "./zamowienia.js";
 
 /* Ten plik jest osobny, bo `reklamacje.ts` importuje `droga-klienta.ts`:

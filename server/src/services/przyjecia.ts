@@ -1,8 +1,7 @@
 import { db, nowIso, transaction } from "../db/db.js";
 import { logEvent } from "./events.js";
-import {
-  BladKosza, KOD_KOSZA_WIRTUALNEGO, odmowaKoszaWirtualnego, szczegolKosza, type SzczegolKosza,
-} from "./kosze.js";
+import { BladKosza, KOD_KOSZA_WIRTUALNEGO, odmowaKoszaWirtualnego } from "./kosz-wspolne.js";
+import { szczegolKosza, type SzczegolKosza } from "./kosze.js";
 import { zwiazKoszykZDokumentem } from "./kosze-zwrotow.js";
 
 /* ── Przyjęcia na regał zwrotów — kosz z dokumentu Subiekta ──────────────────
@@ -19,7 +18,7 @@ import { zwiazKoszykZDokumentem } from "./kosze-zwrotow.js";
    jest dokument, a listę towarów bierzemy z jego pozycji.
 
    Powrót jest odwrotnością tego dokumentu, więc ZAKOŃCZ na kolektorze zamawia
-   MM — tak samo jak przy koszu z panelu (`services/kosze.ts`). Biuro nie
+   MM — tak samo jak przy koszu z panelu (`services/kosz-powrot.ts`). Biuro nie
    wystawia niczego ręką, bo stan zjechałby dwa razy.
 
    Magazyn źródłowy zapisujemy SNAPSHOTEM w `kosz.mm_mag_z`, bo lustro

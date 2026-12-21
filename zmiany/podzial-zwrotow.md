@@ -1,7 +1,7 @@
 ---
 rodzaj: patch
-tytul: obsługa zwrotów na serwerze podzielona na mniejsze pliki
+tytul: zwroty, kosze i reklamacje na serwerze podzielone na mniejsze pliki
 ---
 
-Porządki bez zmiany działania. Plik obsługi zwrotów miał ponad 2700 linii.
-Teraz kubełki, decyzje, pieniądze, pozycje, outlet i notatki mają osobne pliki.
+Porządki bez zmiany działania. Trzy największe pliki pracy biura i hali miały
+razem ponad 6200 linii. Teraz każda czynność ma swój plik, a kolejki tylko czytają.

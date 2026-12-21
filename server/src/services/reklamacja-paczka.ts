@@ -4,9 +4,8 @@ import { db as defaultDb, transaction, type Db } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { odpytajTracking } from "./allegro-tracking.js";
 import { OKNO_SLEDZENIA_MS } from "./dosylka-opis.js";
-import {
-  BladReklamacji, doZapisu, szczegolReklamacji, type SzczegolReklamacji,
-} from "./reklamacje.js";
+import { BladReklamacji, doZapisu } from "./reklamacja-zapis.js";
+import { szczegolReklamacji, type SzczegolReklamacji } from "./reklamacja-szczegol.js";
 import { jestDokad, PRZEWOZNIK_INNY, type Dokad } from "./reklamacja-paczka-opis.js";
 
 /* ── Paczka, którą klient odsyła w reklamacji ────────────────────────────────

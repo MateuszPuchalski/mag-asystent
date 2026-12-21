@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { migrate } from "../db/db.js";
 import { wydajWerdykt } from "./reklamacja-werdykt.js";
-import { szczegolReklamacji } from "./reklamacje.js";
+import { szczegolReklamacji } from "./reklamacja-szczegol.js";
 import {
   NISKA_KWOTA_GROSZE, REGULY_WERSJA, SUFIT_GROSZE, ZNANA_WADA_UZNANYCH,
   propozycjaZFaktow, pomylkaPotwierdzona, wersjaRegul, zgodnoscAutomatu,

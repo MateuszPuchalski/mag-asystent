@@ -11,11 +11,12 @@ import { pobierzZalacznik } from "../adapters/allegro.http.js";
 import { sprawdzPrzesylke } from "../services/przesylka-zamowienia.js";
 import { rozpoznajMime } from "../adapters/zdjecia.sgt.js";
 import { SUFIT_PODGLADU_BAJTOW, typPodgladuOsi } from "../services/typ-podgladu.js";
+import { adresZalacznika, szczegolReklamacji } from "../services/reklamacja-szczegol.js";
 import {
-  adresZalacznika, BladReklamacji, licznikiKubelkow, listaReklamacji, progKolejki,
-  cofnijNotatke, ReklamacjaConflict, statystykiReklamacji, stempelProwadzi, szczegolReklamacji,
-  zapiszNotatke,
-} from "../services/reklamacje.js";
+  BladReklamacji, cofnijNotatke, ReklamacjaConflict, stempelProwadzi, zapiszNotatke,
+} from "../services/reklamacja-zapis.js";
+import { licznikiKubelkow, listaReklamacji } from "../services/reklamacje.js";
+import { progKolejki, statystykiReklamacji } from "../services/reklamacja-statystyki.js";
 import { stanReklamacjiHealth } from "../services/allegro-reklamacje-sync-state.js";
 import {
   dodajZalacznikSprawy, usunZalacznikSprawy, zalacznikiDoWyslania,

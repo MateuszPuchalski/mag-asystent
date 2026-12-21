@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { migrate } from "../db/db.js";
-import { BladReklamacji, ReklamacjaConflict, listaReklamacji, szczegolReklamacji } from "./reklamacje.js";
+import { BladReklamacji, ReklamacjaConflict } from "./reklamacja-zapis.js";
+import { listaReklamacji } from "./reklamacje.js";
+import { szczegolReklamacji } from "./reklamacja-szczegol.js";
 import {
   numeryZTekstu, sledzPaczki, uzgodnijPaczke, wpiszNumerPaczki, wykryjNumery,
 } from "./reklamacja-paczka.js";

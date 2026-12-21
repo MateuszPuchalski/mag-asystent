@@ -9,7 +9,8 @@ import {
   zamknijKosz, zaznaczSkladnik, skladnikNaOutlet,
   dolozTowar, zdejmijTowar,
 } from "../services/kosze-zwrotow.js";
-import { koszeZwrotu, towarZKodu } from "../services/kosze.js";
+import { koszeZwrotu } from "../services/kosz-wglad.js";
+import { towarZKodu } from "../services/kosz-rozkladanie.js";
 import { wierszeDokumentuZwrotu } from "../services/komplety.js";
 import {
   bilansKartotek, licznikiKubelkow, listaZwrotow, zwrotyZInnymTowarem,

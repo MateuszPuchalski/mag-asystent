@@ -1396,7 +1396,7 @@ export function zwiazKoszykZDokumentem(
 
   /* `mm_mag_z` RAZEM z dokumentem: tak kosz niesie kierunek dokumentu tak
      samo jak kosz założony z kartki, choć trasę koszyka i tak wyznacza
-     `mm_queue_id` (`trasaPowrotu` w `kosze.ts`). */
+     `mm_queue_id` (`trasaPowrotu` w `kosz-powrot.ts`). */
   const r = database.prepare(
     `UPDATE kosz SET mm_dok_id=?, mm_numer=?, mm_mag_z=?
       WHERE id=? AND mm_dok_id IS NULL

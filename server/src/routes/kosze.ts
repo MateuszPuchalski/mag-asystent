@@ -6,28 +6,16 @@ import {
   oznaczRozlozonePozaAplikacja,
 } from "../services/przyjecia.js";
 import {
-  BladKosza,
-  cofnijPozycje,
-  cofnijZakonczenie,
-  jestKoszemWirtualnym,
-  koszPoKodzie,
-  odmowaKoszaWirtualnego,
-  koszeDlaKolektora,
-  listaKoszy,
-  odlozPozycje,
-  POTWIERDZENIA,
-  type Potwierdzenie,
-  pominietePozycje,
-  pominPozycjeKosza,
-  ponowMmKosza,
-  usunZMmKosza,
-  przesunNaKoniec,
-  skanTowaruKosza,
-  szczegolKosza,
-  szukajWKoszach,
-  zakonczKosz,
-  zalatwPominiecie,
-} from "../services/kosze.js";
+  BladKosza, jestKoszemWirtualnym, koszPoKodzie, odmowaKoszaWirtualnego,
+} from "../services/kosz-wspolne.js";
+import { cofnijPozycje, cofnijZakonczenie } from "../services/kosz-cofanie.js";
+import { koszeDlaKolektora, listaKoszy, szczegolKosza } from "../services/kosze.js";
+import {
+  odlozPozycje, POTWIERDZENIA, type Potwierdzenie, pominPozycjeKosza, przesunNaKoniec,
+  skanTowaruKosza, zakonczKosz,
+} from "../services/kosz-rozkladanie.js";
+import { pominietePozycje, szukajWKoszach, zalatwPominiecie } from "../services/kosz-wglad.js";
+import { ponowMmKosza, usunZMmKosza } from "../services/kosz-mm.js";
 import { przeliczKosz } from "../services/kosze-zwrotow.js";
 import { db } from "../db/db.js";
 import { ROLE_BIUROWE } from "../services/users.js";

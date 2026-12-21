@@ -3,7 +3,7 @@ import path from "node:path";
 import { db } from "../db/db.js";
 import { config } from "../config.js";
 import { koszykiCzekajaceNaKorekty } from "./kosze-zwrotow.js";
-import { koszeBezPowrotu } from "./kosze.js";
+import { koszeBezPowrotu } from "./kosz-mm.js";
 import { listaZwrotow } from "./zwroty.js";
 import { STATUSY_ODDANE } from "./zwrot-pieniedzy.js";
 import { subiekt } from "../context.js";
@@ -203,7 +203,7 @@ function koszeBezKorekty(): Rozjazd[] {
  * adresy" kazałoby szukać nie tam.
  */
 function koszeBezPowrotuRozjazdy(): Rozjazd[] {
-  /* Warunek mieszka w `kosze.ts` — ten sam czyta ekran koszy.
+  /* Warunek mieszka w `kosz-mm.ts` — ten sam czyta ekran koszy.
      Ruch w zdaniu zależy od przyczyny: kosz bez znanego kierunku NIE czeka
      na adresy, więc „sprawdź adresy" kazałoby szukać nie tam. */
   const RUCH = {

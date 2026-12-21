@@ -277,7 +277,8 @@ test("zwroty stoją w „Do decyzji” i w „Do zwrotu”, a tylko drugi przech
 });
 
 test("reklamacja stoi w „Do decyzji” z zamówieniem i rozmową", async () => {
-  const { listaReklamacji, szczegolReklamacji } = await import("../services/reklamacje.js");
+  const { listaReklamacji } = await import("../services/reklamacje.js");
+  const { szczegolReklamacji } = await import("../services/reklamacja-szczegol.js");
   const r = listaReklamacji(db()).find((x) => x.numer === S.SPRAWY_OBSLUGI.reklamacja.numer);
   assert.ok(r, "reklamacja spadła z kolejki — sprawdź próg REKLAMACJE_OD");
   assert.equal(r.kubelek, "decyzja");

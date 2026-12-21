@@ -1,5 +1,6 @@
 import type { Db } from "../db/db.js";
-import { rozstrzygnieta, type SzczegolReklamacji } from "./reklamacje.js";
+import { rozstrzygnieta } from "./reklamacja-reguly.js";
+import type { SzczegolReklamacji } from "./reklamacja-szczegol.js";
 import { klientGrozi } from "./werdykt-automatu.js";
 import { PROG_BEZ_NUMERU_DNI, type Dokad } from "./reklamacja-paczka-opis.js";
 

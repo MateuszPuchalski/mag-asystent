@@ -2373,7 +2373,7 @@ CREATE TABLE IF NOT EXISTS allegro_reklamacja (
 );
 
 -- Model pracy. KUBEŁKA NIE MA W KOLUMNIE — wynika ze statusu i z czatu,
--- a liczy go `services/reklamacje.ts`. Ten sam powód co przy zwrotach.
+-- a liczy go `services/reklamacja-reguly.ts`. Ten sam powód co przy zwrotach.
 CREATE TABLE IF NOT EXISTS reklamacja_klienta (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_account_id INTEGER NOT NULL REFERENCES channel_account(id),

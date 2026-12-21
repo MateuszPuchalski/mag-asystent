@@ -12,7 +12,7 @@ import {
 } from "./kosze-zwrotow.js";
 import { ocenPozycje, rozstrzygnijZwrot } from "./zwrot-decyzja.js";
 import { zapamietajSklad } from "./komplety.js";
-import { koszeZwrotu } from "./kosze.js";
+import { koszeZwrotu } from "./kosz-wglad.js";
 
 /* ── Koszyk zwrotów składany w panelu ───────────────────────────────────────
    Obieg właściciela: pusta MM przy zasiadaniu do zwrotów, dokładanie pozycja

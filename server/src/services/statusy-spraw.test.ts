@@ -21,7 +21,7 @@ test("trzy statusy końcowe zamykają sprawę, bez względu na wielkość liter"
 test("lista niesie DISPUTE_CLOSED, bo enum Allegro jest jeden dla obu spraw", () => {
   /* Dyskusja i reklamacja dzielą `PostPurchaseIssueStatus`. Lista o CZEKANIU
      NA RUCH musi znać oba końce; węższa lista potwierdzeń werdyktu stoi
-     osobno w `reklamacje.ts` i te dwie rzeczy nie mają prawa się zlać. */
+     osobno w `reklamacja-reguly.ts` i te dwie rzeczy nie mają prawa się zlać. */
   assert.deepEqual([...STATUSY_KONCOWE].sort(),
     ["CLAIM_ACCEPTED", "CLAIM_REJECTED", "DISPUTE_CLOSED"]);
 });
