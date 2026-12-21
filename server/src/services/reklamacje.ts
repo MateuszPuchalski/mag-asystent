@@ -1,4 +1,6 @@
 import { config } from "../config.js";
+import { pomylkaPotwierdzona, propozycjaZFaktow, type PropozycjaWerdyktu } from "./werdykt-automatu.js";
+import { przypomnieniaZFaktow, type PrzypomnienieAutomatu } from "./przypomnienia-automatu.js";
 import { db as defaultDb, transaction, type Db } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { czyPdfZNazwy } from "./typ-podgladu.js";
@@ -12,6 +14,10 @@ import { ROZMOWA_ZAMOWIENIA, drogaZakupu, sprawyZakupu, type PrzystanekDrogi, ty
 import { stanZdjeciaOferty, type StanZdjeciaOferty } from "./zdjecia-ofert.js";
 import { STATUSY_KONCOWE } from "./statusy-spraw.js";
 import { paragonReklamacji, type ParagonReklamacji } from "./paragon-reklamacji.js";
+import {
+  KOLUMNY_PACZKI, paczkaReklamacji, rdzenPaczkiZWiersza, sygnalyPaczki, ZLACZENIE_PACZKI,
+  type PaczkaKlienta, type RdzenPaczki,
+} from "./reklamacja-paczka-opis.js";
 
 /* ── Reklamacje klienckie — model pracy biura ────────────────────────────────
    TEN PLIK PROWADZI WYŁĄCZNIE REKLAMACJE (`typ = 'CLAIM'`) i musi to mówić
@@ -81,7 +87,15 @@ export type Sygnal =
   /** Allegro odmówiło kodem; wolno spróbować raz jeszcze. */
   | "werdykt_nieudany"
   /** Uznana u nas, a nikt nie powiedział kupującemu, czy odsyłać towar. */
-  | "towar_do_decyzji";
+  | "towar_do_decyzji"
+  /* ── Paczka od klienta ────────────────────────────────────────────────────
+     Reguły w `reklamacja-paczka-opis.ts`; liczone przy odczycie, bez zapisu. */
+  /** Uzgodniona ponad pięć dni temu, a klient nie podał numeru. */
+  | "paczka_bez_numeru"
+  /** Numer jest, przewoźnika nie rozpoznano — wybiera człowiek. */
+  | "paczka_bez_przewoznika"
+  /** Paczka doszła, a werdykt jeszcze nie wyszedł. */
+  | "paczka_doreczona";
 
 /** Losy próby werdyktu — te same cztery, co `reklamacja_outbox.status`. */
 export type StatusWerdyktu = "sending" | "sent" | "send_uncertain" | "send_failed";
@@ -495,6 +509,7 @@ export function sygnaly(w: {
   werdykt?: string | null;
   werdyktStatus?: StatusWerdyktu | null;
   zwrotTowaru?: string | null;
+  paczka?: RdzenPaczki | null;
 }, teraz = Date.now()): Sygnal[] {
   const s: Sygnal[] = [];
   const otwarta = !rozstrzygnieta(w);
@@ -522,6 +537,7 @@ export function sygnaly(w: {
   if (w.statusAllegro && !(STATUSY_ALLEGRO as readonly string[]).includes(w.statusAllegro)) {
     s.push("status_nieznany");
   }
+  s.push(...sygnalyPaczki(w.paczka ?? null, !otwarta, teraz));
   return s;
 }
 
@@ -593,6 +609,10 @@ function rdzenWiersza(w: Wiersz, teraz: number) {
     werdykt: tekst(w.werdykt),
     werdyktStatus: tekst(w.werdykt_status) as StatusWerdyktu | null,
     zwrotTowaru: tekst(w.zwrot_towaru) as "wymagany" | "niewymagany" | null,
+    /* Kolumny paczki niesie złączenie wiersza kolejki i szczegółu. Goły
+       wiersz w odpowiedzi zapisu ich nie ma, więc sygnałów paczki tam nie
+       będzie — panel i tak odświeża po zapisie kolejkę i szczegół. */
+    paczka: rdzenPaczkiZWiersza(w),
   };
 }
 
@@ -808,7 +828,7 @@ const KOLUMNY_WIERSZA = `r.*, o.nazwa AS oferta_nazwa, o.primary_image_url AS of
            o.cena_grosze AS oferta_cena_grosze, o.waluta AS oferta_waluta,
            k.tw_id, k.tw_symbol, zk.kupiono_at,
            zp.sku AS sku_paragonu, zp.cena_grosze AS cena_paragonu_grosze,
-           zp.ilosc AS ilosc_paragonu`;
+           zp.ilosc AS ilosc_paragonu, ${KOLUMNY_PACZKI}`;
 
 const ZLACZENIA_WIERSZA = `
       LEFT JOIN offer_snapshot o
@@ -819,7 +839,7 @@ const ZLACZENIA_WIERSZA = `
         ON zk.channel_account_id = r.channel_account_id AND zk.external_id = r.order_id
       LEFT JOIN zamowienie_klienta_pozycja zp
         ON zp.id = (SELECT MIN(x.id) FROM zamowienie_klienta_pozycja x
-                     WHERE x.zamowienie_id = zk.id AND x.offer_id = r.offer_id)`;
+                     WHERE x.zamowienie_id = zk.id AND x.offer_id = r.offer_id)${ZLACZENIE_PACZKI}`;
 
 /** Wiersze reklamacji z ofertą, kartoteką i paragonem; `warunek` zawęża listę. */
 function wierszeReklamacji(
@@ -839,6 +859,24 @@ export function listaReklamacji(
 ): WierszReklamacji[] {
   const wiersze = wierszeReklamacji(database, "? IS NULL OR r.otwarto_at >= ?", od, od);
   /* Sygnatury z paragonów JEDNYM zapytaniem na całą kolejkę. */
+  const zParagonow = zParagonu(database, wiersze.map((w) => w.sku_paragonu as string | null));
+  return wiersze.map((w) => {
+    const r = zWiersza(w, teraz);
+    zParagonuNaWiersz(r, w.sku_paragonu, zParagonow);
+    return r;
+  });
+}
+
+/**
+ * Reklamacje jednego kupującego, po loginie bez wielkości liter, w tym samym
+ * składzie co kolejka. Czyta je następny krok automatu, który patrzy na
+ * klienta, nie na sprawę. Bez progu daty, bo klient z reklamacją sprzed progu
+ * dalej jest tym samym klientem.
+ */
+export function reklamacjeKlienta(
+  database: Db, login: string, teraz = Date.now(),
+): WierszReklamacji[] {
+  const wiersze = wierszeReklamacji(database, "r.kupujacy_login = ? COLLATE NOCASE", login);
   const zParagonow = zParagonu(database, wiersze.map((w) => w.sku_paragonu as string | null));
   return wiersze.map((w) => {
     const r = zWiersza(w, teraz);
@@ -1135,6 +1173,18 @@ export interface SzczegolReklamacji {
    * dokumentów, a symbol z dokumentu jest potrzebny przy jednej sprawie.
    */
   paragon: ParagonReklamacji;
+  /**
+   * Co orzekłby automat (tryb cienia). Czysty odczyt reguł z
+   * `werdykt-automatu.ts`; werdykt dalej wysyła człowiek.
+   */
+  automat: PropozycjaWerdyktu;
+  /** Paczka, którą klient odsyła; `null` = nikt nie uzgodnił odesłania. */
+  paczka: PaczkaKlienta | null;
+  /**
+   * Co przypomniałby automat (tryb cienia), z `przypomnienia-automatu.ts`.
+   * Pusta lista = nic do przypomnienia. Nic stąd nie wychodzi do klienta.
+   */
+  przypomnienia: PrzypomnienieAutomatu[];
 }
 
 /**
@@ -1362,13 +1412,18 @@ export function szczegolReklamacji(
      Bez spornej pozycji licznika nie ma, bo towar sprawy byłby zgadnięty. */
   const towarSprawy = paragon.spornaTwId;
 
+  const czat = czatReklamacji(database, id);
+  const zalaczniki = zalacznikiSprawy(database, id);
+  const historia = historiaSprawy(database, konto, id, towarSprawy, reklamacja.kupujacyLogin);
+  const paczka = paczkaReklamacji(database, id, teraz);
   return {
-    reklamacja,
-    czat: czatReklamacji(database, id),
-    zalaczniki: zalacznikiSprawy(database, id),
+    reklamacja, czat, zalaczniki,
     zwroty, rozmowy, sprawy, droga, zamowienie, przesylka,
-    historia: historiaSprawy(database, konto, id, towarSprawy, reklamacja.kupujacyLogin),
-    paragon,
+    historia, paragon,
+    automat: propozycjaZFaktow({ reklamacja, czat, zalaczniki, historia },
+      pomylkaPotwierdzona(database, reklamacja.orderId)),
+    paczka,
+    przypomnienia: przypomnieniaZFaktow({ reklamacja, czat, zalaczniki, paczka }, teraz),
   };
 }
 

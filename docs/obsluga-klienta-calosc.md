@@ -284,6 +284,24 @@ tydzień. Trzecia to udział numerów dosyłki wpisanych ręką
 (`klient_dosylka_numer` wobec `klient_dosylka_wykryta`). Czwarta to czas od
 odmowy do numeru. Liczy się je bez osi osobowej, a dziś nie liczy ich nic.
 
+**Następny krok automatu w cieniu (0.653.0).** Automat mówi, jaki krok
+postawiłby sam, patrząc na wszystkie kolejki klienta naraz. Nic nie zapisuje
+i nic nie wysyła, a krok dalej stawia człowiek. Regułę niesie
+`services/krok-automatu.ts`, a fakty czyta z istniejących dróg kolejek.
+
+Pierwsza pasująca reguła wygrywa: odpowiedź klientowi, werdykt reklamacji,
+paczka od klienta, serwis, zwrot, dosyłka, zakończenie i brak. Termin
+decyzji Allegro bije paczkę w drodze dopiero w ostatnich dwóch dniach.
+Zwrot przy wymianie nie zasłania dosyłki, jak przy podpowiedzi zakończenia.
+Zakończenie wymaga pustych kolejek i faktu z tabeli wyżej po ostatnim ruchu
+człowieka.
+
+Propozycję widać w profilu (`krokAutomatu`) i przy wierszu sprawy
+na „Moje”. Każdy krok i każde zakończenie zamraża ją w dzienniku pod kluczem
+`automat`, z rodzajem, terminem i wersją reguł. Pomiar `zgodnoscKrokow` jedzie
+do Analizy w odpowiedzi kolejki reklamacji (`krokiAutomatu`). Liczy ruchy,
+zakończenia i terminy człowieka z tej samej doby co automatu.
+
 **Zabrania** statusu przepisanego ze źródeł, kończenia przez automat
 i zapisu przy otwarciu ekranu. Zabrania list i liczb spraw w podziale na
 osoby, poza własnym „Moje" z tożsamością z sesji. Taki podział to monitoring

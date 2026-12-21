@@ -4,7 +4,8 @@ import { wyslijWiadomoscSprawy, type TypWiadomosciSprawy } from "../adapters/all
 import { logEvent } from "./events.js";
 import { kluczWysylki, niejednoznaczny } from "./idempotencja.js";
 import { zalacznikiDoWyslania } from "./reklamacje-zalaczniki.js";
-import { BladReklamacji, ReklamacjaConflict } from "./reklamacje.js";
+import { BladReklamacji, ReklamacjaConflict, szczegolReklamacji } from "./reklamacje.js";
+import { przypomnieniaZFaktow } from "./przypomnienia-automatu.js";
 
 /* ── Odpowiedź w reklamacji ──────────────────────────────────────────────────
    PIERWSZY zapis tego modułu wychodzący do Allegro. Wzorzec w całości
@@ -275,8 +276,20 @@ export async function odpowiedzWSprawie(z: ZadanieOdpowiedzi): Promise<WynikOdpo
     ).run(z.reklamacjaId, klucz, tresc, typ, k.wersja, k.lastMessageId, z.autor.id).lastInsertRowid);
   }
 
+  /* Przypomnienia automatu z chwili wysyłki, zamrożone w dzienniku obok
+     próby (tryb cienia). Same rodzaje „do klienta", bez treści, bo `events`
+     nie ma retencji. Liczymy z tego samego szczegółu co ekran, a błąd daje
+     brak pola: pomiar nie ma prawa zablokować odpowiedzi człowieka. */
+  let automat: { rodzaje: string[] } | undefined;
+  try {
+    const s = szczegolReklamacji(database, z.reklamacjaId);
+    automat = {
+      rodzaje: przypomnieniaZFaktow(s, Date.now()).filter((p) => p.do === "klient").map((p) => p.rodzaj),
+    };
+  } catch { /* brak przypomnień to brak pomiaru, nie błąd wysyłki */ }
+
   logEvent("reklamacja_wysylka_proba", z.autor.name, null,
-    { id: z.reklamacjaId, znakow: tresc.length, typ }, undefined, database);
+    { id: z.reklamacjaId, znakow: tresc.length, typ, ...(automat ? { automat } : {}) }, undefined, database);
 
   /* SIEĆ POZA TRANSAKCJĄ. Trzymanie otwartej transakcji SQLite na czas żądania
      HTTP blokowałoby drugi proces na tyle, ile trwa najwolniejsza odpowiedź. */

@@ -145,7 +145,8 @@ test("200 → `sent`: kolumny, wersja+1, stempel prowadzącego, ciało ze schema
 
   const proba = zdarzenia(d, "reklamacja_werdykt_proba");
   const los = zdarzenia(d, "reklamacja_werdykt");
-  assert.deepEqual(proba, [{ user: "A. Lewandowska", id, werdykt: "ACCEPTED_PARTIAL_REFUND", znakow: 34, kwotaGrosze: 4_000 }]);
+  assert.deepEqual(proba, [{ user: "A. Lewandowska", id, werdykt: "ACCEPTED_PARTIAL_REFUND", znakow: 34, kwotaGrosze: 4_000,
+    automat: { werdykt: null, kryterium: null, wersja: "r1" } }]);
   assert.deepEqual(los, [{ user: "A. Lewandowska", id, werdykt: "ACCEPTED_PARTIAL_REFUND", status: "sent", kod: null }]);
   const dziennik = (d.prepare("SELECT payload FROM events").all() as Array<{ payload: string }>).map((e) => e.payload).join(" ");
   assert.equal(dziennik.includes("osłon"), false, "treść do kupującego nie idzie do dziennika");
@@ -291,6 +292,38 @@ test("towar do odesłania: dopiero po uznaniu, raz, przez outbox z `typ`, z decy
   await assert.rejects(() => zdecydujZwrotTowaru({ ...zadanie({ expectedWersja: 3, decyzja: "niewymagany" }), reklamacjaId: u.id, database: u.d }),
     (e: unknown) => e instanceof ReklamacjaConflict && /już wyszła/.test(e.message));
   assert.equal(wyslano.length, 1);
+});
+
+test("towar wymagany zakłada paczkę do nas; niewymagany i paczka uzgodniona wcześniej zostają", async () => {
+  /* Uzgodnienie odesłania rodzi się z decyzji o towarze w tej samej
+     transakcji, żeby śledzenie numeru nie czekało na drugie kliknięcie. */
+  const wyslij = async () => ({ id: "m-1", createdAt: "2026-09-07T12:00:00.000Z" });
+  const zadanie = (u: ReturnType<typeof stanowisko>, decyzja: string) => ({
+    reklamacjaId: u.id, decyzja, tresc: "Proszę odesłać.", expectedWersja: 2,
+    expectedLastMessageId: u.pytanie, autor: KTO, database: u.d, wyslij,
+  });
+  const paczka = (d: DatabaseSync) => d.prepare("SELECT dokad, uzgodnil FROM reklamacja_paczka").all()
+    .map((w) => ({ ...w }));
+
+  const u = stanowisko();
+  await wydajWerdykt(u.d, u.id, { werdykt: "ACCEPTED_EXCHANGE", wiadomosc: "Wymienimy." }, KTO, allegro().wyslij);
+  await zdecydujZwrotTowaru(zadanie(u, "wymagany"));
+  assert.deepEqual(paczka(u.d), [{ dokad: "do_nas", uzgodnil: "A. Lewandowska" }]);
+  assert.deepEqual(zdarzenia(u.d, "reklamacja_paczka_uzgodniona"),
+    [{ user: "A. Lewandowska", id: u.id, dokad: "do_nas", zrodlo: "zwrot_towaru" }]);
+
+  const n = stanowisko();
+  await wydajWerdykt(n.d, n.id, { werdykt: "ACCEPTED_REFUND", wiadomosc: "Zwracamy." }, KTO, allegro().wyslij);
+  await zdecydujZwrotTowaru(zadanie(n, "niewymagany"));
+  assert.deepEqual(paczka(n.d), [], "towar zostaje u klienta — nie ma czego śledzić");
+
+  const s = stanowisko();
+  s.d.prepare(`INSERT INTO reklamacja_paczka(reklamacja_id, dokad, uzgodniono_at, uzgodnil)
+    VALUES (?, 'serwis', '2026-09-06T12:00:00.000Z', 'B. Nowak')`).run(s.id);
+  await wydajWerdykt(s.d, s.id, { werdykt: "ACCEPTED_REPAIR", wiadomosc: "Naprawimy." }, KTO, allegro().wyslij);
+  await zdecydujZwrotTowaru(zadanie(s, "wymagany"));
+  assert.deepEqual(paczka(s.d), [{ dokad: "serwis", uzgodnil: "B. Nowak" }], "wcześniejsze uzgodnienie wygrywa");
+  assert.deepEqual(zdarzenia(s.d, "reklamacja_paczka_uzgodniona"), []);
 });
 
 test("towar: odmowa Allegro kodem zostawia decyzję pustą — wolno spróbować raz jeszcze", async () => {

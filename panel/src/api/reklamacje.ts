@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, pobierzPlik } from "./klient";
 import type { ZalacznikSzkicu } from "./rozmowy";
 import type {
-  KolejkaReklamacji, Reklamacja, StanPrzesylki,
+  DokadPaczki, KolejkaReklamacji, Reklamacja, StanPrzesylki,
   SzczegolReklamacji, TowarWerdyktu, WynikOdpowiedziReklamacji, WynikWerdyktu,
 } from "./typy";
 
@@ -303,6 +303,40 @@ export function useCofnijNotatkeReklamacji() {
     mutationFn: (v: { id: number; wersja: number }) =>
       api<{ reklamacja: Reklamacja }>(`/api/obsluga/reklamacje/${v.id}/notatka/cofnij`,
         { method: "POST", body: JSON.stringify({ wersja: v.wersja }) }),
+    onSettled: (_d, _e, v) => {
+      void qc.invalidateQueries({ queryKey: kluczeReklamacji.kolejka });
+      void qc.invalidateQueries({ queryKey: kluczeReklamacji.reklamacja(v.id) });
+    },
+  });
+}
+
+/* ── Paczka od klienta ───────────────────────────────────────────────────────
+   Uzgodnienie „klient odsyła towar” i numer nadania. Oba zapisy jadą z WERSJĄ
+   sprawy, a 409 wraca zdaniem z serwera pod kartą, jak przy notatce. Zwykle
+   numer znajduje automat w wiadomościach klienta. Ręczny wpis to wyjątek.
+   Unieważniamy też kolejkę, bo paczka niesie sygnały na wierszu. */
+
+export function usePaczkaKlienta() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; dokad: DokadPaczki; wersja: number }) =>
+      api<{ reklamacja: Reklamacja }>(`/api/obsluga/reklamacje/${v.id}/paczka`,
+        { method: "POST", body: JSON.stringify({ dokad: v.dokad, wersja: v.wersja }) }),
+    onSettled: (_d, _e, v) => {
+      void qc.invalidateQueries({ queryKey: kluczeReklamacji.kolejka });
+      void qc.invalidateQueries({ queryKey: kluczeReklamacji.reklamacja(v.id) });
+    },
+  });
+}
+
+export function useNumerPaczki() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; waybill: string; przewoznik: string; wersja: number }) =>
+      api<{ reklamacja: Reklamacja }>(`/api/obsluga/reklamacje/${v.id}/paczka/numer`, {
+        method: "POST",
+        body: JSON.stringify({ waybill: v.waybill, przewoznik: v.przewoznik, wersja: v.wersja }),
+      }),
     onSettled: (_d, _e, v) => {
       void qc.invalidateQueries({ queryKey: kluczeReklamacji.kolejka });
       void qc.invalidateQueries({ queryKey: kluczeReklamacji.reklamacja(v.id) });

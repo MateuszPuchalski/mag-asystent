@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ShieldQuestion } from "lucide-react";
 import {
   useCofnijNotatkeReklamacji, useDodajZalacznikSprawy, useNotatkaReklamacji,
-  useOdswiez, useProwadze, useReklamacja, useReklamacje, useSprawdzPrzesylke, useSynchronizuj,
+  useNumerPaczki, useOdswiez, usePaczkaKlienta, useProwadze, useReklamacja, useReklamacje,
+  useSprawdzPrzesylke, useSynchronizuj,
   useUsunZalacznikSprawy, useZalacznikiSprawy,
 } from "../api/reklamacje";
 import { useJa } from "../api/rozmowy";
@@ -12,6 +13,7 @@ import type { KubelekReklamacji, Reklamacja } from "../api/typy";
 import { DialogKonfliktu } from "../skrzynka/DialogKonfliktu";
 import { Edytor } from "../reklamacje/Edytor";
 import { Werdykt } from "../reklamacje/Werdykt";
+import { PrzypomnieniaAutomatu } from "../reklamacje/PrzypomnieniaAutomatu";
 import { useSzkicSprawy } from "../sprawy/useSzkicSprawy";
 import { useBledy } from "../sprawy/useBledy";
 import { Blad, Karta, Pusto } from "../ui";
@@ -28,6 +30,7 @@ import { Kubelki } from "../reklamacje/Kubelki";
 import { PrzyciskSynchronizacji, StanSynchronizacji } from "../reklamacje/Synchronizacja";
 import { FiltrKolejki } from "../reklamacje/Filtr";
 import { Produkt } from "../reklamacje/Produkt";
+import { PaczkaKlienta } from "../reklamacje/PaczkaKlienta";
 import { Notatka } from "../reklamacje/Notatka";
 import { liniaPowodu } from "../reklamacje/slownik";
 import { useWysylki } from "../reklamacje/useWysylki";
@@ -74,7 +77,7 @@ const OPIS_PORZADKU: Partial<Record<OsPorzadku, string>> = {
 };
 
 /** Czynności na sprawie, które kończą się zdaniem o porażce przy swoim przycisku. */
-type Czynnosc = "prowadze" | "przesylka" | "zalacznik" | "notatka";
+type Czynnosc = "prowadze" | "przesylka" | "zalacznik" | "notatka" | "paczka";
 
 /**
  * Kody, po których człowiek szuka reklamacji — wszystkie, jakie sprawa niesie.
@@ -113,6 +116,8 @@ export function Reklamacje() {
   const sprawdzPrzesylke = useSprawdzPrzesylke();
   const notatka = useNotatkaReklamacji();
   const cofnijNotatke = useCofnijNotatkeReklamacji();
+  const paczka = usePaczkaKlienta();
+  const numerPaczki = useNumerPaczki();
 
   const wKubelku = useMemo(() => (data?.reklamacje ?? []).filter((r) =>
     kubelek === null || r.kubelek === kubelek), [data, kubelek]);
@@ -311,7 +316,11 @@ export function Reklamacje() {
                 /* Klucz sprawy: edytor trzyma własny stan (cofnięcie
                    wyczyszczenia, zwłokę Ctrl+Enter), a ekran nie montuje go
                    od nowa przy przejściu. */
-                edytor={<Edytor key={r.id} etykietaWyslij="Wyślij do klienta" tresc={tresc}
+                /* Przypomnienia automatu stoją NAD polem, bo tam agent pisze.
+                   Wstawienie zmienia tylko szkic; wysyła zawsze agent. */
+                edytor={<><PrzypomnieniaAutomatu przypomnienia={d.przypomnienia} szkic={tresc}
+                  czatAktywny={r.czatAktywny} onWstaw={setTresc} />
+                <Edytor key={r.id} etykietaWyslij="Wyślij do klienta" tresc={tresc}
                   wysyla={wysylki.odpowiedz.trwa} blad={wysylki.odpowiedz.blad}
                   zalaczniki={zalacznikiWysylki.data?.zalaczniki ?? []}
                   dodajeZalacznik={dodajZalacznik.isPending}
@@ -326,7 +335,7 @@ export function Reklamacje() {
                   onUsunZalacznik={(zid) => usunZalacznik.mutate(
                     { id: r.id, zalacznikId: zid }, zBledem("zalacznik"))}
                   czatAktywny={r.czatAktywny}
-                  onZmiana={setTresc} onWyslij={wysylki.odpowiedz.wyslij} />} />
+                  onZmiana={setTresc} onWyslij={wysylki.odpowiedz.wyslij} /></>} />
             </div>
           </section>
 
@@ -340,7 +349,15 @@ export function Reklamacje() {
               bladTowaru={wysylki.werdykt.bladTowaru} onWerdykt={wysylki.werdykt.wyslij}
               /* Niepewny los werdyktu rozstrzyga jedno odświeżenie sprawy,
                  nie drugi werdykt — ten sam hak co wejście w sprawę. */
-              onSprawdz={() => odswiez.mutate({ id: r.id })} sprawdza={odswiez.isPending} />
+              onSprawdz={() => odswiez.mutate({ id: r.id })} sprawdza={odswiez.isPending}
+              automat={d.automat} />
+            {/* Paczka od klienta pod decyzją, bo odesłanie uzgadnia się przy
+                werdykcie. Klucz sprawy czyści otwarty formularz numeru. */}
+            <PaczkaKlienta key={r.id} paczka={d.paczka}
+              trwa={paczka.isPending || numerPaczki.isPending} blad={blad("paczka")}
+              onDokad={(dokad) => paczka.mutate({ id: r.id, dokad, wersja: r.wersja }, zBledem("paczka"))}
+              onNumer={(v, gotowe) => numerPaczki.mutate(
+                { id: r.id, ...v, wersja: r.wersja }, zBledem("paczka", gotowe))} />
             <Produkt szczegol={d} />
             <Notatka reklamacja={r} trwa={notatka.isPending || cofnijNotatke.isPending}
               blad={blad("notatka")}

@@ -11,10 +11,11 @@ import {
   useCofnijNotatkeKlienta, useKrokSprawy, useNotatkaKlienta, useNumerDosylki, useProfilKlienta,
   useNotatkaSellasist, usePrzejmijSprawe, useSellasistZamowienia, useSledzDosylke, useWznowSprawe,
   useZakonczSprawe, type DosylkaSprawy, type NoweZdarzenie, type ProfilKlienta as Profil,
-  type RodzajSprawyKlienta, type SprawaKlienta, type ZrodloNumeruDosylki,
+  type KrokAutomatu, type RodzajSprawyKlienta, type SprawaKlienta, type ZrodloNumeruDosylki,
 } from "../api/spoiwo";
 import { zlote } from "../api/zwroty";
 import { DrogaKlienta } from "../sprawy/DrogaKlienta";
+import { PropozycjaKroku } from "../sprawy/KrokAutomatu";
 import { Cofniecie, type DoCofniecia } from "../skrzynka/Cofniecie";
 import { WidokHistorii } from "../skrzynka/Klient";
 import { dzienZKalendarza, opisTerminu, terminyOdlozenia } from "../skrzynka/terminOdlozenia";
@@ -196,6 +197,9 @@ function KartaSprawy({ d }: { d: Profil }) {
      nad udaną nową, a `error` mutacji trwa aż do jej następnego wywołania. */
   const [blad, setBlad] = useState<string | null>(null);
   const [doCofniecia, setDoCofniecia] = useState<DoCofniecia | null>(null);
+  /* Krok automatu wzięty do formularza. Numer wzięcia remontuje formularz,
+     żeby drugie „Weź ten krok” nadpisało pole, a nie zostało za tekstem. */
+  const [wziety, setWziety] = useState<{ krok: KrokAutomatu; nr: number } | null>(null);
   const pracuje = krok.isPending || zakoncz.isPending || wznow.isPending || przejmij.isPending
     || sledz.isPending || numer.isPending;
   /* Po zamknięciu formularza fokus wraca na przycisk, który go otworzył.
@@ -223,6 +227,16 @@ function KartaSprawy({ d }: { d: Profil }) {
   const doreczona = s?.dosylki.find((x) => x.dostarczonoAt !== null)?.dostarczonoAt ?? null;
   const nowe = s ? (poDosylce ? s.nowe.filter((n) => n.rodzaj !== "dosylka_doreczona") : s.nowe) : [];
   const propozycja = d.propozycjaDosylki ?? null;
+  const automat = d.krokAutomatu ?? null;
+  /* Propozycja zakończenia robi z „Zakończ sprawę” akcję główną, jak
+     podpowiedź serwera. Klika dalej człowiek. */
+  const automatKonczy = automat?.rodzaj === "zakoncz";
+  const wezKrok = (k: KrokAutomatu) => {
+    setBlad(null);
+    setWziety((w) => ({ krok: k, nr: (w?.nr ?? 0) + 1 }));
+    setForma(true);
+  };
+  const zamknijForme = () => { setForma(false); setWziety(null); };
 
   /* Każdy nowy zapis zdejmuje pasek „Cofnij". Jego domknięcie pamięta
      wersję z odpowiedzi zakończenia, a po kroku ta wersja jest już stara:
@@ -235,7 +249,7 @@ function KartaSprawy({ d }: { d: Profil }) {
        klucza, a przy pierwszym kroku serwer go nie sprawdza (`sprawdzOdcisk`):
        sprawa, której nie było, nie potwierdza żadnego „nowego". */
     krok.mutate({ krok: tekst, krokDo: kiedy.toISOString(), wersja: s?.wersja ?? 0, odcisk: s?.odcisk ?? "" },
-      { onSuccess: () => setForma(false), onError: naBlad });
+      { onSuccess: zamknijForme, onError: naBlad });
   };
   /* Oba zapisy dosyłki podnoszą wersję sprawy, więc zdejmują pasek „Cofnij”
      z tego samego powodu co krok. Wersja i odcisk to sprawa NARYSOWANA:
@@ -325,6 +339,10 @@ function KartaSprawy({ d }: { d: Profil }) {
     {/* Podpowiedź, nie automat: zakończenie to werdykt człowieka. Serwer liczy
         warunek (nic w kolejkach i dzień kroku nadszedł albo dosyłka doszła),
         ekran tylko pyta. Powód zmienia zdanie, bo każdy każe sprawdzić co innego. */}
+    {/* Automat w cieniu: podpowiada krok, nie zapisuje go. Pod faktami
+        sprawy, nad przyciskami, bo czyta się go po tym, co już wiadomo. */}
+    {automat && <PropozycjaKroku krok={automat} pracuje={pracuje} onWez={() => wezKrok(automat)} />}
+
     {s?.stan === "w_toku" && d.podpowiedzZakonczenia && <p className="mt-2 text-sm text-slate-700">
       {poDosylce
         ? `Dosyłka doręczona${doreczona ? ` ${dzienMiesiac(doreczona)}` : ""}. Zakończ sprawę?`
@@ -336,7 +354,7 @@ function KartaSprawy({ d }: { d: Profil }) {
             <Przycisk data-otwiera-krok disabled={pracuje} onClick={() => setForma(true)}>Zmień krok</Przycisk>
             {/* Przy podpowiedzi zakończenie staje się akcją główną — jedna
                 decyzja mniej, gdy serwer już wie, że nic nie czeka. */}
-            <Przycisk wariant={d.podpowiedzZakonczenia ? "glowny" : "drugi"} disabled={pracuje}
+            <Przycisk wariant={d.podpowiedzZakonczenia || automatKonczy ? "glowny" : "drugi"} disabled={pracuje}
               onClick={() => zakonczSprawe(s)}>Zakończ sprawę</Przycisk>
             {cudza && <Przycisk disabled={pracuje} onClick={() => {
               setDoCofniecia(null);
@@ -350,13 +368,16 @@ function KartaSprawy({ d }: { d: Profil }) {
                 zwrocie pieniędzy): jedno kliknięcie gasi obudzenie. Bez niego
                 trzeba było wymyślić krok na jutro i zakończyć sprawę drugi raz,
                 a wiersz stał do tego czasu na samej górze „Moje". */}
-            {s.nowe.length > 0 && <Przycisk disabled={pracuje} onClick={() => zakonczSprawe(s)}>
+            {s.nowe.length > 0 && <Przycisk wariant={automatKonczy ? "glowny" : "drugi"} disabled={pracuje}
+              onClick={() => zakonczSprawe(s)}>
               Zakończ sprawę</Przycisk>}
           </>}
     </div>}
 
-    {forma && <FormularzKroku poczatek={s?.krok ?? ""} pracuje={pracuje} onZapisz={zapiszKrok}
-      onAnuluj={() => { setForma(false); setBlad(null); }} />}
+    {forma && <FormularzKroku key={wziety?.nr ?? 0}
+      poczatek={wziety ? wziety.krok.opis.slice(0, LIMIT_KROKU) : s?.krok ?? ""}
+      poczatekTermin={wziety?.krok.termin ?? null} pracuje={pracuje} onZapisz={zapiszKrok}
+      onAnuluj={() => { zamknijForme(); setBlad(null); }} />}
 
     {blad && <div className="mt-2"><Blad>{blad}</Blad></div>}
 
@@ -531,17 +552,27 @@ function granicaKalendarza(teraz: Date) {
    kliknięcie, jak przy odłożeniu rozmowy (`terminOdlozenia.ts`, dekalog
    p. 1: wybór zamiast wpisywania). Kalendarz zostaje na resztę jako czwarta
    droga i dopiero on potrzebuje osobnego „Zapisz krok". */
-function FormularzKroku({ poczatek, pracuje, onZapisz, onAnuluj }: {
+function FormularzKroku({ poczatek, poczatekTermin = null, pracuje, onZapisz, onAnuluj }: {
   poczatek: string;
+  /** Termin z propozycji automatu; wchodzi do kalendarza, gdy mieści się w granicach. */
+  poczatekTermin?: string | null;
   pracuje: boolean;
   onZapisz: (krok: string, kiedy: Date) => void;
   onAnuluj: () => void;
 }) {
   const [tekst, setTekst] = useState(poczatek);
-  const [kalendarz, setKalendarz] = useState("");
   /* Chwila otwarcia formularza, nie każdego przerysowania: gotowe terminy
      i granice kalendarza nie mają skakać pod kursorem w trakcie pisania. */
   const [teraz] = useState(() => new Date());
+  /* Dzień terminu automatu liczony w strefie przeglądarki, jak reszta
+     panelu. Termin spoza granic (dziś, po terminie, za 60 dni) zostawia
+     kalendarz pusty: człowiek wybiera sam, zamiast zapisać odmowę serwera. */
+  const [kalendarz, setKalendarz] = useState(() => {
+    if (!poczatekTermin) return "";
+    const dzien = dataLokalna(poczatekTermin);
+    const g0 = granicaKalendarza(teraz);
+    return dzien >= g0.min && dzien <= g0.max ? dzien : "";
+  });
   const pole = useRef<HTMLInputElement>(null);
   const idTerminow = useId();
   const g = granicaKalendarza(teraz);

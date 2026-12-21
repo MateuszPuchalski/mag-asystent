@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Konflikt } from "../api/klient";
 import { atrapaZapisow } from "../test/zapisy";
 import type {
-  KubelekReklamacji, ParagonReklamacji, Reklamacja, StatystykiReklamacji,
+  KubelekReklamacji, PaczkaKlienta, ParagonReklamacji, PrzypomnienieAutomatu, Reklamacja, StatystykiReklamacji,
   WiadomoscReklamacji, WynikWerdyktu,
 } from "../api/typy";
 
@@ -84,6 +84,10 @@ const scena = vi.hoisted(() => ({
   poWerdykcie: null as null | (() => void),
   /* Dokumenty sprzedaży w szczególe; `undefined` udaje starszy serwer. */
   paragon: undefined as ParagonReklamacji | undefined,
+  /* Paczka od klienta; `undefined` udaje starszy serwer bez karty. */
+  paczka: undefined as PaczkaKlienta | null | undefined,
+  /* Przypomnienia automatu w cieniu; `undefined` udaje starszy serwer. */
+  przypomnienia: undefined as PrzypomnienieAutomatu[] | undefined,
 }));
 
 /* Tożsamość zalogowanego: bez niej sita „Moje" nie ma w drzewie, bo filtr
@@ -134,6 +138,8 @@ vi.mock("../api/reklamacje", async () => {
         zalaczniki: [], zwroty: [], rozmowy: [], sprawy: [], droga: [],
         zamowienie: null, przesylka: null, historia: { towar: null, klient: null },
         paragon: scena.paragon,
+        paczka: scena.paczka,
+        przypomnienia: scena.przypomnienia,
       },
     }),
     useOdpowiedz: zLosem("odpowiedz", () => scena.wynikWysylki),
@@ -166,6 +172,8 @@ vi.mock("../api/reklamacje", async () => {
     /* Notatka to nasz zapis — test zera zapisu ma ją widzieć. */
     useNotatkaReklamacji: zLosem("notatka", () => scena.wynikNotatki),
     useCofnijNotatkeReklamacji: mutacja("cofnij-notatke"),
+    usePaczkaKlienta: mutacja("paczka"),
+    useNumerPaczki: mutacja("paczka-numer"),
   };
 });
 
@@ -219,7 +227,7 @@ afterEach(() => { try { localStorage.clear(); } catch { /* prywatne okno */ } })
 /* Scenę ustawia test PRZED renderem, więc sprząta się ją po nim. */
 afterEach(() => {
   scena.poWerdykcie = null; scena.statystyki = undefined; scena.bladListy = null;
-  scena.paragon = undefined;
+  scena.paragon = undefined; scena.paczka = undefined; scena.przypomnienia = undefined;
 });
 
 /* ── MUTACJE BEZ ODŚWIEŻENIA WEJŚCIOWEGO ─────────────────────────────────────
@@ -310,6 +318,22 @@ describe("Ekran reklamacji", () => {
     }
   });
 
+  /* Karta paczki stoi w prawej kolumnie, a jej zapis to jawne kliknięcie.
+     Samo wejście w sprawę z kartą dalej wysyła wyłącznie odświeżenie. */
+  it("karta „Paczka od klienta” nic nie wysyła przy wejściu, a wybór celu jedzie z wersją", async () => {
+    scena.paczka = null;
+    pokaz("/obsluga/reklamacje/1");
+    const karta = screen.getByRole("region", { name: "Paczka od klienta" });
+    expect(scena.mutacje).toEqual(['odswiez:{"id":1}']);
+    await userEvent.click(within(karta).getByRole("button", { name: "do serwisu" }));
+    expect(bezOdswiezenia()).toEqual(['paczka:{"id":1,"dokad":"serwis","wersja":1}']);
+  });
+
+  it("starszy serwer bez pola `paczka` — karty nie ma", () => {
+    pokaz("/obsluga/reklamacje/1");
+    expect(screen.queryByRole("region", { name: "Paczka od klienta" })).not.toBeInTheDocument();
+  });
+
   it("powrót do TEJ SAMEJ sprawy nie pyta Allegro drugi raz", async () => {
     pokaz("/obsluga/reklamacje/1");
     const wiersz = await screen.findByRole("button", { name: /111\/2026/, current: true });
@@ -321,6 +345,34 @@ describe("Ekran reklamacji", () => {
   it("bez wybranej sprawy środek zaprasza do kolejki, zamiast świecić pustką", () => {
     pokaz();
     expect(screen.getByText(/Wybierz reklamację z kolejki/)).toBeInTheDocument();
+  });
+});
+
+/* ── Przypomnienia automatu w cieniu ─────────────────────────────────────────
+   Automat podpowiada nad polem odpowiedzi, ale nic nie wysyła. Wstawienie
+   zmienia tylko szkic, a wysyła agent własnym kliknięciem. */
+describe("Przypomnienia automatu nad odpowiedzią", () => {
+  const PRZYPOMNIENIA: PrzypomnienieAutomatu[] = [
+    { rodzaj: "nadanie", do: "klient", tresc: "Prosimy o numer nadania paczki.",
+      powod: "Klient od 5 dni nie podał numeru nadania." },
+    { rodzaj: "termin", do: "biuro", tresc: null, powod: "Na decyzję zostały 2 dni." },
+  ];
+
+  it("wejście w sprawę z przypomnieniami dalej wysyła tylko odświeżenie, a wstawienie nic", async () => {
+    scena.przypomnienia = PRZYPOMNIENIA;
+    pokaz("/obsluga/reklamacje/1");
+    const blok = screen.getByRole("region", { name: "Przypomnienia automatu" });
+    expect(within(blok).getByText("Automat napisałby teraz")).toBeInTheDocument();
+    expect(within(blok).getByText(/Na decyzję zostały 2 dni/)).toBeInTheDocument();
+    expect(scena.mutacje).toEqual(['odswiez:{"id":1}']);
+    await userEvent.click(within(blok).getByRole("button", { name: "Wstaw do odpowiedzi" }));
+    expect(screen.getByLabelText("Odpowiedź w sprawie")).toHaveValue("Prosimy o numer nadania paczki.");
+    expect(bezOdswiezenia()).toEqual([]);
+  });
+
+  it("starszy serwer bez pola `przypomnienia` — bloku nie ma", () => {
+    pokaz("/obsluga/reklamacje/1");
+    expect(screen.queryByRole("region", { name: "Przypomnienia automatu" })).not.toBeInTheDocument();
   });
 });
 

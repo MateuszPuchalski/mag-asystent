@@ -2,6 +2,82 @@ import React from "react";
 import { useReklamacje } from "../api/reklamacje";
 import { Kafle } from "../reklamacje/Kafle";
 import { Blad, Karta } from "../ui";
+import type { KrokiAutomatuWCieniu, KryteriumAutomatu, PrzypomnieniaWCieniu, ZgodnoscAutomatu } from "../api/typy";
+import { RODZAJ_PRZYPOMNIENIA } from "../reklamacje/PrzypomnieniaAutomatu";
+import { RODZAJ_KROKU } from "../sprawy/KrokAutomatu";
+
+const KRYTERIUM: Record<KryteriumAutomatu, string> = {
+  pomylka: "Nasza pomyłka w wysyłce",
+  transport: "Szkoda w transporcie",
+  niska_kwota: "Niska kwota",
+  znana_wada: "Znana wada towaru",
+};
+
+/* ── Automat w cieniu ────────────────────────────────────────────────────────
+   Automat wejdzie na żywo dopiero po tych liczbach (decyzja właściciela).
+   Wiersz to kryterium, a najważniejsza kolumna to „odrzucone”: tyle razy
+   automat uznałby sprawę, którą biuro odrzuciło. Liczby zawsze z liczbą spraw,
+   bo odsetek z trzech spraw nic nie mówi. Brak danych to kreska. */
+function AutomatWCieniu({ wiersze }: { wiersze?: ZgodnoscAutomatu[] }) {
+  return <section aria-label="Automat w cieniu" className="flex flex-col gap-1">
+    <h3 className="text-sm font-bold text-slate-900">Werdykt automatu w cieniu, 30 dni</h3>
+    {!wiersze ? <p className="text-sm text-slate-600">—</p>
+      : wiersze.length === 0 ? <p className="text-sm text-slate-600">Jeszcze żadnego werdyktu do porównania.</p>
+      : <table className="text-sm">
+          <thead><tr className="text-left text-slate-600">
+            <th className="pr-3 font-semibold">Automat</th><th className="pr-3 font-semibold">Spraw</th>
+            <th className="pr-3 font-semibold">Zgodnie</th><th className="pr-3 font-semibold">Uznane inaczej</th>
+            <th className="font-semibold">Odrzucone</th></tr></thead>
+          <tbody>{wiersze.map((w) => <tr key={w.kryterium ?? "czlowiek"} className="tabular-nums">
+            <td className="pr-3">{w.kryterium ? KRYTERIUM[w.kryterium] : "Do człowieka"}</td>
+            <td className="pr-3">{w.spraw}</td><td className="pr-3">{w.zgodnych}</td>
+            <td className="pr-3">{w.uznanychInaczej}</td><td>{w.odrzuconych}</td></tr>)}</tbody>
+        </table>}
+  </section>;
+}
+
+/* ── Przypomnienia automatu w cieniu ─────────────────────────────────────────
+   Ile odpowiedzi biura z 30 dni padło, gdy automat miał przypomnienie do
+   klienta. Wysoka liczba przy rodzaju mówi, że agent pisał to samo ręcznie,
+   więc automat mógłby wysyłać sam. Brak danych to kreska, nie zero. */
+function PrzypomnieniaCien({ wiersze }: { wiersze?: PrzypomnieniaWCieniu[] }) {
+  return <section aria-label="Przypomnienia automatu w cieniu" className="flex flex-col gap-1">
+    <h3 className="text-sm font-bold text-slate-900">Przypomnienia automatu w cieniu, 30 dni</h3>
+    {!wiersze ? <p className="text-sm text-slate-600">—</p>
+      : wiersze.length === 0 ? <p className="text-sm text-slate-600">Jeszcze żadnego przypomnienia do porównania.</p>
+      : <table className="text-sm">
+          <thead><tr className="text-left text-slate-600">
+            <th className="pr-3 font-semibold">Przypomnienie</th>
+            <th className="font-semibold">Odpowiedzi biura, gdy automat by przypomniał</th></tr></thead>
+          <tbody>{wiersze.map((w) => <tr key={w.rodzaj} className="tabular-nums">
+            <td className="pr-3">{RODZAJ_PRZYPOMNIENIA[w.rodzaj] ?? w.rodzaj}</td>
+            <td>{w.stalo}</td></tr>)}</tbody>
+        </table>}
+  </section>;
+}
+
+/* ── Następny krok automatu w cieniu ─────────────────────────────────────────
+   Ruchy biura przy sprawie klienta z 30 dni, gdy automat miał propozycję
+   kroku. „Zakończył człowiek” i „termin zgodny” mówią, czy automat trafiał,
+   zanim dostanie krok na żywo. Liczby zawsze z liczbą ruchów, bo odsetek
+   z trzech ruchów nic nie mówi. Brak danych to kreska, nie zero. */
+function KrokiCien({ wiersze }: { wiersze?: KrokiAutomatuWCieniu[] }) {
+  return <section aria-label="Następny krok automatu w cieniu" className="flex flex-col gap-1">
+    <h3 className="text-sm font-bold text-slate-900">Następny krok automatu w cieniu, 30 dni</h3>
+    {!wiersze ? <p className="text-sm text-slate-600">—</p>
+      : wiersze.length === 0 ? <p className="text-sm text-slate-600">Jeszcze żadnego kroku do porównania.</p>
+      : <table className="text-sm">
+          <thead><tr className="text-left text-slate-600">
+            <th className="pr-3 font-semibold">Krok automatu</th><th className="pr-3 font-semibold">Ruchów biura</th>
+            <th className="pr-3 font-semibold">Zakończył człowiek</th>
+            <th className="font-semibold">Termin zgodny</th></tr></thead>
+          <tbody>{wiersze.map((w) => <tr key={w.rodzaj} className="tabular-nums">
+            <td className="pr-3">{RODZAJ_KROKU[w.rodzaj] ?? w.rodzaj}</td>
+            <td className="pr-3">{w.ruchow}</td><td className="pr-3">{w.zakonczylCzlowiek}</td>
+            <td>{w.terminZgodny}</td></tr>)}</tbody>
+        </table>}
+  </section>;
+}
 
 /* ── Reklamacje w liczbach ───────────────────────────────────────────────────
    Trend tygodnia i średni czas do werdyktu odpowiadają na „jak idzie”, a nie
@@ -17,6 +93,9 @@ export function ReklamacjeWLiczbach() {
     <h2 className="text-naglowek font-bold text-slate-900">Reklamacje w liczbach</h2>
     {/* Przy awarii kafle mówią „—”, a zdanie pod nimi mówi dlaczego. */}
     <Kafle statystyki={data?.statystyki} />
+    <AutomatWCieniu wiersze={data?.automat} />
+    <PrzypomnieniaCien wiersze={data?.przypomnienia} />
+    <KrokiCien wiersze={data?.krokiAutomatu} />
     <Blad>{error && !data ? (error as Error).message : ""}</Blad>
   </Karta>;
 }

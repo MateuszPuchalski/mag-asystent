@@ -434,6 +434,16 @@ export const config = {
      */
     dosylkiSyncMs: num(process.env.ALLEGRO_DOSYLKI_SYNC_MS, 1_020_000, "ALLEGRO_DOSYLKI_SYNC_MS"),
     /**
+     * Takt paczek, które klient odsyła w reklamacji: wykrycie numeru
+     * z wiadomości i śledzenie; 0 wyłącza ticker.
+     *
+     * DWADZIEŚCIA MINUT, bo paczka jedzie dniami, a wykrycie numeru jest
+     * lokalnym SQL-em. Rytm inny niż dosyłek, żeby dwa takty trackingu nie
+     * szły równym chórem z jednego adresu (`services/takt.ts`).
+     */
+    reklamacjePaczkiSyncMs: num(
+      process.env.ALLEGRO_REKLAMACJE_PACZKI_SYNC_MS, 1_200_000, "ALLEGRO_REKLAMACJE_PACZKI_SYNC_MS"),
+    /**
      * Takt synchronizacji reklamacji (`/sale/issues`); 0 wyłącza ticker.
      *
      * GĘŚCIEJ NIŻ ZWROTY, i to jest różnica natury sprawy, nie kaprys.

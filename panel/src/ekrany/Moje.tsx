@@ -94,6 +94,13 @@ export function Moje() {
                       termin {czas(s.terminDo)}</span>
                   : <span className="shrink-0 text-xs text-slate-500">
                       ostatni ruch {czas(s.at)}</span>}
+                {/* Automat w cieniu: jedna linijka pod wierszem, bez przycisku
+                    (S4). Krok bierze się na profilu, dokąd prowadzi wiersz.
+                    „Nic do zrobienia” nie stoi, bo przy każdym wierszu byłby
+                    szumem, który uczy pomijać tę linijkę. */}
+                {s.kolejka === "klient" && s.krokAutomatu && s.krokAutomatu.rodzaj !== "brak"
+                  && <span className="basis-full truncate pl-6 text-xs text-slate-600">
+                    Automat: {s.krokAutomatu.opis}</span>}
               </Link>
             </li>;
           })}

@@ -30,8 +30,14 @@ agenta (§25b.8a).
 | E1 | stan zamówienia, pytanie o towar, dostępność i zwrot mogą iść na żywo | 0.649.0 |
 | E2 | agent sam dopytuje o zdjęcie, model i numer, sam zleca weryfikację hali | plan |
 | E3 | skrzynka jako lista wyjątków, bezpiecznik zdejmujący kategorię do cienia | plan |
-| E4 | agent czyta reklamację, prosi o dowody i przygotowuje werdykt; werdykt wysyła człowiek | plan |
+| E4a | automat proponuje uznanie reklamacji w cieniu, pomiar zgodności w Analizie | 0.650.0 |
+| E4b | reklamacja śledzi paczkę, którą klient odsyła do nas, do serwisu albo do producenta | 0.651.0 |
+| E4c | automat podpowiada w cieniu przypomnienia o dowodach i nadaniu, terminie i serwisie | 0.652.0 |
+| E4d | przypomnienia do klienta wychodzą same, po liczbach z cienia | plan |
 | E5 | agent kończy sprawę klienta, gdy reguła z tabeli S6 jest spełniona | plan |
+| E6a | automat w cieniu mówi następny krok sprawy klienta z wszystkich kolejek | 0.653.0 |
+| E6b | automat sam wiąże rozmowę z zamówieniem, gdy kandydat jest jeden | plan |
+| E6 | agent prowadzi sprawę klienta przez wszystkie kolejki i sam stawia następny krok | plan |
 
 ## Bezpieczniki
 
@@ -43,7 +49,8 @@ właściciela, bo agent go nie dotyka.
 
 Werdykt reklamacji przygotowuje agent, a wysyła człowiek jednym kliknięciem
 (21 grudnia 2026). Powód: uznanie i odmowa to pieniądze i ślad w Allegro,
-których nie da się cofnąć. Próg kwoty dla uznań wraca po tygodniu zgodności.
+których nie da się cofnąć. Jasne uznania automat ma kiedyś wysyłać sam, ale
+najpierw liczy je w cieniu (E4a). Odmowa zostaje przy człowieku.
 
 ## Otwarte decyzje właściciela
 

@@ -500,6 +500,41 @@ export interface MojaSprawa {
   nowe?: string | null;
   /** Zdanie najważniejszej dosyłki sprawy: kłopot, brak numeru, w drodze, doręczona. */
   dosylka?: string | null;
+  /** Następny krok, który proponuje automat w cieniu; brak = serwer nie liczy. */
+  krokAutomatu?: KrokAutomatu;
+}
+
+/** Rodzaj następnego kroku, który proponuje automat. */
+export type RodzajKrokuAutomatu =
+  | "odpowiedz" | "werdykt" | "paczka_klienta" | "zwrot" | "dosylka" | "serwis" | "zakoncz" | "brak";
+
+/**
+ * Następny krok sprawy klienta, który proponuje automat W CIENIU.
+ *
+ * Podpowiada, nigdy nie zapisuje: krok stawia i sprawę kończy człowiek (S6).
+ * `opis` składa serwer, jak zdanie `NoweZdarzenie`, żeby profil i „Moje”
+ * mówiły o tym samym kroku tymi samymi słowami.
+ */
+export interface KrokAutomatu {
+  rodzaj: RodzajKrokuAutomatu;
+  opis: string;
+  /** Do kiedy; `null`, gdy krok nie ma terminu. */
+  termin: string | null;
+  /** Dlaczego automat to proponuje — zdanie dla człowieka. */
+  powod: string;
+  /** Gdzie ten krok się robi: ścieżka panelu albo adres zewnętrzny. */
+  link: string | null;
+}
+
+/** Wiersz pomiaru następnego kroku automatu w cieniu z 30 dni. */
+export interface KrokiAutomatuWCieniu {
+  rodzaj: RodzajKrokuAutomatu;
+  /** Ruchy człowieka przy sprawie, gdy automat miał ten krok. */
+  ruchow: number;
+  /** Z nich: ile skończyło się zakończeniem sprawy przez człowieka. */
+  zakonczylCzlowiek: number;
+  /** Z nich: ile kroków człowieka miało termin zgodny z automatem. */
+  terminZgodny: number;
 }
 
 /** Jeden miesiąc miary eskalacji (S5 spoiwa) — zawsze z własną podstawą. */
@@ -1573,7 +1608,12 @@ export type SygnalReklamacji =
      dopiero po synchronizacji. */
   | "werdykt_niepotwierdzony"
   | "werdykt_nieudany"
-  | "towar_do_decyzji";
+  | "towar_do_decyzji"
+  /* Paczka, którą klient odsyła po uzgodnieniu: numeru wciąż brak, numer
+     bez przewoźnika (śledzić nie ma czym) albo paczka już doszła. */
+  | "paczka_bez_numeru"
+  | "paczka_bez_przewoznika"
+  | "paczka_doreczona";
 
 /** `ClaimStatusChangeRequest.status` — jedenaście wartości ze schematu Allegro. */
 export type Werdykt =
@@ -1744,6 +1784,13 @@ export interface KolejkaReklamacji {
   stan: StanReklamacji;
   /** Opcjonalne, bo starszy serwer go nie niesie, a brak ma znaczyć „nie wiemy". */
   statystyki?: StatystykiReklamacji;
+  /** Zgodność werdyktu automatu z biurem z 30 dni; brak = starszy serwer. */
+  automat?: ZgodnoscAutomatu[];
+  /** Ile odpowiedzi biura z 30 dni padło, gdy automat miał przypomnienie do
+      klienta; brak = starszy serwer. */
+  przypomnienia?: PrzypomnieniaWCieniu[];
+  /** Następny krok automatu w cieniu wobec ruchów biura z 30 dni; brak = starszy serwer. */
+  krokiAutomatu?: KrokiAutomatuWCieniu[];
 }
 
 export interface SzczegolReklamacji {
@@ -1766,6 +1813,82 @@ export interface SzczegolReklamacji {
      „dokumentu nie ma". Brak dokumentu niesie `paragon.brak`. */
   /** Paragony i faktury zamówienia z Subiekta, ze wskazaniem reklamowanej pozycji. */
   paragon?: ParagonReklamacji;
+  /** Co orzekłby automat (tryb cienia); brak = starszy serwer. */
+  automat?: PropozycjaAutomatu;
+  /** Paczka, którą klient odsyła po uzgodnieniu; `null` = nic nie uzgodniono,
+      brak pola = starszy serwer. */
+  paczka?: PaczkaKlienta | null;
+  /** Przypomnienia automatu w trybie cienia; brak = starszy serwer, pusta = nic. */
+  przypomnienia?: PrzypomnienieAutomatu[];
+}
+
+/** O czym automat by przypomniał. */
+export type RodzajPrzypomnienia = "dowody" | "nadanie" | "termin" | "serwis";
+
+/**
+ * Przypomnienie automatu w trybie cienia — podpowiada, nigdy nie wysyła.
+ *
+ * `do: "klient"` niesie treść, którą agent może wstawić do odpowiedzi.
+ * `do: "biuro"` to uwaga dla agenta, bez treści do klienta.
+ */
+export interface PrzypomnienieAutomatu {
+  rodzaj: RodzajPrzypomnienia;
+  do: "klient" | "biuro";
+  tresc: string | null;
+  powod: string;
+}
+
+/** Wiersz pomiaru przypomnień w cieniu z 30 dni. */
+export interface PrzypomnieniaWCieniu {
+  rodzaj: RodzajPrzypomnienia;
+  stalo: number;
+}
+
+/** Dokąd klient odsyła towar po uzgodnieniu. */
+export type DokadPaczki = "do_nas" | "serwis" | "producent";
+
+/**
+ * Paczka od klienta — śledzenie tego, czy klient w ogóle nadał towar.
+ *
+ * Numer nadania szuka automat w wiadomościach klienta (`zrodlo: "wiadomosc"`).
+ * Człowiek wpisuje go tylko wtedy, gdy automat nie znalazł albo nie rozpoznał
+ * przewoźnika (`zrodlo: "recznie"`).
+ */
+export interface PaczkaKlienta {
+  dokad: DokadPaczki;
+  uzgodnionoAt: string;
+  /** Kto uzgodnił: imię z panelu albo „automat”. */
+  uzgodnil: string;
+  waybill: string | null;
+  /** `carrierId` Allegro; `null`, gdy numer jest, a przewoźnika nie znamy. */
+  przewoznik: string | null;
+  zrodlo: "wiadomosc" | "recznie" | null;
+  /** Kod stanu śledzenia (DELIVERED, IN_TRANSIT…); `null` = jeszcze nie sprawdzono. */
+  status: string | null;
+  dostarczonoAt: string | null;
+  sprawdzonoAt: string | null;
+  /** Ile dni czekamy na numer; `null` = numer jest albo serwer nie liczy. */
+  dniBezNumeru: number | null;
+}
+
+/** Werdykt automatu w trybie cienia. `werdykt: null` = do człowieka. */
+export interface PropozycjaAutomatu {
+  werdykt: Werdykt | null;
+  kryterium: KryteriumAutomatu | null;
+  kwotaGrosze: number | null;
+  powod: string;
+  wersja: string;
+}
+
+export type KryteriumAutomatu = "pomylka" | "transport" | "niska_kwota" | "znana_wada";
+
+/** Zgodność automatu z biurem dla jednego kryterium; `kryterium: null` = do człowieka. */
+export interface ZgodnoscAutomatu {
+  kryterium: KryteriumAutomatu | null;
+  spraw: number;
+  zgodnych: number;
+  uznanychInaczej: number;
+  odrzuconych: number;
 }
 
 /**

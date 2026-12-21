@@ -5032,6 +5032,38 @@ więc z reklamacji nic nie idzie do dostawcy modelu. Zapisane karty zostają
 w `reklamacja_karta`, ale szczegóły sprawy już ich nie niosą. Kod serwisu
 zszedł razem z nimi (§25b.15).
 
+**Werdykt automatu w cieniu (0.650.0).** Decyzja właściciela z 21 grudnia
+2026: automat ma kiedyś sam uznawać jasne reklamacje, ale najpierw w cieniu.
+Reguły bez modelu stoją w `services/werdykt-automatu.ts`. Uznanie proponują
+cztery kryteria: potwierdzona pomyłka wysyłki, szkoda w transporcie ze
+zdjęciem, niska kwota i znana wada towaru. Ponad sufit kwoty, przy groźbie
+sądu albo bez oczekiwania klienta sprawa idzie do człowieka. Odmowy automat
+nie proponuje nigdy. Karta „Decyzja” mówi, co uznałby automat, i otwiera
+formularz z tym werdyktem. Zgodę i wiadomość daje dalej człowiek. Propozycja
+z chwili decyzji idzie do dziennika przy werdykcie, a Analiza pokazuje
+zgodność z 30 dni dla każdego kryterium.
+
+**Paczka od klienta (0.651.0).** Właściciel chce wiedzieć, czy klient w ogóle
+nadał towar. Sprawa pamięta, dokąd towar wraca: do nas, do serwisu albo do
+producenta. Decyzja „towar do odesłania” zakłada paczkę do nas sama. Takt
+szuka numeru nadania w wiadomościach kupującego i śledzi paczkę w Allegro.
+Numer wpisany ręką to droga zapasowa. Kolejka woła, gdy numeru brak ponad
+pięć dni, gdy przewoźnika nie rozpoznano i gdy paczka doszła przed werdyktem.
+Trasy: `POST /api/obsluga/reklamacje/:id/paczka` i `…/paczka/numer`.
+
+**Przypomnienia automatu w cieniu (0.652.0).** Automat ma kiedyś sam
+przypominać klientowi, ale najpierw tylko liczy, co by napisał. Reguły bez
+modelu stoją w `services/przypomnienia-automatu.ts`. Do klienta poszłyby dwa
+rodzaje. „Dowody” to prośba o zdjęcia, gdy klient nie przysłał żadnego obrazu.
+Warunek: od naszej ostatniej wiadomości minęły dwie doby. „Nadanie” to prośba
+o numer przesyłki po pięciu dniach bez numeru. Biuro dostaje dwa sygnały bez
+wiadomości. „Termin” woła na dwa dni przed terminem decyzji. „Serwis” woła
+dwa tygodnie po doręczeniu do serwisu albo producenta. Przy groźbie sądu,
+zamkniętym czacie albo po werdykcie do klienta nie idzie nic. Szczegół sprawy
+niesie listę w polu `przypomnienia` i niczego nie zapisuje. Odpowiedź
+człowieka zamraża w dzienniku same rodzaje, bez treści. Kolejka podaje
+z 30 dni, ile odpowiedzi padło przy każdym rodzaju.
+
 ### 25b.9. Czego panel nie wie
 
 Do której przestrzeni należy `offer.id` przy sprawie: przykład w specyfikacji

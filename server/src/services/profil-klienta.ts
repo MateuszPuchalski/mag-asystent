@@ -10,6 +10,7 @@ import { sprawaKlienta, type SprawaKlienta } from "./prowadzenie-klienta.js";
 import { doreczonaDoZakonczenia, type KodDosylki } from "./dosylka-opis.js";
 import { odmowyBezDosylki } from "./odmowy-dosylki.js";
 import { pomylkiKlienta, type Pomylka } from "./pomylki.js";
+import { krokAutomatu, type KrokAutomatu } from "./krok-automatu.js";
 
 /* ── Profil klienta: wszystko, co z nim związane, w jednym widoku ────────────
    Klient jako byt ma adres: da się do niego wejść z szukania i wkleić koledze
@@ -125,6 +126,12 @@ export interface ProfilKlienta {
    * raz dostał zły towar.
    */
   pomylki: Pomylka[];
+  /**
+   * Następny krok, jaki postawiłby automat (tryb cienia), patrząc na
+   * wszystkie kolejki klienta naraz. Czysty odczyt; krok stawia człowiek.
+   * `null` = automat nie umiał policzyć faktów.
+   */
+  krokAutomatu: KrokAutomatu | null;
 }
 
 type Wiersz = Record<string, unknown>;
@@ -264,6 +271,7 @@ export function profilKlienta(
 
   const ile = (r: WpisHistorii["rodzaj"]) => os.filter((w) => w.rodzaj === r).length;
   const sprawa = sprawaKlienta(q, teraz, database);
+  const ruch = sprawa ? chwilaRuchu(database, sprawa.id) : null;
   const propozycja = propozycjaDosylki(database, q, teraz);
   return {
     login,
@@ -280,14 +288,32 @@ export function profilKlienta(
       ? { tresc: String(n.tresc), at: String(n.at), przez: String(n.przez), cofalna: n.poprzednia != null }
       : null,
     sprawa,
-    ...podpowiedz(database, sprawa, otwarte),
+    ...podpowiedz(database, sprawa, otwarte, ruch),
     propozycjaDosylki: propozycja,
     /* Lista tylko tam, gdzie stoi formularz numeru — przy dosyłce na karcie
        albo po kliknięciu propozycji. Przegląd trzech tabel przy każdym
        otwarciu profilu bez dosyłki kosztowałby za nic. */
     przewoznicy: (sprawa?.dosylki.length ?? 0) > 0 || propozycja !== null ? przewoznicy(database) : [],
     pomylki: pomylkiKlienta(q, database),
+    krokAutomatu: krokDoProfilu(database, login, teraz, sprawa, ruch),
   };
+}
+
+/** Chwila ostatniego ruchu człowieka przy sprawie — czytają ją podpowiedź i automat. */
+function chwilaRuchu(database: DatabaseSync, id: number): string | null {
+  const w = database.prepare("SELECT zmieniono_at FROM klient_prowadzenie WHERE id = ?").get(id) as Wiersz | undefined;
+  return w ? String(w.zmieniono_at) : null;
+}
+
+/** Krok automatu; błąd odczytu to `null`, nie wywrócony profil — cień nie zatrzymuje pracy. */
+function krokDoProfilu(
+  database: DatabaseSync, login: string, teraz: Date, sprawa: SprawaKlienta | null, ruch: string | null,
+): KrokAutomatu | null {
+  try {
+    return krokAutomatu(database, login, teraz, sprawa && ruch ? { sprawa, zmienionoAt: ruch } : null);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -305,13 +331,11 @@ export function profilKlienta(
  * sprawa w kolejkach gasi ją jak przy terminie.
  */
 function podpowiedz(
-  database: DatabaseSync, sprawa: SprawaKlienta | null, otwarte: OtwartaSprawa[],
+  database: DatabaseSync, sprawa: SprawaKlienta | null, otwarte: OtwartaSprawa[], ruch: string | null,
 ): { podpowiedzZakonczenia: boolean; podpowiedzPowod: "termin" | "dosylka" | null } {
   const nic = { podpowiedzZakonczenia: false, podpowiedzPowod: null };
   if (!sprawa || sprawa.stan !== "w_toku") return nic;
-  const ruch = database.prepare("SELECT zmieniono_at FROM klient_prowadzenie WHERE id = ?").get(sprawa.id) as
-    Wiersz | undefined;
-  const doszla = ruch ? doreczonaDoZakonczenia(sprawa.dosylki, String(ruch.zmieniono_at)) : null;
+  const doszla = ruch ? doreczonaDoZakonczenia(sprawa.dosylki, ruch) : null;
   const doreczone = new Set(sprawa.dosylki.filter((d) => d.dostarczonoAt).map((d) => d.zamowienie));
   if (doszla) {
     const zwrotyWymiany = new Set((database.prepare(`SELECT id, order_id FROM zwrot_klienta

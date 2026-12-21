@@ -167,10 +167,12 @@ describe("Kolejka reklamacji", () => {
     render(<Kolejka reklamacje={[rek({
       sygnaly: ["klient_czeka", "doradca", "czat_zamkniety",
         "zwrot_wymagany", "status_nieznany", "werdykt_niepotwierdzony",
-        "werdykt_nieudany", "towar_do_decyzji"],
+        "werdykt_nieudany", "towar_do_decyzji",
+        "paczka_bez_numeru", "paczka_bez_przewoznika", "paczka_doreczona"],
     })]} wybrana={null} onWybierz={() => {}} />);
     for (const t of ["klient czeka", "doradca", "czat zamknięty",
-      "zwrot towaru", "status?", "werdykt czeka", "werdykt nieudany", "towar?"]) {
+      "zwrot towaru", "status?", "werdykt czeka", "werdykt nieudany", "towar?",
+      "bez numeru", "przewoźnik?", "paczka doszła"]) {
       expect(screen.getByText(t)).toBeInTheDocument();
     }
   });

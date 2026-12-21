@@ -4,8 +4,9 @@ import { zmienStatusSprawy, type Werdykt as CialoWerdyktu } from "../adapters/al
 import { BladOdpowiedziAllegro } from "../adapters/allegro.js";
 import { logEvent } from "./events.js";
 import { niejednoznaczny } from "./idempotencja.js";
+import { zapiszUzgodnienie } from "./reklamacja-paczka.js";
 import {
-  BladReklamacji, NAZWA_WERDYKTU, ReklamacjaConflict, type StatusWerdyktu,
+  BladReklamacji, NAZWA_WERDYKTU, ReklamacjaConflict, szczegolReklamacji, type StatusWerdyktu,
 } from "./reklamacje.js";
 import {
   LIMIT_ZNAKOW, odpowiedzWSprawie, type StatusWysylki, type WynikOdpowiedzi, type WyslijWiadomosc,
@@ -17,7 +18,9 @@ import {
    NIEODWRACALNY wobec kupującego.
 
    DOKTRYNA, w kolejności ważności:
-   1. Werdykt wydaje CZŁOWIEK z biura. Automat nigdy — nawet gdyby umiał.
+   1. Werdykt wysyła CZŁOWIEK z biura. Automat liczy w cieniu, co by uznał
+      (`werdykt-automatu.ts`), i nie wysyła nic. Na żywo wejdzie dopiero
+      po liczbach zgodności, osobną decyzją właściciela.
    2. Potwierdzenie zamiast cofnięcia: Allegro drugiego werdyktu w tej samej
       sprawie nie przyjmie, więc panel pyta PRZED, a serwer strzela RAZ.
       Strażnik dubletu stoi na wierszu (`werdykt_status`), nie w outboxie —
@@ -181,6 +184,15 @@ export async function wydajWerdykt(
     }
   }
 
+  /* Propozycja automatu z chwili decyzji, zamrożona w dzienniku obok werdyktu
+     człowieka. Pomiar cienia porównuje jedno z drugim. Błąd składania
+     szczegółu nie blokuje werdyktu, bo cień nie ma prawa zatrzymać pracy. */
+  let automat: { werdykt: string | null; kryterium: string | null; wersja: string } | null = null;
+  try {
+    const a = szczegolReklamacji(database, id).automat;
+    automat = { werdykt: a.werdykt, kryterium: a.kryterium, wersja: a.wersja };
+  } catch { /* brak propozycji to brak pomiaru, nie błąd werdyktu */ }
+
   const teraz = new Date().toISOString();
   transaction(database, () => {
     /* Sprawdzone W TRANSAKCJI, nie przed nią: dwa kliknięcia w dwóch
@@ -206,7 +218,7 @@ export async function wydajWerdykt(
       WHERE id=?`).run(werdykt, wiadomosc, czesciowy ? kwota : null, teraz,
       kto.name, kto.id, kto.name, teraz, id);
     logEvent("reklamacja_werdykt_proba", kto.name, null,
-      { id, werdykt, znakow: wiadomosc.length, kwotaGrosze: czesciowy ? kwota : null },
+      { id, werdykt, znakow: wiadomosc.length, kwotaGrosze: czesciowy ? kwota : null, automat },
       undefined, database);
   })();
 
@@ -339,9 +351,18 @@ export async function zdecydujZwrotTowaru(z: ZadanieZwrotuTowaru): Promise<Wynik
   transaction(database, () => {
     /* bez typu: stanowisko o towarze zapisujemy dopiero po wysyłce, która
        wyszła albo mogła wyjść, a ta poszła przez bramkę uznanej reklamacji. */
-    database.prepare(`UPDATE reklamacja_klienta
+    const zapis = database.prepare(`UPDATE reklamacja_klienta
         SET zwrot_towaru=?, zwrot_towaru_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'), wersja=wersja+1
       WHERE id=? AND zwrot_towaru IS NULL`).run(decyzja, z.reklamacjaId);
+    /* „Towar wraca" to uzgodniona paczka do nas — w tym samym ruchu, żeby
+       śledzenie numeru nie czekało na drugie kliknięcie. Paczki uzgodnionej
+       wcześniej (serwis, producent) nie nadpisujemy: tamto uzgodnienie jest
+       konkretniejsze niż sama decyzja o zwrocie. */
+    if (decyzja === "wymagany" && Number(zapis.changes) === 1
+      && zapiszUzgodnienie(database, z.reklamacjaId, "do_nas", z.autor.name, new Date().toISOString(), false)) {
+      logEvent("reklamacja_paczka_uzgodniona", z.autor.name, null,
+        { id: z.reklamacjaId, dokad: "do_nas", zrodlo: "zwrot_towaru" }, undefined, database);
+    }
     logEvent("reklamacja_zwrot_towaru", z.autor.name, null,
       { id: z.reklamacjaId, decyzja, znakow: (z.tresc ?? "").trim().length, status: wynik.status },
       undefined, database);

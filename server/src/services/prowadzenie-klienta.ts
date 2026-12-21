@@ -10,6 +10,7 @@ import {
   DOSYLKI_SQL, dzienMiesiac, naDosylkeSprawy, najwazniejszaDosylka, OKNO_SLEDZENIA_MS, pilnaDosylka,
   type DosylkaSprawy,
 } from "./dosylka-opis.js";
+import { automatDoDziennika, krokAutomatu, type KrokAutomatu } from "./krok-automatu.js";
 
 /* ── Sprawa klienta: kto prowadzi, następny krok, zakończenie ───────────────
    S6 `docs/obsluga-klienta-calosc.md`, decyzja właściciela. Kolejki mówią, co
@@ -563,6 +564,9 @@ export function zapiszKrokSprawy(
 ): { id: number; nowa: boolean; poprzedniKrok: string | null; wToku: boolean } {
   const { w, krok, krokDo, autor } = p;
   const at = p.teraz.toISOString();
+  /* Propozycja automatu z chwili PRZED ruchem człowieka — tę zamraża
+     dziennik, bo pomiar porównuje ją z decyzją, nie z jej skutkiem. */
+  const automat = automatRuchu(database, p.login, w, p.teraz);
   let id: number;
   if (w) {
     id = Number(w.id);
@@ -605,12 +609,29 @@ export function zapiszKrokSprawy(
   /* `domyslny` tylko wtedy, gdy termin postawił automat — miara z S6 odróżnia
      po nim terminy wybrane od narzuconych. Klucz bez wartości zmieniałby
      kształt wpisu każdego kroku, a z niego liczy się już pierwsza miara. */
-  logEvent("klient_sprawa_krok", autor.name, null,
-    p.domyslny ? { sprawa: id, znakow: krok.length, termin: krokDo, nowa: !w, domyslny: true }
-      : { sprawa: id, znakow: krok.length, termin: krokDo, nowa: !w }, autor.id, database);
+  logEvent("klient_sprawa_krok", autor.name, null, {
+    ...(p.domyslny ? { sprawa: id, znakow: krok.length, termin: krokDo, nowa: !w, domyslny: true }
+      : { sprawa: id, znakow: krok.length, termin: krokDo, nowa: !w }),
+    ...(automat ? { automat } : {}),
+  }, autor.id, database);
   return {
     id, nowa: !w, poprzedniKrok: w ? String(w.krok) : null, wToku: w ? w.zakonczono_at == null : false,
   };
+}
+
+/**
+ * Następny krok automatu (tryb cienia) do zamrożenia przy ruchu człowieka.
+ * Błąd to brak pola, nigdy blokada zapisu: cień nie zatrzymuje pracy biura.
+ */
+function automatRuchu(
+  database: DatabaseSync, login: string, w: Wiersz | undefined, teraz: Date,
+): ReturnType<typeof automatDoDziennika> {
+  try {
+    return automatDoDziennika(database, login, teraz,
+      w ? { sprawa: zbudujSprawe(database, w, teraz), zmienionoAt: String(w.zmieniono_at) } : null);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -700,6 +721,7 @@ export function zakonczSprawe(
     }
     const { odcisk } = policzOdcisk(database, l);
     sprawdzOdcisk(database, w, p.odcisk, odcisk, l, teraz);
+    const automat = automatRuchu(database, l, w, teraz);
     const at = teraz.toISOString();
     /* Ponowne zakończenie NIE ma zapasu dla „Cofnij”. Cofnięcie otworzyłoby
        sprawę z krokiem, którego termin zwykle już minął, zamiast przywrócić
@@ -713,8 +735,10 @@ export function zakonczSprawe(
       WHERE id = ?`)
       .run(at, autor.name, autor.id, autor.name, autor.id, ponownie ? 1 : 0, ponownie ? 1 : 0,
         naNapis(odcisk), at, autor.name, Number(w.id));
-    logEvent("klient_sprawa_zakonczona", autor.name, null,
-      ponownie ? { sprawa: Number(w.id), ponownie: true } : { sprawa: Number(w.id) }, autor.id, database);
+    logEvent("klient_sprawa_zakonczona", autor.name, null, {
+      ...(ponownie ? { sprawa: Number(w.id), ponownie: true } : { sprawa: Number(w.id) }),
+      ...(automat ? { automat } : {}),
+    }, autor.id, database);
   })();
   return sprawaKlienta(l, teraz, database)!;
 }
@@ -801,7 +825,7 @@ export function przejmijSprawe(
  */
 const pilna = (s: SprawaKlienta): boolean => s.dosylki.some(pilnaDosylka);
 
-const naWierszMoich = (s: SprawaKlienta, at: string, czeka: boolean): MojaSprawa => ({
+const naWierszMoich = (s: SprawaKlienta, at: string, czeka: boolean, krok: KrokAutomatu | null): MojaSprawa => ({
   kolejka: "klient", id: s.id,
   opis: `${s.login}: ${s.krok}`,
   at,
@@ -815,7 +839,21 @@ const naWierszMoich = (s: SprawaKlienta, at: string, czeka: boolean): MojaSprawa
      a stan dosyłki zastępuje w panelu „czeka do …” (`StanKroku`). `at` to
      ostatni ruch człowieka — doręczenie sprzed niego nie zasłania kroku. */
   dosylka: najwazniejszaDosylka(s.dosylki, at)?.opis ?? null,
+  /* Klucz tylko z wartością: wiersz bez propozycji wygląda jak dotąd. */
+  ...(krok ? { krokAutomatu: krok } : {}),
 });
+
+/**
+ * Następny krok automatu dla wiersza „Moje” (tryb cienia). Błąd odczytu to
+ * wiersz bez propozycji, nie wywrócona lista całej osoby.
+ */
+function krokWiersza(database: DatabaseSync, s: SprawaKlienta, zmienionoAt: string, teraz: Date): KrokAutomatu | null {
+  try {
+    return krokAutomatu(database, s.login, teraz, { sprawa: s, zmienionoAt });
+  } catch {
+    return null;
+  }
+}
 
 const rosnaco = (a: number, b: number): number => (a === b ? 0 : a < b ? -1 : 1);
 
@@ -943,10 +981,12 @@ export function mojaLista(
   const naDzis = bezNowych.filter((x) => x.s.dzis || x.s.poTerminie || pilna(x.s)).sort(poKroku);
   const czekaja = bezNowych.filter((x) => !x.s.dzis && !x.s.poTerminie && !pilna(x.s)).sort(poKroku);
 
+  const wiersz = (x: { s: SprawaKlienta; at: string }, czeka: boolean) =>
+    naWierszMoich(x.s, x.at, czeka, krokWiersza(database, x.s, x.at, teraz));
   return [
-    ...zNowymi.map((x) => naWierszMoich(x.s, x.at, false)),
-    ...scal(kolejki.filter((k) => k.terminDo !== null), naDzis.map((x) => naWierszMoich(x.s, x.at, false))),
+    ...zNowymi.map((x) => wiersz(x, false)),
+    ...scal(kolejki.filter((k) => k.terminDo !== null), naDzis.map((x) => wiersz(x, false))),
     ...kolejki.filter((k) => k.terminDo === null),
-    ...czekaja.map((x) => naWierszMoich(x.s, x.at, true)),
+    ...czekaja.map((x) => wiersz(x, true)),
   ];
 }

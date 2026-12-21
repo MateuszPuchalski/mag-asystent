@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import {
   AlertTriangle, MessageSquareWarning, Headset, Lock, PackageCheck, CircleHelp,
-  Gavel, CircleX, PackageSearch, ShieldQuestion,
+  Gavel, CircleX, PackageSearch, ShieldQuestion, Truck, PackageX,
 } from "lucide-react";
 import type { KubelekReklamacji, Reklamacja, SygnalReklamacji } from "../api/typy";
 import { ZdjecieOferty } from "../towar/Zdjecie";
@@ -74,6 +74,14 @@ export const SYGNALY: Record<SygnalReklamacji,
     krotko: "werdykt nieudany", klasa: "bg-red-100 text-ranga-zle", ikona: <CircleX size={13} /> },
   towar_do_decyzji: { tytul: "Reklamacja uznana, a kupujący nie wie, czy odsyłać towar",
     krotko: "towar?", klasa: "bg-violet-100 text-violet-800", ikona: <PackageSearch size={13} /> },
+  /* Paczka od klienta po uzgodnieniu zwrotu towaru. Numer szuka automat
+     w wiadomościach, więc wiersz woła dopiero wtedy, gdy ten szukał na próżno. */
+  paczka_bez_numeru: { tytul: "Klient miał odesłać towar, a numeru nadania wciąż nie ma",
+    krotko: "bez numeru", klasa: "bg-amber-100 text-ranga-uwaga", ikona: <PackageX size={13} /> },
+  paczka_bez_przewoznika: { tytul: "Jest numer nadania, ale nie wiemy, który przewoźnik — wskaż go",
+    krotko: "przewoźnik?", klasa: "bg-amber-100 text-ranga-uwaga", ikona: <Truck size={13} /> },
+  paczka_doreczona: { tytul: "Paczka od klienta doręczona — towar czeka na sprawdzenie",
+    krotko: "paczka doszła", klasa: "bg-emerald-100 text-ranga-ok", ikona: <PackageCheck size={13} /> },
 };
 
 

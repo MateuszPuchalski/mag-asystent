@@ -612,6 +612,22 @@ Drugi przyrost S6 dokłada tabelę `klient_dosylka` z numerem przesyłki.
 - **Retencja idzie za sprawą** (kaskada). Ticker przestaje pytać po
   trzydziestu dniach, ale numeru nie kasuje, bo reklamacja dosyłki go wymaga.
 
+## Polityka danych paczki klienta w reklamacji
+
+Tabela `reklamacja_paczka` (0.651.0) śledzi paczkę, którą klient odsyła.
+
+- **Zapisujemy** adresata (do nas, serwis, producent), autora i chwilę
+  uzgodnienia, numer przesyłki z przewoźnikiem, ostatni kod statusu,
+  pierwsze doręczenie i chwilę ostatniego pytania. Historii statusów nie ma.
+- **Numer leży jak numer dosyłki.** Prowadzi do adresu nadawcy, więc wychodzi
+  tylko w szczególe reklamacji i w odpowiedzi jej zapisów paczki. Automat
+  bierze go z wiadomości klienta, które już przechowujemy.
+- **Nie ma** adresu, telefonu ani nazwy nadawcy. Zdarzenia
+  `reklamacja_paczka_*` niosą numer sprawy, adresata, przewoźnika i kod
+  statusu, bez numeru przesyłki.
+- **Retencja idzie za sprawą** (kaskada). Ticker przestaje pytać po
+  trzydziestu dniach od numeru, ale numeru nie kasuje.
+
 ## Polityka danych Sellasist
 
 Lustro zamówień Sellasist (0.592.0) to tabele `sellasist_*`. Szczegóły

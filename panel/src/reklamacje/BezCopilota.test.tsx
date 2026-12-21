@@ -25,8 +25,9 @@ vi.mock("../api/rozmowy", () => ({
    skąd wziąć. Ten plik pilnuje, że nie wraca ani napis, ani przycisk modelu.
 
    Strażnik zastępuje testy samej karty. Reguła, której tamte broniły —
-   maszyna nie wydaje werdyktu za człowieka — jest spełniona w całości,
-   bo maszyny na tym ekranie nie ma wcale. */
+   maszyna nie wydaje werdyktu za człowieka — dalej stoi. Karta „Decyzja”
+   pokazuje werdykt automatu w cieniu, ale to reguły bez modelu, a wysyła
+   zawsze człowiek (`Werdykt.test.tsx`). */
 
 const rek = (): Reklamacja => ({
   id: 1, externalId: "i-1", numer: "123/2026", orderId: null, offerId: null,

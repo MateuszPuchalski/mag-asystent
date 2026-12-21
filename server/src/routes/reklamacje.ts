@@ -1,4 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { zgodnoscAutomatu } from "../services/werdykt-automatu.js";
+import { zgodnoscPrzypomnien } from "../services/przypomnienia-automatu.js";
+import { zgodnoscKrokow } from "../services/krok-automatu.js";
 import { sesjaZadania } from "../context.js";
 import { db } from "../db/db.js";
 import { config } from "../config.js";
@@ -22,6 +25,7 @@ import {
   towarZCiala, wydajWerdyktZTowarem, zdecydujZwrotTowaru,
 } from "../services/reklamacja-werdykt.js";
 import { autoryzuj } from "../services/auth.js";
+import { uzgodnijPaczke, wpiszNumerPaczki } from "../services/reklamacja-paczka.js";
 import { bladPobrania, bladPodgladu, wyslijPodglad } from "./pobranie.js";
 import { ROLE_BIUROWE } from "../services/users.js";
 
@@ -98,6 +102,16 @@ export async function reklamacjeRoutes(app: FastifyInstance) {
       /* Kafle liczą CAŁĄ tabelę, niezależnie od progu i od `od=wszystko`:
          obowiązek nie znika z kafla dlatego, że lista go schowała. */
       statystyki: statystykiReklamacji(db(), teraz),
+      /* Zgodność werdyktu automatu (tryb cienia) z biurem, z 30 dni.
+         Na żywo automat wejdzie dopiero po tych liczbach. */
+      automat: zgodnoscAutomatu(db(), new Date(teraz - 30 * 86_400_000).toISOString()),
+      /* Przypomnienia automatu (tryb cienia): ile odpowiedzi biura z 30 dni
+         padło, gdy automat miał gotowe przypomnienie danego rodzaju. */
+      przypomnienia: zgodnoscPrzypomnien(db(), new Date(teraz - 30 * 86_400_000).toISOString()),
+      /* Następny krok sprawy klienta (tryb cienia): ruchy biura z 30 dni
+         wobec propozycji automatu z chwili ruchu. Stoi tu, bo tę odpowiedź
+         czyta już Analiza obsługi. */
+      krokiAutomatu: zgodnoscKrokow(db(), new Date(teraz - 30 * 86_400_000).toISOString()),
       /* `prog` jedzie ZAWSZE, także przy `od=wszystko`: panel musi umieć
          narysować przełącznik w obie strony, a po zdjęciu progu wciąż ma
          powiedzieć, do czego wraca. */
@@ -495,6 +509,30 @@ export async function reklamacjeRoutes(app: FastifyInstance) {
           reklamacja: zapiszNotatke(db(), Number(req.params.id), n ?? null, kto(),
             req.body?.wersja),
         };
+      } catch (e) { return blad(reply, e); }
+    });
+
+  /* ── Paczka, którą klient odsyła ─────────────────────────────────
+     Dwa zapisy wyłącznie u nas: uzgodnienie adresata i numer wpisany ręką.
+     Bez `autoryzuj()`, bo nic nie wychodzi do kupującego. Odpowiedzią jest
+     cały szczegół jak w `GET`, bo paczka mieszka tylko w szczególe. */
+  app.post<{ Params: { id: string }; Body: { dokad?: string; wersja?: number } }>(
+    "/api/obsluga/reklamacje/:id/paczka", async (req, reply) => {
+      const nie = odmowa(reply);
+      if (nie) return nie;
+      try {
+        return uzgodnijPaczke(db(), Number(req.params.id),
+          { dokad: req.body?.dokad, wersja: req.body?.wersja }, kto());
+      } catch (e) { return blad(reply, e); }
+    });
+
+  app.post<{ Params: { id: string }; Body: { waybill?: string; przewoznik?: string; wersja?: number } }>(
+    "/api/obsluga/reklamacje/:id/paczka/numer", async (req, reply) => {
+      const nie = odmowa(reply);
+      if (nie) return nie;
+      try {
+        return wpiszNumerPaczki(db(), Number(req.params.id),
+          { waybill: req.body?.waybill, przewoznik: req.body?.przewoznik, wersja: req.body?.wersja }, kto());
       } catch (e) { return blad(reply, e); }
     });
 
