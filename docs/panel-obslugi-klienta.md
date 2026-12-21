@@ -1385,6 +1385,25 @@ szkic pominął okazję do zaproponowania produktu. Usług nie sprzedajemy.
   listę `potrzebne`: dana i kto ją ma. Stoi w ramce „Sprawdź przed
   wysłaniem” pod osobnym podtytułem.
 
+**Ustawienia agenta (@wydanie).** Właściciel zatwierdził makietę: jedno
+miejsce, w którym widać, komu oddał którą kategorię i czego agent się
+nauczył. Ekran stoi w Ustawieniach jako grupa „Agent”.
+
+- **Kto odpowiada.** Każda kategoria ma tryb Ty, Cień albo Sam. „Sam” to
+  `PRZEPLYW_NA_ZYWO` i stoi tylko przy kategorii przejrzanej w kodzie.
+  „Ty” to `AGENT_TRYBY`: automat nie zapisuje wtedy propozycji
+  (`services/tryby-agenta.ts`). „Cień” jest domyślny i nie zapisuje się.
+- **Granice.** Sufit wysyłek na godzinę i trzy progi automatu reklamacji
+  (`WERDYKT_*`). Inny próg to inna wersja reguł, więc pomiar zgodności nie
+  miesza propozycji sprzed zmiany i po niej.
+- **Sprzedaż i styl.** Propozycja towaru, lista „czego brakuje” i wskazówki
+  właściciela. Wchodzą do szkicu faktem „wskazowka”, nie do instrukcji, bo
+  instrukcja ma wersję w księdze.
+- **Czego agent się nauczył.** Uwagi biura z 90 dni, z przyciskiem „Usuń”.
+- **Zapis jednym przyciskiem.** Klucze idą razem przez
+  `POST /api/biuro/konfiguracja/zbiorczo`: jedna próba startu i jeden
+  restart. Patrzy biuro, zmienia administrator.
+
 **Spokojniejsza skrzynka (@wydanie).** Właściciel: „co jest jeszcze do
 poprawy UI, taka zwykła przejrzystość”. Sześć poprawek, żadna nie zabiera
 informacji, każda zdejmuje powtórzenie albo szum.

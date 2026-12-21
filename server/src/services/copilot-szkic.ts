@@ -94,7 +94,10 @@ export type RodzajFaktu =
   /* Uwagi biura do wcześniejszych szkiców tej kategorii (`uwagi-agenta.ts`).
      Osobny rodzaj, bo to wskazówka, jak pisać, a nie dana firmy: twierdzenie
      na niej oparte schodzi do „niepewne” tak samo jak przy rozpoznaniu. */
-  | "lekcja";
+  | "lekcja"
+  /* Wskazówki właściciela z Ustawień → Agent: styl i czy proponować towar.
+     Wskazówka jak lekcja: mówi, jak pisać, a nie co jest prawdą. */
+  | "wskazowka";
 
 export interface Fakt { id: string; rodzaj: RodzajFaktu; zdanie: string }
 
@@ -111,6 +114,24 @@ export interface FaktSita { id: string; rodzaj: string }
  */
 export const WSTEP_ROZPOZNANIA = "Rozpoznanie bieżącej prośby klienta (automat, może się mylić): ";
 
+/** Początek faktu „wskazowka”; po nim zestaw testowy poznaje go w tekście. */
+export const WSTEP_WSKAZOWEK = "Wskazówki właściciela, jak pisać (to nie są dane sklepu): ";
+
+/**
+ * Fakt ze wskazówkami właściciela albo `null`, gdy nie ma czego powiedzieć.
+ * Przez fakt, nie przez instrukcję: instrukcja ma wersję i skrót w księdze,
+ * a tekst właściciela zmienia się w panelu bez wydania.
+ */
+export function zdanieWskazowek(a: { wskazowki: string; proponujTowar: boolean }): string | null {
+  const czesci = [
+    a.wskazowki,
+    a.proponujTowar
+      ? "Gdy w faktach jest towar, który klientowi wyraźnie się przyda, zaproponuj go jednym zdaniem."
+      : "Nie proponuj dodatkowego towaru; odpowiadaj tylko na pytanie klienta.",
+  ].filter(Boolean);
+  return czesci.length ? WSTEP_WSKAZOWEK + czesci.join(" ") : null;
+}
+
 /**
  * Fakty odczytane z tekstu wysłanego do dostawcy, czyli z wierszy `F3: …`.
  * Zestaw testowy ma tylko ten tekst, a sita potrzebują numerów i wiedzy,
@@ -120,7 +141,8 @@ export const WSTEP_ROZPOZNANIA = "Rozpoznanie bieżącej prośby klienta (automa
 export function faktyZTekstu(tekst: string): FaktSita[] {
   return [...tekst.matchAll(/^(F\d+): (.*)$/gm)].map((m) => ({
     id: m[1]!, rodzaj: m[2]!.startsWith(WSTEP_ROZPOZNANIA) ? "rozpoznanie"
-      : m[2]!.startsWith(WSTEP_LEKCJI) ? "lekcja" : "nieznany",
+      : m[2]!.startsWith(WSTEP_LEKCJI) ? "lekcja"
+        : m[2]!.startsWith(WSTEP_WSKAZOWEK) ? "wskazowka" : "nieznany",
   }));
 }
 
@@ -239,9 +261,10 @@ export function ustalPewnosc(t: TwierdzenieSurowe): Twierdzenie {
  * powołania, ale sufit pewności stoi w kodzie, nie w dyscyplinie modelu.
  */
 export function zRozpoznaniaNiepewne(tw: Twierdzenie[], fakty: readonly FaktSita[]): Twierdzenie[] {
-  /* Lekcja z uwag biura stoi tu z tego samego powodu: to wskazówka, nie baza sklepu. */
-  const zRozpoznania = new Set(fakty.filter((f) => f.rodzaj === "rozpoznanie" || f.rodzaj === "lekcja")
-    .map((f) => f.id));
+  /* Lekcja z uwag biura i wskazówka właściciela stoją tu z tego samego
+     powodu: mówią, jak pisać, a nie są bazą sklepu. */
+  const zRozpoznania = new Set(fakty.filter((f) => f.rodzaj === "rozpoznanie" || f.rodzaj === "lekcja"
+    || f.rodzaj === "wskazowka").map((f) => f.id));
   return tw.map((t) => t.odwolanie && zRozpoznania.has(t.odwolanie)
     ? { ...t, zrodlo: "model" as const, pewnosc: "niepewne" as const, obnizona: t.pewnosc !== "niepewne" }
     : t);
@@ -761,6 +784,12 @@ export function kontekstSzkicu(
       + ` (${i.typ}): ${i.pytania.join("; ")}; to, co już podał, potwierdź jednym zdaniem`);
   }
 
+  /* Wskazówki właściciela przy każdym szkicu, także bez rozpoznania: styl
+     i propozycja towaru nie zależą od kategorii. Na końcu, bo to rada, jak
+     pisać, a numery faktów o sprawie zostają te same co bez wskazówek. */
+  const wskazowka = zdanieWskazowek(config.agent);
+  if (wskazowka) dodaj("wskazowka", wskazowka);
+
   const tekstFaktow = fakty.map((f) => `${f.id}: ${f.zdanie}`).join("\n") as FaktyBezpieczne;
   return {
     fakty, tekstFaktow,
@@ -1147,7 +1176,9 @@ export async function ulozSzkic(
       .run(conversationId, tresc, JSON.stringify(odp.zastrzezenia), JSON.stringify(odp.uzyteFakty),
         k.ostatniaWiadomoscId, odp.model, teraz.toISOString(), kto.name, kto.id,
         JSON.stringify(twierdzenia), JSON.stringify(odp.odczytZeZdjec), k.decyzjaId,
-        JSON.stringify(odp.narzedzia ?? []), JSON.stringify(odp.potrzebne ?? []));
+        JSON.stringify(odp.narzedzia ?? []),
+        /* Właściciel może wyłączyć listę „czego brakuje" (Ustawienia → Agent). */
+        JSON.stringify(config.agent.potrzebne ? odp.potrzebne ?? [] : []));
     zWejsciem({ ...zOdpowiedzi, wynik: "ok", twierdzenia }, doWejscia);
     /* Ładunki niosą identyfikatory i DŁUGOŚCI, nigdy treść (§19). */
     logEvent("copilot_szkic", kto.name, null, {

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { migrate } from "../db/db.js";
 import {
-  LEKCJI_W_SZKICU, komentarzDoLekcji, zapiszUwage, zdanieLekcji,
+  BladUwagi, LEKCJI_W_SZKICU, komentarzDoLekcji, lekcjeAgenta, usunLekcje, zapiszUwage, zdanieLekcji,
 } from "./uwagi-agenta.js";
 
 /* ── Uwagi biura dla agenta ─────────────────────────────────────────────────
@@ -75,4 +75,22 @@ test("lekcja bierze kilka najnowszych uwag kategorii z ostatnich 90 dni", () => 
   assert.match(l, /uwaga g/);
   assert.doesNotMatch(l, /stara uwaga|uwaga a\b/);
   assert.equal(zdanieLekcji(d, "ORDER_STATUS", teraz), null);
+});
+
+test("ekran lekcji: świeże uwagi od najnowszej, usunięcie znika z kolejnych szkiców", () => {
+  /* Zła uwaga uczyłaby agenta 90 dni, a jedyną drogą do jej cofnięcia była baza. */
+  const { d, rozmowa } = baza();
+  const teraz = new Date("2026-12-21T12:00:00Z");
+  const stara = zapiszUwage(d, rozmowa, { komentarz: "stara" }, KTO, new Date("2026-08-01T10:00:00Z"));
+  const pierwsza = zapiszUwage(d, rozmowa, { komentarz: "pierwsza" }, KTO, new Date("2026-12-20T10:00:00Z"));
+  const druga = zapiszUwage(d, rozmowa, { tagi: ["okazja"], komentarz: "" }, KTO, new Date("2026-12-21T10:00:00Z"));
+  const lista = lekcjeAgenta(d, teraz);
+  assert.deepEqual(lista.map((l) => l.id), [druga.id, pierwsza.id], "bez uwagi spoza okna 90 dni");
+  assert.equal(lista[0]!.kategoria, "PRODUCT_COMPATIBILITY");
+  usunLekcje(d, druga.id, KTO);
+  assert.doesNotMatch(zdanieLekcji(d, "PRODUCT_COMPATIBILITY", teraz) ?? "", /okazj/);
+  const ev = d.prepare("SELECT payload FROM events WHERE type='agent_lekcja_usunieta'").get() as { payload: string };
+  assert.deepEqual(JSON.parse(ev.payload), { id: druga.id, kategoria: "PRODUCT_COMPATIBILITY" });
+  assert.throws(() => usunLekcje(d, druga.id, KTO), BladUwagi);
+  assert.ok(stara.id);
 });

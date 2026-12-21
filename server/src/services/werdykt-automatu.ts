@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 import type { Db } from "../db/db.js";
 import type { SzczegolReklamacji } from "./reklamacje.js";
 
@@ -28,6 +29,29 @@ export const SUFIT_GROSZE = 300_00;
 export const NISKA_KWOTA_GROSZE = 50_00;
 /** Tyle uznanych reklamacji tego towaru robi z usterki znaną wadę. */
 export const ZNANA_WADA_UZNANYCH = 3;
+
+/* ── PROGI USTAWIA WŁAŚCICIEL ────────────────────────────────────────────────
+   Stałe wyżej to wartości domyślne. Obowiązujące idą z `wertis.env`
+   (Ustawienia → Agent), bo próg jest decyzją o pieniądzach, nie kodem. */
+export interface ProgiWerdyktu { sufitGrosze: number; niskaKwotaGrosze: number; znanaWadaUznanych: number }
+
+export const progiZUstawien = (): ProgiWerdyktu => ({
+  sufitGrosze: config.werdykt.sufitGroszy,
+  niskaKwotaGrosze: config.werdykt.uznanieDoGroszy,
+  znanaWadaUznanych: config.werdykt.znanaWadaUznanych,
+});
+
+/**
+ * Wersja reguł razem z progami. Inny próg to inna reguła, więc pomiar
+ * zgodności nie może mieszać propozycji sprzed zmiany i po niej. Przy
+ * domyślnych progach wersja zostaje gołym `r1`, jak w starych wpisach.
+ */
+export function wersjaRegul(p: ProgiWerdyktu = progiZUstawien()): string {
+  const domyslne = p.sufitGrosze === SUFIT_GROSZE && p.niskaKwotaGrosze === NISKA_KWOTA_GROSZE
+    && p.znanaWadaUznanych === ZNANA_WADA_UZNANYCH;
+  return domyslne ? REGULY_WERSJA
+    : `${REGULY_WERSJA}:${p.niskaKwotaGrosze}/${p.sufitGrosze}/${p.znanaWadaUznanych}`;
+}
 
 export type Kryterium = "pomylka" | "transport" | "niska_kwota" | "znana_wada";
 
@@ -76,8 +100,8 @@ export function klientGrozi(s: Pick<SzczegolReklamacji, "reklamacja" | "czat">):
   return GROZBY.test(slowaKlienta);
 }
 
-const czlowiek = (powod: string): PropozycjaWerdyktu =>
-  ({ werdykt: null, kryterium: null, kwotaGrosze: null, powod, wersja: REGULY_WERSJA });
+const czlowiekZ = (wersja: string) => (powod: string): PropozycjaWerdyktu =>
+  ({ werdykt: null, kryterium: null, kwotaGrosze: null, powod, wersja });
 
 /**
  * Co orzekłby automat. Czysta funkcja szczegółu i jednego faktu o pomyłce,
@@ -86,7 +110,10 @@ const czlowiek = (powod: string): PropozycjaWerdyktu =>
 export function propozycjaZFaktow(
   s: Pick<SzczegolReklamacji, "reklamacja" | "czat" | "zalaczniki" | "historia">,
   pomylka: boolean,
+  progi: ProgiWerdyktu = progiZUstawien(),
 ): PropozycjaWerdyktu {
+  const wersja = wersjaRegul(progi);
+  const czlowiek = czlowiekZ(wersja);
   const r = s.reklamacja;
   if (klientGrozi(s)) return czlowiek("Klient pisze o sądzie, urzędzie albo prawniku.");
 
@@ -98,7 +125,7 @@ export function propozycjaZFaktow(
   }
 
   if (r.kwotaGrosze == null) return czlowiek("Nie znamy kwoty sprawy.");
-  if (r.kwotaGrosze > SUFIT_GROSZE) return czlowiek("Kwota powyżej progu automatu.");
+  if (r.kwotaGrosze > progi.sufitGrosze) return czlowiek("Kwota powyżej progu automatu.");
 
   const kwota = r.kwotaGrosze;
   const kryterium = ((): Kryterium | null => {
@@ -106,9 +133,9 @@ export function propozycjaZFaktow(
     const zdjecie = s.zalaczniki.some((z) => z.podglad)
       || s.czat.some((m) => m.autorRola === "BUYER" && m.zalaczniki.some((z) => z.podglad));
     if (zdjecie && (TRANSPORT.has(r.powodTyp ?? "") || TRANSPORT.has(r.temat ?? ""))) return "transport";
-    if (kwota <= NISKA_KWOTA_GROSZE) return "niska_kwota";
+    if (kwota <= progi.niskaKwotaGrosze) return "niska_kwota";
     const t = s.historia.towar;
-    if (t && t.uznanych >= ZNANA_WADA_UZNANYCH && t.uznanych > t.odrzuconych) return "znana_wada";
+    if (t && t.uznanych >= progi.znanaWadaUznanych && t.uznanych > t.odrzuconych) return "znana_wada";
     return null;
   })();
   if (!kryterium) return czlowiek("Żadne kryterium automatu nie pasuje.");
@@ -117,7 +144,7 @@ export function propozycjaZFaktow(
     werdykt, kryterium,
     kwotaGrosze: czesciowy ? r.oczekiwanaKwotaGrosze : null,
     powod: `Uznanie: ${NAZWA_KRYTERIUM[kryterium]}.`,
-    wersja: REGULY_WERSJA,
+    wersja,
   };
 }
 
@@ -156,6 +183,7 @@ interface ZapisProby {
 }
 
 export function zgodnoscAutomatu(database: Db, odIso: string): ZgodnoscKryterium[] {
+  const obecna = wersjaRegul();
   const wiersze = database.prepare(`SELECT payload FROM events
      WHERE type = 'reklamacja_werdykt_proba' AND created_at >= ? ORDER BY id`)
     .all(odIso) as Array<{ payload: string | null }>;
@@ -164,7 +192,7 @@ export function zgodnoscAutomatu(database: Db, odIso: string): ZgodnoscKryterium
   for (const w of wiersze) {
     let p: ZapisProby;
     try { p = JSON.parse(w.payload ?? "{}") as ZapisProby; } catch { continue; }
-    if (!p.id || !p.werdykt || !p.automat || p.automat.wersja !== REGULY_WERSJA) continue;
+    if (!p.id || !p.werdykt || !p.automat || p.automat.wersja !== obecna) continue;
     naSprawe.set(p.id, p as Required<ZapisProby>);
   }
   const wynik = new Map<string, ZgodnoscKryterium>();

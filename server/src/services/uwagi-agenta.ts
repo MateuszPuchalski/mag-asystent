@@ -29,7 +29,7 @@ export const SUFIT_KOMENTARZA = 300;
 export const LEKCJI_W_SZKICU = 5;
 
 /** Jak daleko wstecz sięgają lekcje. Starsza uwaga mówi zwykle o stanie, który już poprawiono. */
-const DNI_LEKCJI = 90;
+export const DNI_LEKCJI = 90;
 
 /**
  * Początek zdania faktu „lekcja”. Stoi raz, bo po nim zestaw testowy poznaje
@@ -130,4 +130,38 @@ export function zdanieLekcji(d: DatabaseSync, kategoria: string, teraz = new Dat
   }
   if (czesci.length === 0) return null;
   return WSTEP_LEKCJI + czesci.map((c, i) => `(${i + 1}) ${c}`).join(" ");
+}
+
+/* ── Czego agent się nauczył (Ustawienia → Agent) ───────────────────────────
+   Lista tego, co faktycznie wchodzi do szkiców: uwagi z okna lekcji, od
+   najnowszej. Biuro widzi tu własne słowa, więc komentarz stoi w całości;
+   maska działa dopiero w drodze do modelu (`komentarzDoLekcji`).          */
+
+export interface LekcjaAgenta extends UwagaAgenta { kategoria: string | null }
+
+/** Ile lekcji pokazuje ekran. Szkic bierze pięć na kategorię, więc to zapas. */
+const LEKCJI_NA_EKRANIE = 100;
+
+export function lekcjeAgenta(d: DatabaseSync, teraz = new Date()): LekcjaAgenta[] {
+  const od = new Date(teraz.getTime() - DNI_LEKCJI * 86_400_000).toISOString();
+  const wiersze = d.prepare(`SELECT id, kategoria, tagi, komentarz, at, przez FROM uwaga_agenta
+      WHERE at>=? ORDER BY at DESC, id DESC LIMIT ?`).all(od, LEKCJI_NA_EKRANIE) as Array<Record<string, unknown>>;
+  return wiersze.map((w) => ({
+    id: Number(w.id), kategoria: w.kategoria == null ? null : String(w.kategoria),
+    tagi: JSON.parse(String(w.tagi)) as ZnacznikUwagi[], komentarz: String(w.komentarz ?? ""),
+    at: String(w.at), przez: String(w.przez),
+  }));
+}
+
+/**
+ * Usunięcie lekcji. Zła uwaga uczyłaby agenta przez 90 dni, a jedyną drogą
+ * do jej cofnięcia była baza. Usunięcie jest twarde: lekcja nie ma historii,
+ * której ktoś by potrzebował, a dziennik mówi, kto i którą usunął.
+ */
+export function usunLekcje(d: DatabaseSync, id: number, kto: { id: number; name: string }): void {
+  const w = d.prepare("SELECT kategoria FROM uwaga_agenta WHERE id=?").get(id) as
+    { kategoria: string | null } | undefined;
+  if (!w) throw new BladUwagi("Nie ma takiej lekcji. Ktoś mógł ją już usunąć.");
+  d.prepare("DELETE FROM uwaga_agenta WHERE id=?").run(id);
+  logEvent("agent_lekcja_usunieta", kto.name, null, { id, kategoria: w.kategoria }, kto.id, d);
 }

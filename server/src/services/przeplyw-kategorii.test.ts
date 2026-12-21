@@ -141,6 +141,16 @@ test("zapis jest idempotentny: drugi przebieg nic nie dubluje i nie pisze do dzi
   assert.equal(w.decyzja_id, a.k);
 });
 
+test("kategoria w trybie „ty” nie dostaje propozycji, inne bez zmian", () => {
+  /* Właściciel nie oddał tej kategorii automatowi nawet w cieniu. */
+  const a = rozpoznana("ORDER_STATUS");
+  szkic(a.r, a.m, a.k);
+  const b = rozpoznana("WRONG_PRODUCT");
+  assert.equal(P.zapiszPropozycje(db(), [a.r, b.r], new Date(), { ORDER_STATUS: "ty" }), 2);
+  const zA = db().prepare("SELECT count(*) n FROM propozycja_przeplywu WHERE conversation_id=?").get(a.r) as { n: number };
+  assert.equal(Number(zA.n), 0);
+});
+
 test("szkic spod innej decyzji nie daje „wyslij”; świeży szkic dopisuje je drugim przebiegiem", () => {
   const a = rozpoznana("ORDER_STATUS");
   szkic(a.r, a.m, a.k + 1000);

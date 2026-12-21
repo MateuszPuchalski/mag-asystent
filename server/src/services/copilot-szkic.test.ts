@@ -146,7 +146,8 @@ test("fakty niosą kartotekę oferty z dostępnością i intake — bez nazwiska
   assert.equal(/zielony_ogrod/i.test(f), false, "login w faktach");
   assert.equal(/rezerwac|półk|regał/i.test(f), false, "półka albo rezerwacje w faktach (§10.4)");
   assert.ok(k.fakty.some((x) => x.rodzaj === "intake"), "pytanie pod ofertą niesie pytania intake");
-  assert.deepEqual([...new Set(k.fakty.map((x) => x.rodzaj))].sort(),
+  /* Wskazówki właściciela stoją przy każdym szkicu i nie są faktem o towarze. */
+  assert.deepEqual([...new Set(k.fakty.map((x) => x.rodzaj))].filter((r) => r !== "wskazowka").sort(),
     ["intake", "kartoteka", "oferta"], "fakty mówią wyłącznie o tym, co serwer wie");
 });
 
@@ -824,6 +825,21 @@ test("uwagi biura tej kategorii wchodzą jako lekcja, bez numerów i bez cudzej 
   /* Zestaw testowy poznaje lekcję w tekście, a twierdzenie na niej schodzi do „niepewne". */
   assert.equal(S.faktyZTekstu(k.tekstFaktow).find((f) => f.id === l.id)?.rodzaj, "lekcja");
   const [t] = S.zRozpoznaniaNiepewne([{ teza: "x", zrodlo: "fakty", odwolanie: l.id, pewnosc: "pewne", obnizona: false }], k.fakty);
+  assert.equal(t!.pewnosc, "niepewne");
+});
+
+test("wskazówki właściciela: tekst i propozycja towaru, fakt bez mocy dowodu", () => {
+  /* Przez fakt, nie instrukcję: tekst właściciela zmienia się bez wydania. */
+  const z = S.zdanieWskazowek({ wskazowki: "Zwracamy się przez „Państwo”.", proponujTowar: true });
+  assert.match(String(z), /^Wskazówki właściciela/);
+  assert.match(String(z), /Państwo.*zaproponuj go jednym zdaniem/);
+  assert.match(String(S.zdanieWskazowek({ wskazowki: "", proponujTowar: false })), /Nie proponuj dodatkowego towaru/);
+  /* Domyślnie (propozycja włączona) fakt stoi przy każdym szkicu, także bez rozpoznania. */
+  const k = S.kontekstSzkicu(rozmowa, subiekt);
+  const w = k.fakty.find((f) => f.rodzaj === "wskazowka");
+  assert.ok(w, "brak faktu wskazówek");
+  assert.equal(S.faktyZTekstu(k.tekstFaktow).find((f) => f.id === w.id)?.rodzaj, "wskazowka");
+  const [t] = S.zRozpoznaniaNiepewne([{ teza: "x", zrodlo: "fakty", odwolanie: w.id, pewnosc: "pewne", obnizona: false }], k.fakty);
   assert.equal(t!.pewnosc, "niepewne");
 });
 

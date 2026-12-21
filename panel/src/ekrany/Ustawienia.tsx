@@ -12,6 +12,7 @@ import { LogoDostawcow } from "../ustawienia/LogoDostawcow";
 import { KluczeWlasciciela, Konfiguracja } from "../ustawienia/Konfiguracja";
 import { Aktualizacja } from "../ustawienia/Aktualizacja";
 import { NowyKolektor } from "../ustawienia/NowyKolektor";
+import { UstawieniaAgenta } from "../ustawienia/UstawieniaAgenta";
 
 /* ── USTAWIENIA ─────────────────────────────────────────────────────────────
    Za zębatką, bo zmienia się tu rzadko — cel biura z §7: praca na górnym
@@ -26,6 +27,7 @@ import { NowyKolektor } from "../ustawienia/NowyKolektor";
      Ludzie i urządzenia  — twoje hasło; konta i nowy kolektor, bo to ta sama
                             chwila w firmie
      Obsługa klienta      — tagi, zwroty, Allegro, Copilot
+     Agent                — kto odpowiada, granice, styl i lekcje agenta
      Serwer               — wersja, automat, kopie; na dnie klucze instalatora
 
    Kosztuje to jedno kliknięcie więcej niż zwój (dekalog pkt 2). Płaci się
@@ -43,20 +45,21 @@ import { NowyKolektor } from "../ustawienia/NowyKolektor";
    BEZ KARTY-NAGŁÓWKA: słowo „Ustawienia" mówi już menu „Więcej". Tytuł
    ekranu stoi nad listą grup, a treść zaczyna się na wysokości paska. */
 
-type IdGrupy = "firma" | "magazyn" | "ludzie" | "obsluga" | "serwer";
+type IdGrupy = "firma" | "magazyn" | "ludzie" | "obsluga" | "agent" | "serwer";
 
 const GRUPY: Array<{ id: IdGrupy; nazwa: string; opis: string; admin?: true }> = [
   { id: "firma", nazwa: "Firma", opis: "Protokoły i logo dostawców" },
   { id: "magazyn", nazwa: "Magazyn", opis: "Strefa złota, magazyny, dokumenty, zdjęcia" },
   { id: "ludzie", nazwa: "Ludzie i urządzenia", opis: "Twoje hasło, konta, sesje, nowy kolektor" },
   { id: "obsluga", nazwa: "Obsługa klienta", opis: "Tagi, zwroty, Allegro, Copilot" },
+  { id: "agent", nazwa: "Agent", opis: "Kto odpowiada, granice, styl, czego się nauczył" },
   { id: "serwer", nazwa: "Serwer", opis: "Wersja, automat, kopie, zaawansowane", admin: true },
 ];
 
 /** Karta z głębokiego linku → grupa, w której stoi. */
 const GRUPA_KARTY: Record<string, IdGrupy> = {
   firma: "firma", logo: "firma", strefa: "magazyn", haslo: "ludzie", konta: "ludzie", kolektor: "ludzie",
-  tagi: "obsluga", konfiguracja: "serwer", aktualizacja: "serwer",
+  tagi: "obsluga", agent: "agent", konfiguracja: "serwer", aktualizacja: "serwer",
 };
 
 export function Ustawienia() {
@@ -124,6 +127,9 @@ export function Ustawienia() {
             }} />
           <KluczeWlasciciela admin={admin} grupy={["zwroty", "allegro", "copilot", "sfera"]} />
         </>}
+        {/* Ekran agenta widzi każde biuro: tryby tłumaczą, czemu automat
+            zrobił to, co zrobił. Zmienia administrator. */}
+        {grupa === "agent" && <UstawieniaAgenta admin={admin} />}
         {grupa === "serwer" && <>
           <Aktualizacja admin={admin} />
           <KluczeWlasciciela admin={admin} grupy={["serwer"]} />

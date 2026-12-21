@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { EnvFileResult } from "../env-file.js";
 import { parseEnvFile } from "../env-file.js";
 import {
-  BladZmiany, bladWartosci, doPliku, konfiguracjaZmienionaPo, scalPlik, sprawdzKandydata, zmienKlucz,
+  BladZmiany, bladWartosci, doPliku, konfiguracjaZmienionaPo, scalPlik, sprawdzKandydata, zmienKlucz, zmienKlucze,
 } from "./konfiguracja-zapis.js";
 import { podNssm } from "./restart.js";
 
@@ -156,4 +156,32 @@ test("worker widzi zmianę konfiguracji młodszą niż jego start", () => {
   assert.equal(konfiguracjaZmienionaPo("2026-09-24T10:00:00.000Z", d), false, "starsza niż start");
   d.prepare("INSERT INTO events VALUES ('konfiguracja_zmieniona', '2026-09-24T10:05:00.000Z')").run();
   assert.equal(konfiguracjaZmienionaPo("2026-09-24T10:00:00.000Z", d), true);
+});
+
+test("zmienKlucze: kilka kluczy, jedna próba startu, wynik na klucz", async () => {
+  /* Ekran „Agent" zapisuje tryby, progi i styl razem: jeden restart. */
+  const { env, plik } = instalacja();
+  let prob = 0;
+  const w = await zmienKlucze(env, [
+    { klucz: "AGENT_TRYBY", wartosc: "RETURN=ty" },
+    { klucz: "WERDYKT_SUFIT_ZL", wartosc: "250" },
+  ], async () => { prob++; return null; });
+  assert.equal(prob, 1);
+  assert.deepEqual(w.map((x) => x.klucz), ["AGENT_TRYBY", "WERDYKT_SUFIT_ZL"]);
+  const p = parseEnvFile(fs.readFileSync(plik, "utf8"));
+  assert.equal(p.AGENT_TRYBY, "RETURN=ty");
+  assert.equal(p.WERDYKT_SUFIT_ZL, "250");
+});
+
+test("zmienKlucze: jeden zły klucz zatrzymuje całość, plik bez zmian", async () => {
+  const { env, plik } = instalacja();
+  await assert.rejects(() => zmienKlucze(env, [
+    { klucz: "AGENT_TRYBY", wartosc: "RETURN=ty" },
+    { klucz: "WERDYKT_SUFIT_ZL", wartosc: "dużo" },
+  ], async () => null), /liczbę/);
+  await assert.rejects(() => zmienKlucze(env, [
+    { klucz: "AGENT_TRYBY", wartosc: "RETURN=ty" }, { klucz: "AGENT_TRYBY", wartosc: null },
+  ], async () => null), /dwa razy/);
+  await assert.rejects(() => zmienKlucze(env, [], async () => null), /Nie ma czego/);
+  assert.equal(fs.readFileSync(plik, "utf8"), PLIK);
 });
