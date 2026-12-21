@@ -696,6 +696,7 @@ export function Skrzynka() {
       copilot={{
         stan: copilot.data,
         szkic: rozmowa.data?.szkicCopilota ?? null,
+        rozmowaId: rozmowa.data?.rozmowa.id,
         /* Nieświeży = klient dopisał po tym, jak model czytał wątek. Porównanie
            po identyfikatorze ostatniej wiadomości KLIENTA, tak jak przy wysyłce. */
         nieswiezy: (rozmowa.data?.szkicCopilota?.messageId ?? null) !== ostatniaDoSzkicu,

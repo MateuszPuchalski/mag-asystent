@@ -44,7 +44,9 @@ describe("blok oferty przy rozmowie", () => {
   /* Numer jest ZAWSZE, bo mamy go z wiadomości — czekamy tylko na tytuł. */
   it("bez snapshotu mówi WPROST, że tytuł dopiero przyjedzie", () => {
     render(<OfertaRozmowy oferta={dane(null)} />);
-    expect(screen.getByText("12096815384")).toBeInTheDocument();
+    /* Numer oferty stoi w dymku nagłówka, nie w treści bloku. */
+    expect(screen.queryByText("12096815384")).toBeNull();
+    expect(screen.getByTitle("Oferta 12096815384")).toBeInTheDocument();
     expect(screen.getByText(/Tytułu oferty jeszcze nie pobrano/)).toBeInTheDocument();
   });
 

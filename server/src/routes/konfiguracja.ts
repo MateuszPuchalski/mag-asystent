@@ -9,7 +9,7 @@ import {
 import { decyzjaTeraz, ustawieniaAuto } from "../services/aktualizacja-auto.js";
 import { WERSJA } from "../wersja.js";
 import { logEvent } from "../services/events.js";
-import { BladZmiany, zmienKlucz } from "../services/konfiguracja-zapis.js";
+import { BladZmiany, zmienKlucz, zmienKlucze } from "../services/konfiguracja-zapis.js";
 import { zaplanujRestart } from "../services/restart.js";
 
 /* ── Konfiguracja serwera w panelu ─────────────────────────────────
@@ -65,6 +65,35 @@ export async function konfiguracjaRoutes(app: FastifyInstance) {
         const w = await zmienKlucz(envFile, klucz, wartosc);
         logEvent("konfiguracja_zmieniona", s.user.name, null, w);
         return { ok: true, klucz, restart: zaplanujRestart() };
+      } catch (e) {
+        if (e instanceof BladZmiany) return reply.code(e.kod).send({ error: e.message });
+        throw e;
+      }
+    },
+  );
+
+  /* ── Kilka kluczy naraz ───────────────────────────────────────
+     Dla ekranu „Agent": tryby, progi i styl zapisuje się razem, bo każdy
+     zapis to restart. Te same sprawdzenia co przy jednym kluczu, jedna próba
+     startu na całość i wpis w dzienniku na każdy klucz. */
+  app.post<{ Body: { zmiany?: Array<{ klucz?: unknown; wartosc?: unknown }> } }>(
+    "/api/biuro/konfiguracja/zbiorczo",
+    async (req, reply) => {
+      const s = sesjaZadania();
+      if (!s) return reply.code(401).send({ error: "Brak sesji — zaloguj się" });
+      const a = autoryzuj(s.user, "konfiguracja_serwera");
+      if (!a.ok) return reply.code(403).send({ error: a.powod });
+
+      const surowe = Array.isArray(req.body?.zmiany) ? req.body.zmiany : [];
+      if (surowe.some((z) => typeof z?.klucz !== "string"
+        || (z.wartosc !== null && typeof z.wartosc !== "string"))) {
+        return reply.code(400).send({ error: "Każda zmiana to klucz i wartość albo null." });
+      }
+      const zmiany = surowe as Array<{ klucz: string; wartosc: string | null }>;
+      try {
+        const wyniki = await zmienKlucze(envFile, zmiany);
+        for (const w of wyniki) logEvent("konfiguracja_zmieniona", s.user.name, null, w);
+        return { ok: true, klucze: wyniki.map((w) => w.klucz), restart: zaplanujRestart() };
       } catch (e) {
         if (e instanceof BladZmiany) return reply.code(e.kod).send({ error: e.message });
         throw e;

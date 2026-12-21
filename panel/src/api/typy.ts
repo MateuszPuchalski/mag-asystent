@@ -666,6 +666,11 @@ export type SzkicCopilota = {
   przez: string;
   ocena: OcenaSzkicu | null;
   /**
+   * Czego agent potrzebuje, żeby być pewnym odpowiedzi: dana i kto ją ma.
+   * Brak pola przy serwerze sprzed tej listy, pusta lista przy pewnym szkicu.
+   */
+  potrzebne?: string[];
+  /**
    * SKĄD MODEL TO WIE — rachunek za tekst, który agent zaraz wyśle.
    *
    * Model może użyć własnej wiedzy pod jednym warunkiem właściciela:

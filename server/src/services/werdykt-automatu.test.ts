@@ -7,7 +7,7 @@ import { wydajWerdykt } from "./reklamacja-werdykt.js";
 import { szczegolReklamacji } from "./reklamacje.js";
 import {
   NISKA_KWOTA_GROSZE, REGULY_WERSJA, SUFIT_GROSZE, ZNANA_WADA_UZNANYCH,
-  propozycjaZFaktow, pomylkaPotwierdzona, zgodnoscAutomatu,
+  propozycjaZFaktow, pomylkaPotwierdzona, wersjaRegul, zgodnoscAutomatu,
 } from "./werdykt-automatu.js";
 
 /* Ten plik pilnuje trzech rzeczy: automat w cieniu nigdy nie odmawia, każde
@@ -156,4 +156,16 @@ test("pomiar: werdykt człowieka wobec propozycji z chwili decyzji, osobno dla k
     { kryterium: null, spraw: 1, zgodnych: 0, uznanychInaczej: 1, odrzuconych: 0 },
   ]);
   assert.deepEqual(zgodnoscAutomatu(d, "2999-01-01T00:00:00Z"), []);
+});
+
+test("progi ustawia właściciel, a inny próg to inna wersja reguł", () => {
+  /* Pomiar nie może mieszać propozycji sprzed zmiany progu i po niej. */
+  const progi = { sufitGrosze: 200_00, niskaKwotaGrosze: 80_00, znanaWadaUznanych: 2 };
+  const p = propozycjaZFaktow(fakty({ kwota: 80_00 }), false, progi);
+  assert.equal(p.kryterium, "niska_kwota");
+  assert.equal(p.wersja, "r1:8000/20000/2");
+  assert.match(propozycjaZFaktow(fakty({ kwota: 200_01 }), false, progi).powod, /progu/);
+  assert.equal(propozycjaZFaktow(fakty({ uznanych: 2 }), false, progi).kryterium, "znana_wada");
+  assert.equal(wersjaRegul({ sufitGrosze: SUFIT_GROSZE, niskaKwotaGrosze: NISKA_KWOTA_GROSZE,
+    znanaWadaUznanych: ZNANA_WADA_UZNANYCH }), REGULY_WERSJA);
 });

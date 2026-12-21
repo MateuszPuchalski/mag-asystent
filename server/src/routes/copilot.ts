@@ -18,12 +18,13 @@ import {
   BladOdpowiedziCopilota, BladPrzeciazeniaCopilota,
 } from "../adapters/copilot.js";
 import { ROLE_BIUROWE } from "../services/users.js";
+import { BladUwagi, zapiszUwage } from "../services/uwagi-agenta.js";
 
 /* ── Trasy Copilota (§14, etap F) ────────────────────────────────────────────
-   PIĘĆ TRAS ZAPISU i to jest umowa pilnowana testem: partia klasyfikacji,
+   SZEŚĆ TRAS ZAPISU i to jest umowa pilnowana testem: partia klasyfikacji,
    etykieta człowieka o jej kategorii (do 22 września 2026 werdykt
-   „trafna/nietrafna"), szkic odpowiedzi (0.231.0), werdykt o szkicu
-   i dopytanie. Werdykty wyglądają na drobiazg, a bez nich nie da się
+   „trafna/nietrafna"), szkic odpowiedzi (0.231.0), werdykt o szkicu,
+   dopytanie i uwaga dla agenta. Werdykty wyglądają na drobiazg, a bez nich nie da się
    policzyć, CZY Copilot jest dobry — czyli nie da się podjąć decyzji
    „zejdź na tańszy model", dla której cały pomiar powstał.
 
@@ -270,6 +271,21 @@ export async function copilotRoutes(app: FastifyInstance) {
         return ocenSzkic(Number(req.params.id), req.body?.ocena ?? "", kto());
       } catch (e) {
         return reply.code(400).send({ error: (e as Error).message });
+      }
+    });
+
+  /* UWAGA DLA AGENTA: co w szkicu było nie tak i dlaczego. Ocena wyżej mówi
+     CZY szkic się nadał; ta mówi, czego agent ma się nauczyć, i wraca do
+     kolejnych szkiców kategorii jako lekcja (`services/uwagi-agenta.ts`). */
+  app.post<{ Params: { id: string }; Body: { tagi?: unknown; komentarz?: unknown } }>(
+    "/api/obsluga/copilot/szkic/:id/uwaga", async (req, reply) => {
+      const nie = odmowa(reply);
+      if (nie) return nie;
+      try {
+        return { uwaga: zapiszUwage(db(), Number(req.params.id), req.body ?? {}, kto()) };
+      } catch (e) {
+        if (e instanceof BladUwagi) return reply.code(400).send({ error: e.message });
+        throw e;
       }
     });
 }

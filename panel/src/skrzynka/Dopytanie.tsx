@@ -185,6 +185,8 @@ export function Dopytanie(p: {
   /** Pliki idą surowe; base64 i miniaturę robi ekran, bo ten katalog jest czysty. */
   onPytaj: (pytanie: string, pliki: File[]) => void;
   limitZnakow: number;
+  /** Cichy odnośnik w rzędzie pod szkicem, zamiast bloku w ramce. */
+  cicha?: boolean;
 }) {
   const [tekst, setTekst] = React.useState("");
   const zaDlugie = tekst.length > p.limitZnakow;
@@ -236,18 +238,23 @@ export function Dopytanie(p: {
     poprawki.find((v) => v.zrodlo === "wymiana" && v.wymianaId === id) ?? null;
 
   /* PODPIS MÓWI, CO JEST W ŚRODKU, gdy blok jest zamknięty: ile wymian
-     i ile z nich poprawiło szkic. Bez wymian mówi, co da się tu zrobić. */
+     i ile z nich poprawiło szkic. Bez wymian mówi, KIEDY tu sięgać.
+     Właściciel: dopytanie to sygnał, że automat nie zrozumiał klienta,
+     więc napis nazywa wyjątek, a nie zaprasza do rozmowy przy każdym szkicu.
+     W cichym rzędzie pod szkicem podpisu bez wymian nie ma wcale: rząd
+     dzieli szerokość ze „Skąd to wiem” i łamał się na dwie linie. */
   const podpis = p.wymiany.length > 0
     ? [ile(p.wymiany.length, "wymiana", "wymiany", "wymian"),
       poprawki.length > 0 ? ile(poprawki.length, "poprawka", "poprawki", "poprawek") : ""]
       .filter(Boolean).join(" · ")
-    : "poprawi szkic albo odpowie";
+    : p.cicha ? "" : "gdy szkic minął się z pytaniem";
 
   return <Zwijka
     tytul="Dopytaj Copilota"
     Ikona={MessageCircleQuestion}
-    podpis={podpis}
+    podpis={podpis || undefined}
     domyslnieOtwarte={p.wymiany.length > 0}
+    cicha={p.cicha}
   >
     {p.wymiany.length > 0 && <ul className="divide-y divide-slate-100" aria-label="Wymiany z Copilotem">
       {p.wymiany.map((w) => {

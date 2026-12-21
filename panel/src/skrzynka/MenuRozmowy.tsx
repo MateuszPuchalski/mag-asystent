@@ -56,7 +56,7 @@ export function MenuRozmowy({ children }: { children: React.ReactNode }) {
 /** Jeden wiersz menu: podpis po lewej, treść po prawej — ten sam rytm w każdym. */
 export function WierszMenu({ etykieta, children }: { etykieta: string; children: React.ReactNode }) {
   return <div className="flex flex-col gap-1">
-    <span className="text-podpis font-bold uppercase tracking-wide text-slate-600">{etykieta}</span>
+    <span className="text-podpis font-bold text-slate-600">{etykieta}</span>
     <div className="flex flex-wrap items-center gap-2">{children}</div>
   </div>;
 }

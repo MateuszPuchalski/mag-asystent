@@ -32,13 +32,11 @@ function Sterowany({ start = "" }: { start?: string }) {
   return <Edytor {...props} szkic={szkic} onZmiana={setSzkic} komentarz={notatka} onKomentarz={setNotatka} />;
 }
 
-const zakladka = () => screen.queryByRole("button", { name: "Odpowiedź do klienta" });
 const pasek = () => screen.queryByRole("group", { name: "Działania odpowiedzi" });
 
 describe("pusty edytor to jedna linijka", () => {
   it("pusty: jeden rząd z martwym „Wyślij”, bez zakładek i pływającego paska", () => {
     render(<Sterowany />);
-    expect(zakladka()).toBeNull();
     expect(pasek()).toBeNull();
     expect(screen.getByRole("button", { name: /Wyślij do klienta/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Notatka wewnętrzna" })).toBeInTheDocument();
@@ -54,13 +52,12 @@ describe("pusty edytor to jedna linijka", () => {
     expect(screen.getByLabelText("Szkic odpowiedzi")).toBe(pole);
     expect(document.activeElement).toBe(pole);
     expect(pole).toHaveValue("Dzień dobry");
-    expect(zakladka()).toBeInTheDocument();
     expect(pasek()).toBeInTheDocument();
   });
 
   it("szkic zespołu na starcie otwiera edytor rozwinięty", () => {
     render(<Sterowany start="Szkic kolegi" />);
-    expect(zakladka()).toBeInTheDocument();
+    expect(pasek()).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Wyślij do klienta/ })).toBeEnabled();
   });
 
@@ -77,7 +74,7 @@ describe("pusty edytor to jedna linijka", () => {
     /* Recenzja: zwinięty rząd nie rysował `ZalacznikiWysylki`, więc
        odmowa serwera przy pustym polu kończyła się ciszą. */
     render(<Edytor {...props} szkic="" onZmiana={() => {}} bladZalacznika="Plik ma więcej niż 4 MB" />);
-    expect(zakladka()).toBeInTheDocument();
+    expect(pasek()).toBeInTheDocument();
     expect(screen.getByText("Plik ma więcej niż 4 MB")).toBeInTheDocument();
   });
 
@@ -99,9 +96,11 @@ describe("pusty edytor to jedna linijka", () => {
     expect(screen.getByText(/o 3 za dużo/)).toBeInTheDocument();
   });
 
-  it("licznik mówi pełną liczbą przy suficie skrzynki: „5 / 2000”", () => {
-    render(<Edytor {...props} szkic="Dzień" onZmiana={() => {}} />);
-    expect(screen.getByText("5 / 2000")).toBeInTheDocument();
+  it("licznik staje dopiero przy progu i mówi pełną liczbą: „1600 / 2000”", () => {
+    const { rerender } = render(<Edytor {...props} szkic="Dzień" onZmiana={() => {}} />);
+    expect(screen.queryByText(/\/ 2000/)).toBeNull();
+    rerender(<Edytor {...props} szkic={"x".repeat(1600)} onZmiana={() => {}} />);
+    expect(screen.getByText("1600 / 2000")).toBeInTheDocument();
   });
 
   it("podpis nad dymkiem mówi, że szkic widzi zespół, a zwinięty rząd go nie ma", () => {

@@ -17,7 +17,7 @@ delete process.env.COPILOT_MODE;
 
 /* ── Trasy Copilota (etap F) — trzy umowy ───────────────────────────────────
    1. Bramka roli na KAŻDEJ trasie, także na odczycie; 401 przed 403.
-   2. Otwarcie ekranu niczego nie zapisuje, a tras zapisu jest SIEDEM.
+   2. Otwarcie ekranu niczego nie zapisuje, a tras zapisu jest SZEŚĆ.
    3. Wyłączony Copilot odmawia zdaniem, nie wywrotką — i nie wychodzi do sieci.
 */
 
@@ -34,7 +34,7 @@ before(async () => {
 
 beforeEach(() => {
   const d = db();
-  for (const t of ["decyzja_klasyfikacji", "szkic_copilota", "copilot_wywolanie", "message", "conversation",
+  for (const t of ["uwaga_agenta", "decyzja_klasyfikacji", "szkic_copilota", "copilot_wywolanie", "message", "conversation",
     "events", "device_session", "app_user"]) {
     d.prepare(`DELETE FROM ${t}`).run();
   }
@@ -69,6 +69,8 @@ const TRASY = () => [
   { method: "POST" as const, url: "/api/obsluga/copilot/szkic", payload: { rozmowaId: rozmowa } },
   { method: "POST" as const, url: `/api/obsluga/copilot/szkic/${rozmowa}/ocena`,
     payload: { ocena: "wstawiony" } },
+  { method: "POST" as const, url: `/api/obsluga/copilot/szkic/${rozmowa}/uwaga`,
+    payload: { tagi: ["okazja"] } },
 ];
 
 test("bez sesji żadna trasa Copilota nie odpowiada danymi", async () => {
@@ -87,7 +89,7 @@ test("hala nie widzi Copilota — bramka stoi też na odczycie", async () => {
   }
 });
 
-/* ── Umowa: PIĘĆ tras zapisu ─────────────────────────────────────────────
+/* ── Umowa: SZEŚĆ tras zapisu ─────────────────────────────────────────────
    Licznik jest umową, jak przy zwrotach. Każdy nowy zapis podnosi liczbę
    i dostaje zdanie uzasadnienia.
 
@@ -112,13 +114,17 @@ test("hala nie widzi Copilota — bramka stoi też na odczycie", async () => {
    nie ma sit szkicu, więc wspólna trasa z trzecią musiałaby wybrać jedno
    zachowanie dla dwóch różnych rzeczy.
 
+   SZÓSTA to uwaga dla agenta: CO w szkicu było nie tak (pominięta okazja do
+   sprzedaży, fakty, ton) z jednym zdaniem. Czwarta mówi, czy szkic się
+   nadał; ta mówi dlaczego i wraca do kolejnych szkiców jako lekcja.
+
    Szkic nie zapisuje niczego poza sobą: ani danych maszyny, ani par części.
    Dlatego nie ma tras na ich los. */
-test("Copilot ma PIĘĆ tras zapisu", async () => {
+test("Copilot ma SZEŚĆ tras zapisu", async () => {
   const zrodlo = fs.readFileSync(new URL("./copilot.ts", import.meta.url), "utf8");
   const posty = zrodlo.match(/app\.post[<(]/g) ?? [];
-  assert.equal(posty.length, 5, `tras POST jest ${posty.length}, a umowa mówi o pięciu`);
-  for (const slowo of ["klasyfikacja", "korekta", "ocena", "szkic", "pytanie"]) {
+  assert.equal(posty.length, 6, `tras POST jest ${posty.length}, a umowa mówi o sześciu`);
+  for (const slowo of ["klasyfikacja", "korekta", "ocena", "szkic", "pytanie", "uwaga"]) {
     assert.equal(zrodlo.includes(slowo), true, `brak trasy ${slowo}`);
   }
   for (const nie of ["/:id/dane", "/pasowanie", "pasowania/:nr"]) {
@@ -268,4 +274,19 @@ test("poprawka spoza słownika nazywa dozwolone kategorie", async () => {
   });
   assert.equal(r.statusCode, 400);
   assert.match(r.json<{ error: string }>().error, /PRODUCT_COMPATIBILITY/);
+});
+
+test("uwaga dla agenta zapisuje znaczniki i komentarz, a pusta odpada", async () => {
+  const b = login("biuro", "Ala");
+  const url = `/api/obsluga/copilot/szkic/${rozmowa}/uwaga`;
+  const pusta = await app.inject({ method: "POST", url, headers: b.naglowki, payload: { tagi: [] } });
+  assert.equal(pusta.statusCode, 400);
+  const zly = await app.inject({ method: "POST", url, headers: b.naglowki, payload: { tagi: ["cena"] } });
+  assert.equal(zly.statusCode, 400);
+  const r = await app.inject({ method: "POST", url, headers: b.naglowki,
+    payload: { tagi: ["ton", "okazja"], komentarz: "  mógł dodać   pasek na zapas " } });
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(r.json<{ uwaga: { tagi: string[]; komentarz: string } }>().uwaga.tagi, ["okazja", "ton"]);
+  const w = db().prepare("SELECT komentarz FROM uwaga_agenta").all() as Array<{ komentarz: string }>;
+  assert.deepEqual(w.map((x) => x.komentarz), ["mógł dodać pasek na zapas"]);
 });

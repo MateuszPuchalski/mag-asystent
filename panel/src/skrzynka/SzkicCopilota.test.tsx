@@ -55,9 +55,11 @@ describe("Szkic Copilota w edytorze", () => {
     const { unmount: odmontuj } = edytor(wylaczony);
     expect(screen.queryByText(/COPILOT_MODE=anthropic/)).toBeNull();
     odmontuj();
+    /* Rozwinięty też go nie niesie: jedna linia nad polem łamała się przez
+       nie na trzy, a agent i tak nie zmieni ustawień serwera. */
     edytor(wylaczony, { szkic: "Dzień dobry" });
     expect(screen.queryByRole("button", { name: /Ułóż odpowiedź/ })).toBeNull();
-    expect(screen.getByText(/COPILOT_MODE=anthropic/)).toBeInTheDocument();
+    expect(screen.queryByText(/COPILOT_MODE=anthropic/)).toBeNull();
   });
 
   it("w trakcie układania przycisk jest nieaktywny i mówi, co robi", () => {
@@ -98,17 +100,17 @@ describe("Szkic Copilota w edytorze", () => {
     const z = szkic({ twierdzenia: tw });
     const { rerender } = edytor(copilot({ szkic: z, wPolu: true, maSzkicAgenta: true }), { szkic: z.tresc });
     const wyslij = screen.getByRole("button", { name: /Wyślij bez zmian/ });
-    expect(wyslij).toHaveTextContent("1 do sprawdzenia");
     expect(wyslij).toBeEnabled();
     const lista = screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" });
     expect(lista).toHaveTextContent("Nóż pasuje do WYZ18H");
     expect(lista).not.toHaveTextContent("Mamy 3 sztuki");
 
-    /* Poprawiony tekst to już praca agenta — tarcie znika. */
+    /* Poprawiony tekst to już praca agenta — tarcie na przycisku znika, ale
+       lista zostaje: jedno poprawione zdanie nie sprawdza pozostałych. */
     rerender(<Edytor {...props} szkic={`${z.tresc} Pozdrawiamy.`}
       copilot={copilot({ szkic: z, wPolu: true, maSzkicAgenta: true })} />);
     expect(screen.getByRole("button", { name: /Wyślij do klienta/ })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Do sprawdzenia przed wysłaniem" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" })).toHaveTextContent("WYZ18H");
   });
 
   it("szkic oparty wyłącznie na naszej bazie idzie bez tarcia", () => {
@@ -152,6 +154,9 @@ describe("Szkic Copilota w edytorze", () => {
         copilot={copilot({ szkic: szkic(), wPolu: t !== "", maSzkicAgenta: t !== "" })} />;
     }
     render(<Pole />);
+    /* Nietknięty szkic zdejmuje „Odrzuć szkic”; czyszczenie staje po zmianie. */
+    expect(screen.queryByRole("button", { name: /Wyczyść wszystko/ })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Szkic odpowiedzi"), "!");
     await userEvent.click(screen.getByRole("button", { name: /Wyczyść wszystko/ }));
     expect(screen.getByTestId("szkic-copilota-tresc").closest("details")).not.toHaveAttribute("open");
     expect(screen.getByRole("button", { name: "Wstaw do odpowiedzi" })).toBeInTheDocument();
@@ -186,9 +191,9 @@ describe("Szkic Copilota w edytorze", () => {
   it("uwagi modelu zostają przy przyjętym tekście i znikają z nim", () => {
     const z = szkic({ ocena: "wstawiony", zastrzezenia: ["brak dowodu na dopasowanie do LS 46-450"] });
     const { rerender } = edytor(copilot({ szkic: z }), { szkic: "Dzień dobry, pasuje." });
-    expect(screen.getByLabelText("Czego model nie znalazł w faktach")).toHaveTextContent("LS 46-450");
+    expect(screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" })).toHaveTextContent("LS 46-450");
     rerender(<Edytor {...props} szkic="" copilot={copilot({ szkic: z })} />);
-    expect(screen.queryByLabelText("Czego model nie znalazł w faktach")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Do sprawdzenia przed wysłaniem" })).toBeNull();
   });
 
   /* ── „Ułóż" tylko przy braku albo starości szkicu ────────────────────────
@@ -234,7 +239,7 @@ describe("Szkic Copilota w edytorze", () => {
 
   it("zastrzeżenia modelu stoją nad treścią, a nieświeżość jest nazwana", () => {
     edytor(copilot({ szkic: szkic({ zastrzezenia: ["brak dowodu na dopasowanie do LS 46-450"] }), nieswiezy: true }));
-    expect(screen.getByLabelText("Czego model nie znalazł w faktach")).toHaveTextContent("brak dowodu");
+    expect(screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" })).toHaveTextContent("brak dowodu");
     expect(screen.getByText(/powstał przed nową wiadomością klienta/)).toBeInTheDocument();
   });
 
@@ -298,7 +303,7 @@ describe("wersja z dopytania w polu", () => {
     const lista = screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" });
     expect(lista).toHaveTextContent("Druga wersja to W09-0212");
     expect(lista).not.toHaveTextContent("WYZ18H");
-    expect(screen.getByLabelText("Czego model nie znalazł w faktach")).toHaveTextContent("brak numeru seryjnego");
+    expect(screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" })).toHaveTextContent("brak numeru seryjnego");
     /* Pierwszy rachunek to karta pod polem; drugi stoi przy wersji w dopytaniu. */
     expect(screen.getAllByLabelText("Twierdzenia szkicu ze źródłem")[0])
       .toHaveTextContent("Druga wersja to W09-0212");
@@ -311,14 +316,14 @@ describe("wersja z dopytania w polu", () => {
     const lista = screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" });
     expect(lista).toHaveTextContent("WYZ18H");
     expect(lista).not.toHaveTextContent("W09-0212");
-    expect(screen.getByLabelText("Czego model nie znalazł w faktach")).toHaveTextContent("brak tabliczki");
+    expect(screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" })).toHaveTextContent("brak tabliczki");
   });
 
   it("poprawka ręczna znosi tarcie, a rachunek zostaje przy najnowszej wersji", () => {
     const tekst = `${PO} Pozdrawiamy.`;
     edytor(copilot({ szkic: z, wPolu: true, maSzkicAgenta: true, dopytanie: dopytanie(tekst) }), { szkic: tekst });
     expect(screen.getByRole("button", { name: /Wyślij do klienta/ })).toBeInTheDocument();
-    expect(screen.getByLabelText("Czego model nie znalazł w faktach")).toHaveTextContent("brak numeru seryjnego");
+    expect(screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" })).toHaveTextContent("brak numeru seryjnego");
   });
 });
 

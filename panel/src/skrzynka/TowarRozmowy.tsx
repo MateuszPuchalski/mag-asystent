@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Check, Database, PackageSearch, X as Krzyzyk } from "lucide-react";
-import { NaglowekSekcji } from "../ui";
-import type { DopasowanieKartoteki, KartaTowaru, OfertaRozmowy } from "../api/typy";
+import { NaglowekSekcji, ile } from "../ui";
+import type { CenaPoziomu, DopasowanieKartoteki, KartaTowaru, OfertaRozmowy } from "../api/typy";
 import { useKartaTowaru, useWskazKartoteke } from "../api/rozmowy";
 import { BrakPolaczenia } from "../api/klient";
 import { Wyszukiwarka, type Towar as TowarZWyszukiwarki } from "../wyszukiwarka";
@@ -10,6 +10,8 @@ import { PrzyciskTowaru } from "../towar/Szuflada";
 import { dlugi } from "./DlugiTekst";
 import { ODNOSNIK_CICHY } from "./odnosniki";
 import { CenyKartoteki } from "./OsCenKartoteki";
+import { polozenieOferty as polozenie } from "./cenyNaOsi";
+import { zapamietaj, zapamietane } from "./Zwijka";
 
 /* Ceny kartoteki mieszkają w `OsCenKartoteki.tsx` i `cenyNaOsi.ts`. Stąd idą
    dalej pod starymi nazwami, bo testy tego pliku importują je właśnie stąd. */
@@ -38,12 +40,9 @@ export { grupujCeny, polozenieOferty } from "./cenyNaOsi";
  * z Subiekta, a podpis przy kartotece mówi, czy stoi za nią SKU z Allegro,
  * czy decyzja człowieka.
  */
-export function TowarRozmowy({ oferta, rozmowaId, skuPozycji = null }: {
+export function TowarRozmowy({ oferta, rozmowaId }: {
   oferta: OfertaRozmowy;
   rozmowaId: number;
-  /** SKU pozycji zamówienia tej oferty. Serwer bez treści oferty dopasowuje
-   *  kartotekę właśnie po nim i pisze to samo zdanie „SKU oferty „X"". */
-  skuPozycji?: string | null;
 }) {
   const [szukam, setSzukam] = useState(false);
   const zapisz = useWskazKartoteke();
@@ -79,10 +78,10 @@ export function TowarRozmowy({ oferta, rozmowaId, skuPozycji = null }: {
           sekcje tej samej rangi miały trzy różne kształty, więc nie było jak
           odczytać, że stoją na jednym poziomie. */}
       <NaglowekSekcji ikona={<Database size={13} />}>Subiekt GT</NaglowekSekcji>
-      {/* Puste `sku` w pamięci znaczy „wskazał człowiek". Zdanie pisze serwer,
-          a panel skraca je tylko przy powiązaniu po SKU (`zrodloKartoteki`). */}
-      {potwierdzona !== null && <span className="text-podpis text-slate-500" title={k.zrodlo}>
-        {zrodloKartoteki(k, oferta.pobrana?.sku ?? skuPozycji)}</span>}
+      {/* Zdanie pisze serwer. Powiązanie po SKU to norma i podpisu nie ma
+          (`zrodloKartoteki`); wskazanie człowieka i ostrzeżenia stoją. */}
+      {potwierdzona !== null && zrodloKartoteki(k) !== null && <span className="text-podpis text-slate-500" title={k.zrodlo}>
+        {zrodloKartoteki(k)}</span>}
       {/* Powiązanie po sygnaturze nie ma czego zdjąć — wróciłoby przy
           następnym odczycie; właściwym ruchem jest wskazanie INNEJ kartoteki.
           Zdjąć da się WSKAZANIE człowieka (kasuje pamięć). */}
@@ -123,7 +122,7 @@ export function TowarRozmowy({ oferta, rozmowaId, skuPozycji = null }: {
                 odpowiedzi na najczęstsze pytania. Przy 1366 px wchodzi wtedy
                 do pierwszego kadru, a ceny i tak mają swoją oś niżej. */}
             <OpisKartoteki desc={karta.data.desc} />
-            <CenyKartoteki ceny={karta.data.ceny ?? []} ramka={false}
+            <CenyZwiniete ceny={karta.data.ceny ?? []}
               oferta={oferta.pobrana?.cenaGrosze != null
                 ? { grosze: oferta.pobrana.cenaGrosze, waluta: oferta.pobrana.waluta ?? "PLN" } : null} />
             {/* Wstawki do szkicu tu NIE MA — stoi w paśmie odpowiedzi nad
@@ -171,21 +170,17 @@ export function TowarRozmowy({ oferta, rozmowaId, skuPozycji = null }: {
 }
 
 /**
- * Podpis źródła kartoteki (§4.3).
+ * Podpis źródła kartoteki (§4.3) albo `null`, gdy powiązanie jest normą.
  *
- * BEZ DRUGIEGO SKU. Przy powiązaniu po sygnaturze serwer pisze „SKU oferty
- * „X"", a to samo X stoi w karcie zakupu, a przy zamówieniu także w paśmie
- * przy „Zamówił". Podpis
- * mówi wtedy samą regułę, a pełne zdanie zostaje w dymku. Zdanie z czymkolwiek
+ * NORMA NIE MA PODPISU. Właściciel: „usuń, co jest niepotrzebne”. Samo
+ * „SKU oferty „X"" mówi, że sygnatura oferty równa się symbolowi kartoteki,
+ * czyli to, co dzieje się przy prawie każdej rozmowie. Zdanie z czymkolwiek
  * więcej, np. z dopiskiem o zmienionej sygnaturze, stoi w całości, bo dopisek
- * jest ostrzeżeniem, a nie powtórzeniem. Nieznany kształt zdania też.
+ * jest ostrzeżeniem. Wskazanie człowieka i nieznany kształt zdania też stoją.
  */
-export function zrodloKartoteki(k: Pick<DopasowanieKartoteki, "pewnosc" | "zrodlo">,
-  sku: string | null | undefined): string {
-  const s = sku?.trim();
-  if (k.pewnosc !== "sku" || !s) return k.zrodlo;
-  const reszta = k.zrodlo.replace(s, "").replace(/[„”"]/g, "").trim();
-  return reszta === "SKU oferty" ? "SKU oferty = symbol kartoteki" : k.zrodlo;
+export function zrodloKartoteki(k: Pick<DopasowanieKartoteki, "pewnosc" | "zrodlo">): string | null {
+  if (k.pewnosc === "sku" && /^SKU oferty „[^„”"]*"$/.test(k.zrodlo.trim())) return null;
+  return k.zrodlo;
 }
 
 /**
@@ -271,7 +266,6 @@ function StanTowaru({ karta }: { karta: KartaTowaru }) {
         + (karta.zamienniki.obce.length ? ` (+${karta.zamienniki.obce.length} numery obce w opisie)` : "")
       : karta.zamienniki?.obce.length ? `brak naszych; ${karta.zamienniki.obce.length} numery obce w opisie` : "brak"],
   ];
-  const braki = pozostale.filter(([, w]) => w === "brak").map(([nazwa]) => (nazwa === "EAN" ? nazwa : nazwa.toLowerCase()));
   /* ── ODPOWIEDŹ WYCHODZI PRZED DANE ──────────────────────────────────────────
      Osiem wierszy stało w jednej wadze 12 px, a dwa z nich są odpowiedzią na
      pytanie, po które agent w ogóle otwiera tę kolumnę: CZY MAMY i GDZIE.
@@ -283,9 +277,9 @@ function StanTowaru({ karta }: { karta: KartaTowaru }) {
      obok, bo pytanie „gdzie" pada zaraz po „czy". `Stan` i `Rezerwacje`
      schodzą pod spód drobnym drukiem: one tę liczbę TŁUMACZĄ, nie zastępują.
 
-     Reszta zostaje w całości — §4.3 nie pozwala chować faktów — ale wartości
-     „brak" gasną. Brak identyfikatorów jest normą, a norma nie ma prawa
-     wyglądać jak ustalenie. */
+     Wartości stoją w całości, a braków nie ma wcale. Właściciel: „usuń, co
+     jest niepotrzebne”. Brak identyfikatorów jest normą, a linia „brak: …”
+     była zdaniem o normie, z którym agent nic nie robi. */
   /* ── LICZBA I PÓŁKA STOJĄ W PAŚMIE ────────────────────────────────────────
      Liczba i półka stoją w paśmie odpowiedzi nad zakładkami. Dwa razy to samo
      w jednej kolumnie to chaos. Tu stoi pasek: pasmo mówi „ile", pasek — ile z tego jest
@@ -310,7 +304,6 @@ function StanTowaru({ karta }: { karta: KartaTowaru }) {
           miejsca co wartości. Fakt „tego nie mamy" zostaje, znika obrys, który
           ważył jak ustalenie. Nazwy małą literą, bo to ciąg zdania, a „EAN"
           jest skrótem i zostaje wersalikami. */}
-      {braki.length > 0 && <p className="pt-0.5 text-podpis text-slate-500">brak: {braki.join(" · ")}</p>}
       {karta.magazyny.length > 0 && <p className="pt-0.5 text-podpis text-slate-500">
         Inne magazyny: {karta.magazyny.map((m) => `${m.kod} ${m.stan}`).join(" · ")}
       </p>}
@@ -335,5 +328,29 @@ export function PasekStanu({ stan, wolne, rezerwacje }: { stan: number; wolne: n
       <span className="bg-amber-500" style={{ width: `${proc(rezerwacje)}%` }} />
     </div>
     <span className="sr-only">{zdanie}</span>
+  </div>;
+}
+
+const KLUCZ_CEN = "wertis.skrzynka.ceny";
+
+/* ── CENY JEDNĄ LINIĄ, OŚ NA ŻĄDANIE ────────────────────────────────────────
+   Oś cen zajmowała pół kolumny przy każdej rozmowie, a o cenę klient pyta
+   rzadko. Zwinięta linia mówi najważniejsze: gdzie stoi oferta wobec
+   kartoteki. Całość otwiera jedno kliknięcie, a wybór pamięta stanowisko.
+   Oś montuje się dopiero po otwarciu, bo mierzy szerokość kolumny. */
+function CenyZwiniete({ ceny, oferta }: {
+  ceny: CenaPoziomu[];
+  oferta: { grosze: number; waluta: string } | null;
+}) {
+  const [otwarte, setOtwarte] = useState(() => zapamietane(KLUCZ_CEN) ?? false);
+  if (ceny.length === 0) return null;
+  const gdzie = oferta ? polozenie(ceny, oferta) : null;
+  const podpis = gdzie ? `oferta ${gdzie.krotko}` : ile(ceny.length, "poziom", "poziomy", "poziomów");
+  const przelacz = () => { setOtwarte(!otwarte); zapamietaj(KLUCZ_CEN, !otwarte); };
+  return <div>
+    <button type="button" aria-expanded={otwarte} onClick={przelacz}
+      className={`text-xs ${ODNOSNIK_CICHY}`}>
+      {otwarte ? "zwiń ceny z Subiekta" : `ceny z Subiekta · ${podpis}`}</button>
+    {otwarte && <div className="mt-1"><CenyKartoteki ceny={ceny} ramka={false} oferta={oferta} /></div>}
   </div>;
 }

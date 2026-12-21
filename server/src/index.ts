@@ -38,6 +38,7 @@ import { panelObslugiRoutes, problemPaneluObslugi, wersjaPaneluObslugi }
   from "./routes/panel-obslugi.js";
 import { skrzynkaRoutes } from "./routes/skrzynka.js";
 import { copilotRoutes } from "./routes/copilot.js";
+import { agentRoutes } from "./routes/agent.js";
 import { zwrotyRoutes } from "./routes/zwroty.js";
 import { reklamacjeRoutes } from "./routes/reklamacje.js";
 import { tagiRoutes } from "./routes/tagi.js";
@@ -563,6 +564,7 @@ export async function buildApp(opcje: {
   await app.register(panelObslugiRoutes);
   await app.register(skrzynkaRoutes);
   await app.register(copilotRoutes);
+  await app.register(agentRoutes);
   await app.register(zwrotyRoutes);
   await app.register(reklamacjeRoutes);
   await app.register(pomylkiRoutes);

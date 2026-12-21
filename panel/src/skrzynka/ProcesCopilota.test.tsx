@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { ProcesCopilota } from "./ProcesCopilota";
+import { ProcesCopilota, SprawdzPrzedWyslaniem } from "./ProcesCopilota";
 import type { TwierdzenieCopilota } from "../api/typy";
 
 /* ── Okno „Skąd to wiem" ─────────────────────────────────────────────────────
@@ -8,7 +8,7 @@ import type { TwierdzenieCopilota } from "../api/typy";
    własnej: „pełna swoboda, ale niech przy tym załącza źródła".
 
    Z tej umowy wynikają trzy rzeczy sprawdzalne na ekranie. Twierdzenie ma
-   widoczne ŹRÓDŁO. Twierdzenie spoza bazy samo otwiera okno, bo agent ma je
+   widoczne ŹRÓDŁO. Twierdzenie spoza bazy staje w liście „Sprawdź”, bo agent ma je
    przeczytać przed wysłaniem. Szkic w całości z bazy nie zabiera agentowi
    ani jednego ruchu.                                                        */
 
@@ -30,13 +30,15 @@ describe("okno procesu Copilota", () => {
     expect(screen.queryByText(/do sprawdzenia/)).toBeNull();
   });
 
-  test("jedno zdanie z wiedzy modelu otwiera okno i liczy, ile jest do sprawdzenia", () => {
+  test("zdanie z wiedzy modelu nie otwiera okna — woła o nie lista „Sprawdź”", () => {
     render(<ProcesCopilota twierdzenia={[
       t(),
       t({ teza: "Ten gaźnik zwykle ma gwint M10", zrodlo: "model", odwolanie: null, pewnosc: "niepewne" }),
     ]} />);
-    expect(screen.getByRole("button", { name: /Skąd to wiem/ }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("1 do sprawdzenia")).toBeTruthy();
+    const przelacznik = screen.getByRole("button", { name: /Skąd to wiem/ });
+    expect(przelacznik.getAttribute("aria-expanded")).toBe("false");
+    expect(przelacznik).toHaveTextContent("1 spoza bazy");
+    fireEvent.click(przelacznik);
     expect(screen.getByText("z wiedzy modelu")).toBeTruthy();
     expect(screen.getByText("Ten gaźnik zwykle ma gwint M10")).toBeTruthy();
   });
@@ -45,8 +47,8 @@ describe("okno procesu Copilota", () => {
     render(<ProcesCopilota twierdzenia={[
       t({ teza: "Średnica 46 mm", zrodlo: "oferta", odwolanie: "F4", pewnosc: "prawdopodobne" }),
     ]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Skąd to wiem/ }));
     expect(screen.getByText("z opisu oferty F4")).toBeTruthy();
-    expect(screen.getByText("1 do sprawdzenia")).toBeTruthy();
   });
 
   test("obniżenie pewności widać, bo mówi coś o modelu, nie o części", () => {
@@ -56,10 +58,39 @@ describe("okno procesu Copilota", () => {
     expect(screen.getByText(/pewność obniżona przez serwer/)).toBeTruthy();
   });
 
-  test("agent zwija okno jednym kliknięciem", () => {
+  test("agent otwiera i zwija okno jednym kliknięciem", () => {
     render(<ProcesCopilota twierdzenia={[t({ zrodlo: "model", odwolanie: null })]} />);
     const przelacznik = screen.getByRole("button", { name: /Skąd to wiem/ });
     fireEvent.click(przelacznik);
+    expect(przelacznik.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(przelacznik);
     expect(przelacznik.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+/* ── Lista „Sprawdź przed wysłaniem” ─────────────────────────────────────────
+   Jedyne miejsce, które woła agenta przy szkicu. Niesie braki zgłoszone przez
+   model i twierdzenia spoza bazy, a twierdzeń z bazy nie powtarza.         */
+describe("lista „Sprawdź przed wysłaniem”", () => {
+  test("braki modelu i twierdzenia spoza bazy w jednej liście, ze źródłem", () => {
+    render(<SprawdzPrzedWyslaniem zastrzezenia={["brak tabliczki"]} twierdzenia={[
+      t(), t({ teza: "Średnica 46 mm", zrodlo: "oferta", odwolanie: "F4" })]} />);
+    const lista = screen.getByRole("region", { name: "Do sprawdzenia przed wysłaniem" });
+    expect(lista).toHaveTextContent("brak tabliczki");
+    expect(lista).toHaveTextContent("Średnica 46 mm · z opisu oferty");
+    expect(lista).not.toHaveTextContent("Gaźnik W09-0211");
+  });
+
+  test("szkic w całości z bazy nie rysuje niczego", () => {
+    const { container } = render(<SprawdzPrzedWyslaniem zastrzezenia={[]} twierdzenia={[t()]} />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  test("pokazuje, czego agent potrzebuje, żeby być pewnym, także przy szkicu z samej bazy", () => {
+    render(<SprawdzPrzedWyslaniem zastrzezenia={[]} twierdzenia={[t()]}
+      potrzebne={["model silnika z tabliczki — od klienta"]} />);
+    expect(screen.getByText("Żeby być pewnym, agent potrzebuje")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Czego agent potrzebuje" }))
+      .toHaveTextContent("model silnika z tabliczki — od klienta");
   });
 });

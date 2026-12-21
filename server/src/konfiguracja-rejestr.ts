@@ -23,7 +23,7 @@
 
 export type Grupa =
   | "subiekt" | "magazyn" | "allegro" | "zwroty" | "sellasist" | "copilot"
-  | "zdjecia" | "sfera" | "tlo" | "serwer";
+  | "agent" | "zdjecia" | "sfera" | "tlo" | "serwer";
 
 export const NAZWY_GRUP: Record<Grupa, string> = {
   subiekt: "Połączenie z Subiektem",
@@ -32,6 +32,7 @@ export const NAZWY_GRUP: Record<Grupa, string> = {
   zwroty: "Zwroty i reklamacje",
   sellasist: "Sellasist",
   copilot: "Copilot",
+  agent: "Agent obsługi",
   zdjecia: "Zdjęcia",
   sfera: "Worker Sfery",
   tlo: "Usuwanie tła",
@@ -328,12 +329,35 @@ export const KLUCZE: readonly Klucz[] = [
   { klucz: "COPILOT_PRZED_PRACA_LIMIT", grupa: "copilot", kto: "wlasciciel", edycja: LICZBA,
     nazwa: "Limit poranka", jednostka: ["rozmowa", "rozmowy", "rozmów"],
     opis: "Ile rozmów na jeden poranek: tyle rozpoznań i tyle szkiców; hamulec kosztów poranka." },
-  { klucz: "PRZEPLYW_NA_ZYWO", grupa: "copilot", kto: "wlasciciel", edycja: TEKST,
+  /* Grupa „agent" ma własny ekran (Ustawienia → Agent), więc te klucze
+     nie stoją w tabelach kluczy, tylko tam, gdzie się o nich myśli. */
+  { klucz: "PRZEPLYW_NA_ZYWO", grupa: "agent", kto: "wlasciciel", edycja: TEKST,
     nazwa: "Odpowiedzi bez człowieka",
     opis: "Kategorie wysyłane bez człowieka: ORDER_STATUS, PRODUCT_QUESTION, PRODUCT_AVAILABILITY, RETURN; puste = nic." },
-  { klucz: "PRZEPLYW_NA_ZYWO_NA_GODZINE", grupa: "copilot", kto: "wlasciciel", edycja: LICZBA,
+  { klucz: "PRZEPLYW_NA_ZYWO_NA_GODZINE", grupa: "agent", kto: "wlasciciel", edycja: LICZBA,
     nazwa: "Sufit odpowiedzi bez człowieka", jednostka: NA_GODZINE,
     opis: "Ile odpowiedzi automat wyśle sam w ciągu godziny; hamulec na awarię." },
+  { klucz: "AGENT_TRYBY", grupa: "agent", kto: "wlasciciel", edycja: TEKST,
+    nazwa: "Kategorie tylko ze szkicem",
+    opis: "KATEGORIA=ty po przecinku: automat tylko podsuwa szkic, bez propozycji; brak wpisu = cień." },
+  { klucz: "AGENT_WSKAZOWKI", grupa: "agent", kto: "wlasciciel", edycja: TEKST,
+    nazwa: "Wskazówki dla agenta",
+    opis: "Zdania o stylu, które stoją w każdym szkicu, najwyżej 500 znaków." },
+  { klucz: "AGENT_PROPONUJ_TOWAR", grupa: "agent", kto: "wlasciciel", edycja: PRZELACZNIK,
+    nazwa: "Propozycja towaru w szkicu", wartosci: WL_E,
+    opis: "Czy szkic proponuje pasujący towar z naszej oferty, gdy jest okazja." },
+  { klucz: "AGENT_POTRZEBNE", grupa: "agent", kto: "wlasciciel", edycja: PRZELACZNIK,
+    nazwa: "Czego brakuje do pewnej odpowiedzi", wartosci: WL_E,
+    opis: "Czy szkic wypisuje dane, których mu brakuje, i kto je ma." },
+  { klucz: "WERDYKT_UZNANIE_DO_ZL", grupa: "agent", kto: "wlasciciel", edycja: LICZBA,
+    nazwa: "Reklamacja: uznanie do kwoty", jednostka: ["zł", "zł", "zł"],
+    opis: "Do tej kwoty automat proponuje uznanie reklamacji bez innego kryterium." },
+  { klucz: "WERDYKT_SUFIT_ZL", grupa: "agent", kto: "wlasciciel", edycja: LICZBA,
+    nazwa: "Reklamacja: nigdy powyżej", jednostka: ["zł", "zł", "zł"],
+    opis: "Powyżej tej kwoty reklamację zawsze rozstrzyga człowiek." },
+  { klucz: "WERDYKT_ZNANA_WADA_UZNANYCH", grupa: "agent", kto: "wlasciciel", edycja: LICZBA,
+    nazwa: "Znana wada po uznanych", jednostka: ["reklamacji", "reklamacjach", "reklamacjach"],
+    opis: "Po tylu uznanych reklamacjach towaru jego usterkę traktujemy jako znaną wadę." },
   { klucz: "COPILOT_MAX_PARTIA", grupa: "copilot", kto: "zaawansowane",
     opis: "Ile rozmów bierze jedno kliknięcie." },
   { klucz: "COPILOT_AUTO_NA_PRZEBIEG", grupa: "copilot", kto: "zaawansowane",

@@ -79,7 +79,7 @@ describe("dopytanie Copilota", () => {
 
   test("zwinięty blok mówi, co da się w nim zrobić", () => {
     render(<Dopytanie {...props()} />);
-    expect(screen.getByText(/poprawi szkic albo odpowie/i)).toBeTruthy();
+    expect(screen.getByText(/gdy szkic minął się z pytaniem/i)).toBeTruthy();
   });
 
   test("puste pytanie nie da się wysłać", () => {

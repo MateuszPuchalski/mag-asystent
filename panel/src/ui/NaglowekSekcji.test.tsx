@@ -65,7 +65,8 @@ describe("Nagłówek sekcji: znacznik i barwa", () => {
     const k = container.querySelector("span")!.className;
     expect(k).toContain("text-emerald-800");
     expect(k).not.toContain("text-slate-500");
-    expect(k).toContain("uppercase");
+    /* Zwykłe litery: drobne wersaliki w szarości czytały się jak ozdoba. */
+    expect(k).not.toContain("uppercase");
     /* Szczebel `text-podpis` — 11 px z interlinią 16 px. Arbitralne
        `text-[11px]` nie ma w Tailwindzie żadnej interlinii. Nagłówek jest
        DROBNY i to jest jego cała siła. */

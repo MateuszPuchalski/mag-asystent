@@ -54,7 +54,11 @@ export function KartaKontekstu({ dane, historia }: { dane: OsRozmowy; historia?:
      dublowałby kartę widoczną w kadrze. */
   const [wKadrze, setWKadrze] = useState(true);
   const zam = dane.zamowienie?.pobrane ?? null;
-  const oferta = dane.oferta?.pobrana ?? null;
+  /* OFERTA BEZ ZAMÓWIENIA NIE STAJE W KARCIE. Kolumna obok pokazuje ją
+     w „Oferta i towar", a pasmo odpowiedzi jeszcze raz — trzecia kopia tego
+     samego towaru w środku ekranu tylko zagłuszała rozmowę. Przy numerze
+     oferta zostaje, bo mówi, której pozycji zakupu dotyczy pytanie. */
+  const oferta = dane.zamowienie?.externalId ? dane.oferta?.pobrana ?? null : null;
   const stan = zam ? stanZakupu(zam, dane.zamowienie?.przesylka ?? null) : null;
 
   /* Zły ładunek historii nie wywraca rozmowy: karta jest dodatkiem do osi, a
@@ -193,7 +197,9 @@ export function KartaKontekstu({ dane, historia }: { dane: OsRozmowy; historia?:
     <div className="flex items-center gap-2 text-podpis text-slate-500">
       <button type="button" aria-expanded onClick={przelacz} aria-label="Zwiń kartę zakupu"
         className="-ml-1 rounded p-1 hover:bg-slate-100"><ChevronDown size={14} /></button>
-      <span className="font-semibold uppercase tracking-wide">Zakup</span>
+      {/* Bez zamówienia karta niesie samego klienta, więc „Zakup" nad nim
+          obiecywałby coś, czego w karcie nie ma. */}
+      <span className="font-semibold">{numer || zam ? "Zakup" : "Klient"}</span>
       {numer && <>
         <span className="font-mono text-slate-700">{numer}</span>
         <Skopiuj tekst={numer} tytul="Kopiuj numer zamówienia" />
@@ -231,9 +237,9 @@ export function KartaKontekstu({ dane, historia }: { dane: OsRozmowy; historia?:
             <div className="mt-0.5 text-podpis text-slate-500">
               {oferta.sku && <span className="mr-2 font-mono text-slate-600">{oferta.sku}</span>}
               {numer && cenaOferty && <span className="mr-2 tabular-nums">cena w ofercie {cenaOferty}</span>}
-              {/* Zamówienie powiązane, a treść w drodze, to co innego niż brak
-                  zamówienia: pierwsze naprawi synchronizacja, drugie agent. */}
-              oferta, o którą pyta klient — {numer ? "treść zamówienia jeszcze nie pobrana" : "zamówienia jeszcze nie powiązano"}</div>
+              {/* Treść zamówienia dojeżdża synchronizacją, więc karta mówi,
+                  że to chwila, a nie brak zamówienia. */}
+              oferta, o którą pyta klient — treść zamówienia jeszcze nie pobrana</div>
           </div>
         </div>}
 

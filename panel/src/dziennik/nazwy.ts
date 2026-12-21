@@ -280,6 +280,8 @@ export const NAZWA_ZDARZENIA: Record<string, string> = {
   copilot_eval: "Eval szkiców Copilota z sędzią puszczony",
   copilot_szkic: "Szkic Copilota",
   copilot_szkic_ocena: "Szkic Copilota oceniony",
+  copilot_szkic_uwaga: "Ocena szkicu dla agenta",
+  agent_lekcja_usunieta: "Usunięta lekcja agenta",
   copilot_szkic_po_rozpoznaniu: "Szkic Copilota po rozpoznaniu",
   copilot_auto_szkic: "Szkic Copilota w tle",
   copilot_auto_szkic_sufit: "Szkice w tle wstrzymane limitem",

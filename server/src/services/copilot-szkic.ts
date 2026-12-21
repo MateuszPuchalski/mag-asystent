@@ -20,6 +20,7 @@ import { LIMIT_ZNAKOW } from "./wysylka.js";
 import { bezPodpisu, ciagiNumerow, zwin } from "../tekst.js";
 import { TAKSONOMIA_WERSJA } from "./klasyfikacja-slownik.js";
 import { wzorzecOdpowiedzi } from "./wzorce-odpowiedzi.js";
+import { WSTEP_LEKCJI, zdanieLekcji } from "./uwagi-agenta.js";
 import { numerZamowieniaRozmowy } from "./zamowienia-kandydaci.js";
 import {
   idZamowienia, przesylkaDoOdswiezenia, przesylkaZamowienia, sprawdzPrzesylke, zdaniePrzesylki,
@@ -89,7 +90,14 @@ export type RodzajFaktu =
   /* Pozycja zamówienia rozmowy: towar, który klient KUPIŁ, z ilością.
      Osobny rodzaj, bo „oferta” znaczy towar, o który klient pyta, a przy
      braku w paczce liczy się to, co przyszło, nie to, co oglądał. */
-  | "pozycja";
+  | "pozycja"
+  /* Uwagi biura do wcześniejszych szkiców tej kategorii (`uwagi-agenta.ts`).
+     Osobny rodzaj, bo to wskazówka, jak pisać, a nie dana firmy: twierdzenie
+     na niej oparte schodzi do „niepewne” tak samo jak przy rozpoznaniu. */
+  | "lekcja"
+  /* Wskazówki właściciela z Ustawień → Agent: styl i czy proponować towar.
+     Wskazówka jak lekcja: mówi, jak pisać, a nie co jest prawdą. */
+  | "wskazowka";
 
 export interface Fakt { id: string; rodzaj: RodzajFaktu; zdanie: string }
 
@@ -106,6 +114,24 @@ export interface FaktSita { id: string; rodzaj: string }
  */
 export const WSTEP_ROZPOZNANIA = "Rozpoznanie bieżącej prośby klienta (automat, może się mylić): ";
 
+/** Początek faktu „wskazowka”; po nim zestaw testowy poznaje go w tekście. */
+export const WSTEP_WSKAZOWEK = "Wskazówki właściciela, jak pisać (to nie są dane sklepu): ";
+
+/**
+ * Fakt ze wskazówkami właściciela albo `null`, gdy nie ma czego powiedzieć.
+ * Przez fakt, nie przez instrukcję: instrukcja ma wersję i skrót w księdze,
+ * a tekst właściciela zmienia się w panelu bez wydania.
+ */
+export function zdanieWskazowek(a: { wskazowki: string; proponujTowar: boolean }): string | null {
+  const czesci = [
+    a.wskazowki,
+    a.proponujTowar
+      ? "Gdy w faktach jest towar, który klientowi wyraźnie się przyda, zaproponuj go jednym zdaniem."
+      : "Nie proponuj dodatkowego towaru; odpowiadaj tylko na pytanie klienta.",
+  ].filter(Boolean);
+  return czesci.length ? WSTEP_WSKAZOWEK + czesci.join(" ") : null;
+}
+
 /**
  * Fakty odczytane z tekstu wysłanego do dostawcy, czyli z wierszy `F3: …`.
  * Zestaw testowy ma tylko ten tekst, a sita potrzebują numerów i wiedzy,
@@ -114,7 +140,9 @@ export const WSTEP_ROZPOZNANIA = "Rozpoznanie bieżącej prośby klienta (automa
  */
 export function faktyZTekstu(tekst: string): FaktSita[] {
   return [...tekst.matchAll(/^(F\d+): (.*)$/gm)].map((m) => ({
-    id: m[1]!, rodzaj: m[2]!.startsWith(WSTEP_ROZPOZNANIA) ? "rozpoznanie" : "nieznany",
+    id: m[1]!, rodzaj: m[2]!.startsWith(WSTEP_ROZPOZNANIA) ? "rozpoznanie"
+      : m[2]!.startsWith(WSTEP_LEKCJI) ? "lekcja"
+        : m[2]!.startsWith(WSTEP_WSKAZOWEK) ? "wskazowka" : "nieznany",
   }));
 }
 
@@ -233,7 +261,10 @@ export function ustalPewnosc(t: TwierdzenieSurowe): Twierdzenie {
  * powołania, ale sufit pewności stoi w kodzie, nie w dyscyplinie modelu.
  */
 export function zRozpoznaniaNiepewne(tw: Twierdzenie[], fakty: readonly FaktSita[]): Twierdzenie[] {
-  const zRozpoznania = new Set(fakty.filter((f) => f.rodzaj === "rozpoznanie").map((f) => f.id));
+  /* Lekcja z uwag biura i wskazówka właściciela stoją tu z tego samego
+     powodu: mówią, jak pisać, a nie są bazą sklepu. */
+  const zRozpoznania = new Set(fakty.filter((f) => f.rodzaj === "rozpoznanie" || f.rodzaj === "lekcja"
+    || f.rodzaj === "wskazowka").map((f) => f.id));
   return tw.map((t) => t.odwolanie && zRozpoznania.has(t.odwolanie)
     ? { ...t, zrodlo: "model" as const, pewnosc: "niepewne" as const, obnizona: t.pewnosc !== "niepewne" }
     : t);
@@ -285,6 +316,8 @@ export interface OdpowiedzSzkicu {
    * bo dla walidacji znaczą to samo: nie ma się na co powołać.
    */
   odczytZeZdjec: OdczytZdjecia[];
+  /** Czego model potrzebuje, żeby być pewnym odpowiedzi. Brak przy nadawcy-atrapie. */
+  potrzebne?: string[];
   model: string;
   zuzycie: Tokeny;
   ms: number;
@@ -345,6 +378,11 @@ export interface SzkicCopilota {
   odczytZeZdjec: OdczytZdjecia[];
   /** Po co szkic sięgnął do bazy, bez treści wyników. Pusta = nie sięgał. */
   narzedzia: UzycieNarzedzia[];
+  /**
+   * CZEGO AGENT POTRZEBUJE, żeby być pewnym odpowiedzi: dana i kto ją ma.
+   * Pusta lista znaczy „jestem pewny” albo stary szkic sprzed tego pola.
+   */
+  potrzebne: string[];
 }
 
 /* ── Pytania z intake per typ części (krytyka właściciela, punkt 4) ──────────
@@ -699,6 +737,10 @@ export function kontekstSzkicu(
          tak samo przypuszczeniem jak kategoria, z której wynika. */
       + (wzorzecOdpowiedzi(rozpoznanie.kategoria)
         ? `; jak odpowiedzieć: ${wzorzecOdpowiedzi(rozpoznanie.kategoria)}` : ""));
+    /* Uwagi biura do wcześniejszych szkiców TEJ kategorii, zaraz po wzorcu,
+       bo poprawiają go z praktyki. Bez rozpoznania nie ma po czym ich wybrać. */
+    const lekcja = zdanieLekcji(db(), rozpoznanie.kategoria, teraz);
+    if (lekcja) dodaj("lekcja", lekcja);
   }
 
   /* PRZESYŁKA, GDY KLIENT PISZE POD ZAMÓWIENIEM. Fakt
@@ -741,6 +783,12 @@ export function kontekstSzkicu(
     dodaj("intake", `Gdy fakty nie rozstrzygają, zapytaj klienta TYLKO o to, czego w rozmowie jeszcze nie podał`
       + ` (${i.typ}): ${i.pytania.join("; ")}; to, co już podał, potwierdź jednym zdaniem`);
   }
+
+  /* Wskazówki właściciela przy każdym szkicu, także bez rozpoznania: styl
+     i propozycja towaru nie zależą od kategorii. Na końcu, bo to rada, jak
+     pisać, a numery faktów o sprawie zostają te same co bez wskazówek. */
+  const wskazowka = zdanieWskazowek(config.agent);
+  if (wskazowka) dodaj("wskazowka", wskazowka);
 
   const tekstFaktow = fakty.map((f) => `${f.id}: ${f.zdanie}`).join("\n") as FaktyBezpieczne;
   return {
@@ -1114,21 +1162,23 @@ export async function ulozSzkic(
   transaction(db(), () => {
     db().prepare(`INSERT INTO szkic_copilota
       (conversation_id,tresc,zastrzezenia,uzyte_fakty,message_id,model,at,przez,przez_user_id,
-       twierdzenia,odczyt_zdjec,decyzja_id,narzedzia)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+       twierdzenia,odczyt_zdjec,decyzja_id,narzedzia,potrzebne)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(conversation_id) DO UPDATE SET
         tresc=excluded.tresc, zastrzezenia=excluded.zastrzezenia, uzyte_fakty=excluded.uzyte_fakty,
         message_id=excluded.message_id, model=excluded.model, at=excluded.at,
         przez=excluded.przez, przez_user_id=excluded.przez_user_id,
         twierdzenia=excluded.twierdzenia,
         odczyt_zdjec=excluded.odczyt_zdjec, decyzja_id=excluded.decyzja_id,
-        narzedzia=excluded.narzedzia,
+        narzedzia=excluded.narzedzia, potrzebne=excluded.potrzebne,
         /* Nowa propozycja — stara ocena jej nie dotyczy. */
         ocena=NULL, ocena_at=NULL`)
       .run(conversationId, tresc, JSON.stringify(odp.zastrzezenia), JSON.stringify(odp.uzyteFakty),
         k.ostatniaWiadomoscId, odp.model, teraz.toISOString(), kto.name, kto.id,
         JSON.stringify(twierdzenia), JSON.stringify(odp.odczytZeZdjec), k.decyzjaId,
-        JSON.stringify(odp.narzedzia ?? []));
+        JSON.stringify(odp.narzedzia ?? []),
+        /* Właściciel może wyłączyć listę „czego brakuje" (Ustawienia → Agent). */
+        JSON.stringify(config.agent.potrzebne ? odp.potrzebne ?? [] : []));
     zWejsciem({ ...zOdpowiedzi, wynik: "ok", twierdzenia }, doWejscia);
     /* Ładunki niosą identyfikatory i DŁUGOŚCI, nigdy treść (§19). */
     logEvent("copilot_szkic", kto.name, null, {
@@ -1174,7 +1224,7 @@ export function ocenSzkic(
 /** Odczyt propozycji dla osi rozmowy. `null` = nikt jeszcze nie prosił. */
 export function szkicCopilota(conversationId: number): SzkicCopilota | null {
   const w = db().prepare(`SELECT tresc, zastrzezenia, uzyte_fakty, message_id, model, at, przez, ocena,
-      twierdzenia, odczyt_zdjec, narzedzia
+      twierdzenia, odczyt_zdjec, narzedzia, potrzebne
       FROM szkic_copilota WHERE conversation_id=?`).get(conversationId) as Record<string, unknown> | undefined;
   if (!w) return null;
   return {
@@ -1187,6 +1237,7 @@ export function szkicCopilota(conversationId: number): SzkicCopilota | null {
     twierdzenia: JSON.parse(String(w.twierdzenia ?? "[]")) as Twierdzenie[],
     odczytZeZdjec: JSON.parse(String(w.odczyt_zdjec ?? "[]")) as OdczytZdjecia[],
     narzedzia: JSON.parse(String(w.narzedzia ?? "[]")) as UzycieNarzedzia[],
+    potrzebne: JSON.parse(String(w.potrzebne ?? "[]")) as string[],
   };
 }
 
