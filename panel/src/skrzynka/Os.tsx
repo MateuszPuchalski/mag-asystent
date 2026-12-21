@@ -362,10 +362,12 @@ export function Os({
          na szarość. Pytanie zostaje jedyną kartą z cieniem na ekranie. */
       /* PYTANIE BEZ ODPOWIEDZI MA RAMKĘ: to ono jest powodem
          ekranu, a na długiej osi ginęło między naszymi wypowiedziami. Ramka
-         tylko wtedy, gdy nic nie padło po nim — odpowiedziane wraca do tła. */
+         tylko wtedy, gdy nic nie padło po nim — odpowiedziane wraca do tła.
+         Ramka jest ciemna, nie bursztynowa: bursztyn na ekranie znaczy
+         „coś pilnego", a pytanie bez odpowiedzi to zwykły stan pracy. */
       : <article key={w.id} className={`group max-w-[75ch] rounded-lg p-3 ${w.odKlienta
           ? `mr-auto border bg-os-klient shadow-sm ${w.id === bezOdpowiedzi
-            ? "border-2 border-amber-400" : "border-slate-300"}`
+            ? "border-slate-700" : "border-slate-300"}`
           : "ml-auto bg-os-firma"}`}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
             {/* ── LOGIN STOI W MIEJSCU SŁOWA „KLIENT" ──────────────────────
@@ -376,13 +378,15 @@ export function Os({
                 Gdy wątek nie niesie loginu, serwer podstawia „Klient". Kanał („Allegro")
                 zostaje przy loginie, bo ten sam ciąg na innym kanale byłby
                 kimś innym. */}
-            <span className={`flex items-center gap-1 font-bold uppercase tracking-wide ${
-              w.odKlienta ? "text-amber-700" : "text-slate-600"}`}>
+            {/* Zwykłe litery, nie wersaliki: login czyta się jak wpisał go
+                klient, a wersaliki mylą kropki i cyfry w loginach. */}
+            <span className={`flex items-center gap-1 font-bold ${
+              w.odKlienta ? "text-slate-800" : "text-slate-600"}`}>
               {w.odKlienta ? <User size={12} /> : <Send size={12} />}
               {/* Login kopiuje się kliknięciem. Kanał zostaje obok,
                   poza przyciskiem: kopiujemy sam login, nie zdanie o nim. */}
               {w.odKlienta
-                ? <><LoginKlienta login={w.autor} className="uppercase" /> · Allegro</>
+                ? <><LoginKlienta login={w.autor} /> · Allegro</>
                 : "Odpowiedź firmy"}</span>
             {/* Nazwisko OSOBNO tylko przy nas: przy kliencie stoi już wyżej,
                 a powtórzone dwa razy w jednym wierszu jest szumem. */}
@@ -534,6 +538,10 @@ function PasekZdarzen({ zdarzenia, onSkocz }: {
      stanu jest częsta i pas szarości pod nią mówiłby, że czegoś brakuje. */
   if (!zdarzenia.length) return null;
   const ostatnie = zdarzenia[zdarzenia.length - 1];
+  /* Samo otwarcie sprawy też nie dostaje paska. „Ostatnio: Otwarta" stoi pod
+     prawie każdą nową rozmową i mówi to, co widać po samej rozmowie. */
+  if (zdarzenia.length === 1 && ostatnie.zdarzenie?.rodzaj === "status"
+    && (ostatnie.zdarzenie.po === "open" || ostatnie.zdarzenie.po === "new")) return null;
   if (!cala) {
     return <nav aria-label="Przebieg sprawy"
       className="flex shrink-0 items-center gap-2 bg-[#fbfcfd] px-3 py-1.5 text-podpis text-slate-600">

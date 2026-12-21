@@ -43,13 +43,12 @@ describe("Edytor odpowiedzi w reklamacji", () => {
     expect(screen.getByText(/o 7 za dużo/)).toBeInTheDocument();
   });
 
-  it("licznik stoi zawsze po polsku, a barwę dostaje dopiero przy progu", () => {
-    /* „171 / 20 000”, jak na makiecie. Daleko od sufitu jest szary, bo liczba
-       zmienia decyzję dopiero 500 znaków przed sufitem Allegro. */
+  it("licznik staje dopiero przy progu, po polsku i w barwie", () => {
+    /* Daleko od sufitu liczba niczego nie zmienia, więc jej nie ma. Staje
+       500 znaków przed sufitem Allegro, bo dopiero tam zmienia decyzję. */
     const { rerender } = render(<Edytor {...props({ tresc: "x".repeat(171) })} />);
     const licznik = () => screen.getByText(/\/ 20\s000/);
-    expect(licznik()).toHaveTextContent(/^171 \/ 20\s000$/);
-    expect(licznik()).toHaveClass("text-slate-600");
+    expect(screen.queryByText(/\/ 20\s000/)).toBeNull();
     rerender(<Edytor {...props({ tresc: "x".repeat(LIMIT_ZNAKOW - 10) })} />);
     expect(licznik()).toHaveTextContent(/^19\s990 \/ 20\s000$/);
     expect(licznik()).toHaveClass("text-ranga-uwaga");

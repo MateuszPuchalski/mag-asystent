@@ -1351,6 +1351,96 @@ złożonego. Dwa wiersze szarej prozy ważyły więcej niż sama pozycja zamówi
 
 ### 10.4. Edytor odpowiedzi
 
+**Szkic Copilota bez szumu (0.655.0).** Właściciel: „musimy ekstremalnie
+uprościć UI, dzieje się za dużo, szczególnie w odpowiadaniu, jak AI robi
+draft”. Zmierzone na zrzucie: dymek ze szkiciem niósł dziewięć warstw. Były
+to podpis, zakładki, pasek szkicu, pole, uwagi modelu, otwarte „Skąd to
+wiem”, dopytanie, ramka „Szkic bez zmian” i pasek działań. Twierdzenia
+spoza bazy stały w nim dwa razy.
+
+Agent przy szkicu tylko weryfikuje, więc zostaje pięć warstw:
+
+- **Jedna linia nad polem.** Z lewej „Szkic Copilota w polu” albo podpis
+  odpowiedzi, z prawej „Odrzuć szkic” i cichy przycisk „Notatka”. Zakładki
+  o równej wadze odeszły, bo notatka jest wyjątkiem. „Wyczyść wszystko”
+  staje dopiero po zmianie tekstu, bo przy nietkniętym szkicu robiło to samo
+  co „Odrzuć szkic”.
+- **Jedna lista „Sprawdź przed wysłaniem”.** Niesie braki zgłoszone przez
+  model i twierdzenia spoza bazy, każde z cichym źródłem. Szkic w całości
+  z bazy nie rysuje jej wcale.
+- **„Skąd to wiem” zawsze zwinięte**, z liczbą twierdzeń spoza bazy
+  w podpisie. Dopytanie zostaje zwiniętą linią pod nim.
+- **Pasek działań bez licznika.** Licznik znaków staje dopiero przy progu,
+  bo dopiero tam zmienia decyzję. „Wyślij bez zmian” zostaje tarciem, bez
+  plakietki z liczbą, którą lista mówi tuż wyżej.
+
+Druga runda, też słowami właściciela: „uprość tak, że panel po lewej, panel
+po prawej, usuń, co jest niepotrzebne”. O dopytaniu powiedział: „Dopytaj
+Copilota jest sygnałem, że agent nie zrozumiał, czego oczekuje klient”.
+
+- **Źródła i dopytanie to dwa ciche odnośniki w jednym rzędzie.** Dopytanie
+  jest wyjątkiem, więc nie ma ramki ani zaproszenia przy każdym szkicu.
+- **Lista rozmów ma jedną kolejność**: PILNE, potem najdłużej czekające.
+  Przełącznik „od najnowszych” odszedł, a pole szukania dostało cały rząd.
+- **Kolumna kontekstu nie mówi o normie.** Numer oferty schodzi do dymku.
+  Powiązanie kartoteki po SKU nie ma podpisu, a ostrzeżenie o zmienionej
+  sygnaturze i wskazanie człowieka zostają. Linia „brak: …” odeszła.
+
+**Uwaga dla agenta (0.655.0).** Właściciel o kierunku „agent pierwszy”: od
+razu uczymy agenta, czy odpowiada dobrze, czy źle. Chciał też uwagi, czy
+szkic pominął okazję do zaproponowania produktu. Usług nie sprzedajemy.
+
+- **Trzeci cichy odnośnik pod szkicem.** „Ocena dla agenta” ma trzy
+  przełączniki: pominięta okazja do sprzedaży, błąd w faktach i zły ton.
+  Do tego zwykłe pole komentarza, które wystarcza też samo, i jawny zapis.
+- **Uwaga wraca jako lekcja.** Szkice tej samej kategorii dostają pięć
+  najnowszych uwag z 90 dni jako fakt „lekcja” (`services/uwagi-agenta.ts`).
+- **Lekcja to wskazówka, nie baza.** Twierdzenie na niej oparte schodzi do
+  „niepewne”, a numery z komentarza są zamazane. Towar do propozycji ma
+  przyjść z faktów tej rozmowy, nie z cudzej uwagi.
+- **Agent mówi, czego potrzebuje, żeby być pewnym.** Właściciel: „niech
+  agent też pisze, czego potrzebuje do bycia pewnym odpowiedzi”. Szkic ma
+  listę `potrzebne`: dana i kto ją ma. Stoi w ramce „Sprawdź przed
+  wysłaniem” pod osobnym podtytułem.
+
+**Ustawienia agenta (0.655.0).** Właściciel zatwierdził makietę: jedno
+miejsce, w którym widać, komu oddał którą kategorię i czego agent się
+nauczył. Ekran stoi w Ustawieniach jako grupa „Agent”.
+
+- **Kto odpowiada.** Każda kategoria ma tryb Ty, Cień albo Sam. „Sam” to
+  `PRZEPLYW_NA_ZYWO` i stoi tylko przy kategorii przejrzanej w kodzie.
+  „Ty” to `AGENT_TRYBY`: automat nie zapisuje wtedy propozycji
+  (`services/tryby-agenta.ts`). „Cień” jest domyślny i nie zapisuje się.
+- **Granice.** Sufit wysyłek na godzinę i trzy progi automatu reklamacji
+  (`WERDYKT_*`). Inny próg to inna wersja reguł, więc pomiar zgodności nie
+  miesza propozycji sprzed zmiany i po niej.
+- **Sprzedaż i styl.** Propozycja towaru, lista „czego brakuje” i wskazówki
+  właściciela. Wchodzą do szkicu faktem „wskazowka”, nie do instrukcji, bo
+  instrukcja ma wersję w księdze.
+- **Czego agent się nauczył.** Uwagi biura z 90 dni, z przyciskiem „Usuń”.
+- **Zapis jednym przyciskiem.** Klucze idą razem przez
+  `POST /api/biuro/konfiguracja/zbiorczo`: jedna próba startu i jeden
+  restart. Patrzy biuro, zmienia administrator.
+
+**Spokojniejsza skrzynka (0.655.0).** Właściciel: „co jest jeszcze do
+poprawy UI, taka zwykła przejrzystość”. Sześć poprawek, żadna nie zabiera
+informacji, każda zdejmuje powtórzenie albo szum.
+
+- **Oferta stoi raz.** Bez zamówienia karta w środku nie powtarza oferty.
+  Pokazuje ją prawa kolumna, a karta z samym klientem nazywa się „Klient”.
+- **Ceny jedną linią.** „ceny z Subiekta · oferta 12% nad najwyższym
+  poziomem” i klik do osi. Wybór pamięta stanowisko.
+- **Nagłówek listy bez szumu.** Data synchronizacji jest w dymku
+  odświeżania. Linijka pod tytułem staje przy kłopocie: brak synchronizacji,
+  błędy, stary stan. Znak Copilota widać tylko przy wyłączonym Copilocie.
+- **Pytanie bez odpowiedzi ma ciemną ramkę.** Bursztyn znaczy „pilne”,
+  a pytanie bez odpowiedzi to zwykły stan pracy.
+- **Podpisy zwykłymi literami.** `NaglowekSekcji` i `EtykietaWartosci` nie
+  piszą wersalikami, a szarość jest o stopień ciemniejsza. Dotyczy całego
+  panelu, bo to wspólne składniki.
+- **Pasek „Ostatnio” nie staje przy samym otwarciu.** „Ostatnio: Otwarta”
+  stało pod prawie każdą nową rozmową i nic nie mówiło.
+
 **Rzędy edytora (0.249.0).** Właściciel: „niepotrzebnie ułóż odpowiedź i add
 attachment mają swój własny rząd". Miał rację — dwa rzędy szły na pomoc przy
 pisaniu i na czynność od święta. Copilot wraca do rzędu przełącznika trybu,

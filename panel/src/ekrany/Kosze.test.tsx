@@ -365,10 +365,12 @@ describe("pominięte w koszu, klawisze i stany bez danych", () => {
   it("`j` i `k` chodzą po koszach, cyfra zmienia kubełek, a w polu to zwykłe znaki", async () => {
     pokaz("/obsluga/zwroty/kosze/14");
     await screen.findByRole("heading", { name: "Z-14" });
+    /* Przejście czeka na `waitFor`, nie na stałe 60 ms z `klawisz`: pod
+       obciążeniem CI nawigacja trwała dłużej i test padał bez zmiany ekranu. */
     await klawisz("j");
-    expect(screen.getAllByTestId("adres")[0]).toHaveTextContent("/obsluga/zwroty/kosze/16");
+    await waitFor(() => expect(screen.getAllByTestId("adres")[0]).toHaveTextContent("/obsluga/zwroty/kosze/16"));
     await klawisz("k");
-    expect(screen.getAllByTestId("adres")[0]).toHaveTextContent("/obsluga/zwroty/kosze/14");
+    await waitFor(() => expect(screen.getAllByTestId("adres")[0]).toHaveTextContent("/obsluga/zwroty/kosze/14"));
     /* Cyfra poza polem zmienia kubełek; kosz zostaje otwarty. */
     await klawisz("3");
     expect(screen.getByRole("button", { name: /Problem z MM/ })).toHaveAttribute("aria-pressed", "true");

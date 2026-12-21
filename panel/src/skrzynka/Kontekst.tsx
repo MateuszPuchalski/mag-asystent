@@ -183,8 +183,7 @@ function Kolumna({ dane, onWstawDoSzkicu, onOtworzRozmowe }: {
               wyłącznie różnicę. */}
           <OfertaRozmowy oferta={oferta} zTytulem={!ofertaWKarcie(dane)}
             cenaZakupuGrosze={pozycjaRozmowy?.cenaGrosze ?? null} />
-          <TowarRozmowy oferta={oferta} rozmowaId={dane.rozmowa.id}
-            skuPozycji={pozycjaRozmowy?.sku ?? null} />
+          <TowarRozmowy oferta={oferta} rozmowaId={dane.rozmowa.id} />
         </Wiersz>
         /* WYJĄTEK: baner milknie, gdy zamówienie jest znane (`brakPowiazania`).
            Zamówienie bez oferty i nie z kilku pozycji zostawiało wtedy samo

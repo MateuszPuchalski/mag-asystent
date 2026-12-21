@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { loadEnvFile } from "./env-file.js";
+import { bledyTrybow, czytajTryby } from "./services/tryby-agenta.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -60,6 +61,9 @@ const data = (v: string | undefined, def: string, name: string): string | null =
 
 /* Wyniesione przed literał, bo z tej ścieżki wynika też katalog kopii — dwa
    osobne wyrażenia rozjechałyby się przy pierwszej zmianie domyślnej. */
+/** Najdłuższe wskazówki właściciela; pilnuje go `bledyKonfiguracji` i panel. */
+export const SUFIT_WSKAZOWEK = 500;
+
 const dbPath = process.env.DB_PATH ?? path.resolve(__dirname, "../data/wertis.db");
 
 export const config = {
@@ -1201,6 +1205,28 @@ export const config = {
      */
     naZywoNaGodzine: Math.max(1, Number(process.env.PRZEPLYW_NA_ZYWO_NA_GODZINE ?? 10) || 10),
   },
+  /* ── Ustawienia agenta obsługi (ekran „Agent" w Ustawieniach) ──────── */
+  agent: {
+    /** Kto odpowiada w kategorii: `ty` albo `cien`. Reguły w `services/tryby-agenta.ts`. */
+    tryby: czytajTryby(process.env.AGENT_TRYBY ?? ""),
+    /**
+     * Wskazówki właściciela do każdego szkicu, np. „zwracamy się przez
+     * Państwo". Wchodzą jako fakt, nie do instrukcji: instrukcja ma wersję
+     * i skrót, a tekst właściciela zmienia się bez wydania.
+     */
+    wskazowki: (process.env.AGENT_WSKAZOWKI ?? "").trim(),
+    /** Czy szkic proponuje pasujący towar z naszej oferty. Domyślnie tak. */
+    proponujTowar: !["0", "false"].includes(String(process.env.AGENT_PROPONUJ_TOWAR ?? "").trim().toLowerCase()),
+    /** Czy szkic pisze, czego mu brakuje do pewnej odpowiedzi. Domyślnie tak. */
+    potrzebne: !["0", "false"].includes(String(process.env.AGENT_POTRZEBNE ?? "").trim().toLowerCase()),
+  },
+  /* ── Progi automatu reklamacji (`services/werdykt-automatu.ts`) ──────
+     W złotych, bo tak je wpisuje właściciel; reguły liczą w groszach. */
+  werdykt: {
+    uznanieDoGroszy: Math.round(num(process.env.WERDYKT_UZNANIE_DO_ZL, 50, "WERDYKT_UZNANIE_DO_ZL") * 100),
+    sufitGroszy: Math.round(num(process.env.WERDYKT_SUFIT_ZL, 300, "WERDYKT_SUFIT_ZL") * 100),
+    znanaWadaUznanych: num(process.env.WERDYKT_ZNANA_WADA_UZNANYCH, 3, "WERDYKT_ZNANA_WADA_UZNANYCH"),
+  },
 };
 
 /**
@@ -1319,6 +1345,20 @@ export function bledyKonfiguracji(c: Config = config): string[] {
   if (!oknoPrzedPraca(c.copilot.przedPracaOkno)) {
     bledy.push(`COPILOT_PRZED_PRACA_OKNO=${bezpiecznaWartosc(c.copilot.przedPracaOkno)} — oczekuję godzin „od-do" `
       + "w jednej dobie, np. 6-8.");
+  }
+  /* Tryb agenta z literówką nie może cicho znaczyć „cień". */
+  bledy.push(...bledyTrybow(c.agent.tryby));
+  if (c.agent.wskazowki.length > SUFIT_WSKAZOWEK) {
+    bledy.push(`AGENT_WSKAZOWKI ma ${c.agent.wskazowki.length} znaków — najwyżej ${SUFIT_WSKAZOWEK}. `
+      + "Wskazówki stoją w każdym szkicu, a długi tekst zagłusza fakty rozmowy.");
+  }
+  const w = c.werdykt;
+  if (w.uznanieDoGroszy < 0 || w.sufitGroszy < 0 || w.uznanieDoGroszy > w.sufitGroszy) {
+    bledy.push(`WERDYKT_UZNANIE_DO_ZL=${w.uznanieDoGroszy / 100} i WERDYKT_SUFIT_ZL=${w.sufitGroszy / 100} — `
+      + "kwota uznania nie może być ujemna ani wyższa niż sufit.");
+  }
+  if (!Number.isInteger(w.znanaWadaUznanych) || w.znanaWadaUznanych < 1) {
+    bledy.push(`WERDYKT_ZNANA_WADA_UZNANYCH=${w.znanaWadaUznanych} — oczekuję liczby całkowitej, 1 lub więcej.`);
   }
   if (a.kanarek && !/^https?:\/\/[^\s/]+/.test(a.kanarek)) {
     bledy.push(`AKTUALIZACJA_KANAREK=${a.kanarek} — oczekuję adresu, np. http://localhost:3002.`);

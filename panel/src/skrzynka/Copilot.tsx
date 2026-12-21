@@ -155,15 +155,13 @@ export function PasekCopilota({ stan, kandydaci, trwa = false, wynik = null, bla
  * Milczy, gdy JEST co rozpoznawać: wtedy mówi pasmo, i to głośniej, bo tam
  * stoi liczba i przycisk.
  */
-export function ZnakCopilota({ stan, kandydaci }: {
-  stan: StanCopilota | undefined;
-  kandydaci: Rozmowa[];
-}) {
+export function ZnakCopilota({ stan }: { stan: StanCopilota | undefined }) {
   if (!stan) return null;
-  if (stan.wlaczony && kandydaci.length > 0) return null;
-  const powod = stan.wlaczony
-    ? "Wszystkie rozmowy w tym kubełku są rozpoznane"
-    : stan.powod ?? "Copilot jest wyłączony";
+  /* Włączony Copilot milczy w nagłówku. „Wszystko rozpoznane" to stan
+     zwykły, a czwarta ikona bez podpisu obok pomocy, dzwonka i odświeżania
+     była szumem. Znak zostaje tylko wtedy, gdy Copilot jest wyłączony. */
+  if (stan.wlaczony) return null;
+  const powod = stan.powod ?? "Copilot jest wyłączony";
   return <span role="img" title={powod} aria-label={powod}
     className="shrink-0 text-slate-400">
     <Sparkles size={15} /></span>;

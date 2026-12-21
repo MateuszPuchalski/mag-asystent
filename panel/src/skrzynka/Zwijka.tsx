@@ -1,5 +1,5 @@
 import React from "react";
-import type { LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
 
 /**
  * ZWIJANY BLOK — jedna implementacja dla całej karty Copilota.
@@ -69,6 +69,13 @@ export function Zwijka(p: {
    * sprawy nie może kraść fokusu z pola, w którym agent pisze.
    */
   otworz?: number;
+  /**
+   * Cichy kształt: sam odnośnik ze strzałką, bez ramki i bez „rozwiń”.
+   * Opakowanie znika z układu (`contents`), więc rodzic `flex flex-wrap`
+   * stawia nagłówki kilku cichych bloków w JEDNYM rzędzie, a otwarte treści
+   * schodzą pod ten rząd na pełną szerokość.
+   */
+  cicha?: boolean;
   children: React.ReactNode;
 }) {
   const [otwarte, setOtwarte] = React.useState(
@@ -89,6 +96,19 @@ export function Zwijka(p: {
     setOtwarte(nowe);
     zapamietaj(p.pamietajJako, nowe);
   };
+
+  if (p.cicha) {
+    return <div className="contents">
+      <button ref={naglowek} type="button" aria-expanded={otwarte} onClick={przelacz}
+        className="inline-flex min-h-8 items-center gap-1 rounded text-left text-xs text-slate-700 hover:text-slate-900">
+        {otwarte ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+        <span className="font-semibold">{p.tytul}</span>
+        {p.podpis && <span className="text-slate-600">· {p.podpis}</span>}
+        {p.plakietka}
+      </button>
+      <div className="order-last basis-full rounded border border-slate-200 bg-white" hidden={!otwarte}>{p.children}</div>
+    </div>;
+  }
 
   return <div className="mt-2 rounded border border-slate-200 bg-white">
     <button

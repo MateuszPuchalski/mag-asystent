@@ -183,6 +183,8 @@ export function migrate(database: DatabaseSync) {
   addColumn("szkic_copilota", "decyzja_id", "INTEGER");
   /* Narzędzia, po które sięgnął szkic — patrz `szkic_copilota.narzedzia`. */
   addColumn("szkic_copilota", "narzedzia", "TEXT NOT NULL DEFAULT '[]'");
+  /* Czego szkic potrzebuje, żeby być pewnym — patrz `szkic_copilota.potrzebne`. */
+  addColumn("szkic_copilota", "potrzebne", "TEXT NOT NULL DEFAULT '[]'");
   /* Wykonanie propozycji na żywo — patrz `propozycja_przeplywu`. NULL znaczy
      „automat niczego nie wysłał". */
   addColumn("propozycja_przeplywu", "wykonana_at", "TEXT");

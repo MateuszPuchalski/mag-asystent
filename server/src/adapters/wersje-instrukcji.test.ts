@@ -21,7 +21,7 @@ import { DEFINICJE } from "../services/copilot-narzedzia.js";
 
 const SKROTY: Record<string, Record<string, string>> = {
   PROMPT_KLASYFIKACJI: { k5: "f261e501c1045be0" },
-  PROMPT_SZKICU: { s1: "848e05a0269b19e2", s2: "9faf6aacd3357096" },
+  PROMPT_SZKICU: { s1: "848e05a0269b19e2", s2: "9faf6aacd3357096", s3: "66503e0cf0c16d8d" },
   PROMPT_OCENY: { o1: "e7ee51af6bf29844" },
 };
 

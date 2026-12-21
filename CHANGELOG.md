@@ -10,6 +10,35 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.655.0 — 21 grudnia 2026
+
+**Odpowiedź ze szkicem Copilota jest prostsza.** Pod szkicem stoi jedna
+lista „Sprawdź przed wysłaniem” zamiast czterech bloków. Źródła i dopytanie
+Copilota czekają zwinięte pod jedną linią.
+
+**Spokojniejsza skrzynka.** Oferta bez zamówienia stoi już tylko w prawej
+kolumnie, a nie trzy razy. Ceny z Subiekta zwijają się do jednej linii
+z położeniem oferty, a oś otwiera jedno kliknięcie. Pytanie klienta bez
+odpowiedzi ma ciemną ramkę zamiast bursztynowej. Podpisy w kolumnach piszą
+się zwykłymi literami.
+
+Nagłówek listy rozmów pokazuje datę synchronizacji w dymku odświeżania.
+Linijka pod tytułem staje tylko przy kłopocie z synchronizacją. Znak Copilota
+widać tylko wtedy, gdy Copilot jest wyłączony. Pasek „Ostatnio: Otwarta” pod
+nową rozmową już nie staje.
+
+**Ustawienia agenta.** W Ustawieniach jest nowa grupa „Agent”. Widać w niej,
+kto odpowiada w każdej kategorii: Ty, cień albo sam agent. Obok stoją
+granice reklamacji, styl odpowiedzi i lista tego, czego agent się nauczył.
+
+**Ocena szkicu dla agenta.** Pod szkicem Copilota można zaznaczyć, że
+pominął okazję do sprzedaży, pomylił fakty albo trafił w zły ton. Obok jest
+zwykłe pole komentarza, które wystarcza też samo. Kolejne szkice w tej samej
+kategorii dostają te uwagi jako wskazówki.
+
+**Agent pisze, czego potrzebuje, żeby być pewnym.** W ramce „Sprawdź przed
+wysłaniem” stoi lista danych, których szkicowi brakuje, z tym, kto je ma.
+
 ## 0.654.1 — 21 grudnia 2026
 
 Zestaw testowy szkiców dostaje ocenę jakości. Sędzia-model (Claude Sonnet 5.5)

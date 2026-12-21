@@ -56,6 +56,13 @@ export const OBOWIAZUJE: Readonly<Record<string, Pole>> = {
   COPILOT_PRZED_PRACA_LIMIT: (c) => c.copilot.przedPracaLimit,
   PRZEPLYW_NA_ZYWO: (c) => c.przeplyw.naZywo,
   PRZEPLYW_NA_ZYWO_NA_GODZINE: (c) => c.przeplyw.naZywoNaGodzine,
+  AGENT_TRYBY: (c) => Object.entries(c.agent.tryby).map(([n, t]) => `${n}=${t}`),
+  AGENT_WSKAZOWKI: (c) => c.agent.wskazowki,
+  AGENT_PROPONUJ_TOWAR: (c) => c.agent.proponujTowar,
+  AGENT_POTRZEBNE: (c) => c.agent.potrzebne,
+  WERDYKT_UZNANIE_DO_ZL: (c) => c.werdykt.uznanieDoGroszy / 100,
+  WERDYKT_SUFIT_ZL: (c) => c.werdykt.sufitGroszy / 100,
+  WERDYKT_ZNANA_WADA_UZNANYCH: (c) => c.werdykt.znanaWadaUznanych,
   SFERA_ZW: (c) => c.sferaZw,
 
   KOPIE_KATALOG: (c) => c.kopie.katalog,

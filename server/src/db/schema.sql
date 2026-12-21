@@ -527,8 +527,35 @@ CREATE TABLE IF NOT EXISTS szkic_copilota (
   -- JSON: lista `{nazwa, argument, znakow}`, jak `copilot_pytanie.narzedzia`.
   -- Niepusta lista zatrzymuje wysyłkę na żywo: ceny i linki wzięte przez
   -- model z kartoteki nie idą do klienta bez spojrzenia człowieka.
-  narzedzia            TEXT NOT NULL DEFAULT '[]'
+  narzedzia            TEXT NOT NULL DEFAULT '[]',
+  -- ── CZEGO POTRZEBUJE, ŻEBY BYĆ PEWNYM ─────────────────────────────────
+  -- JSON: lista zdań „dana i kto ją ma”. Osobno od `zastrzezenia`, bo tamte
+  -- mówią, czego zabrakło, a ta lista, co by lukę zamknęło.
+  potrzebne            TEXT NOT NULL DEFAULT '[]'
 );
+
+-- ── Uwagi biura dla agenta ──────────────────────────────────────────────────
+-- Człowiek, który sprawdza szkic, mówi agentowi, CO było nie tak: pominięta
+-- okazja do sprzedaży, błąd w faktach albo zły ton, z jednym zdaniem. Kolejne
+-- szkice tej samej kategorii dostają świeże uwagi jako fakt „lekcja”
+-- (`services/uwagi-agenta.ts`). Osobna tabela, nie kolumna szkicu, bo uwaga
+-- ma żyć dłużej niż szkic, który następny przebieg nadpisuje.
+--
+-- `kategoria` zamrożona przy zapisie, bo po niej szkic szuka lekcji, a
+-- klasyfikacja rozmowy zmienia się z każdą wiadomością klienta.
+CREATE TABLE IF NOT EXISTS uwaga_agenta (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id INTEGER NOT NULL REFERENCES conversation(id) ON DELETE CASCADE,
+  kategoria       TEXT,
+  -- JSON: lista z `okazja`, `fakty`, `ton`. Pusta, gdy został sam komentarz.
+  tagi            TEXT NOT NULL DEFAULT '[]',
+  komentarz       TEXT NOT NULL DEFAULT '',
+  at              TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  przez           TEXT NOT NULL,
+  przez_user_id   INTEGER REFERENCES app_user(user_id)
+);
+CREATE INDEX IF NOT EXISTS ix_uwaga_agenta_kategoria ON uwaga_agenta(kategoria, at);
+CREATE INDEX IF NOT EXISTS ix_uwaga_agenta_rozmowa ON uwaga_agenta(conversation_id, id);
 
 -- ── Identyfikatory części z opisów (§11.2, etap E3) ─────────────────────────
 -- Parser zamienników wycina z opisów kartotek tokeny, które NIE są

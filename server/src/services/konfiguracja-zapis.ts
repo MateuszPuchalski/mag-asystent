@@ -147,26 +147,49 @@ export async function zmienKlucz(
   wartosc: string | null,
   sprawdz: (plik: string, env: EnvFileResult) => Promise<string | null> = sprawdzKandydata,
 ): Promise<WynikZmiany> {
-  const k = kluczZRejestru(klucz);
-  if (!k?.edycja) throw new BladZmiany(`${klucz} nie zmienia się z panelu — to klucz instalatora albo pliku.`);
+  return (await zmienKlucze(env, [{ klucz, wartosc }], sprawdz))[0]!;
+}
+
+/**
+ * Kilka kluczy w JEDNYM pliku-kandydacie i jednej próbie startu. Ekran
+ * „Agent" zapisuje tryby, progi i styl razem: osobno każdy klucz kosztowałby
+ * restart, a drugi zapis trafiałby w serwer, który właśnie wstaje. Każdy
+ * klucz przechodzi te same sprawdzenia co pojedynczy, a dziennik dostaje
+ * wpis na klucz, więc „kto przestawił próg" dalej ma jedną odpowiedź.
+ */
+export async function zmienKlucze(
+  env: EnvFileResult,
+  zmiany: ReadonlyArray<{ klucz: string; wartosc: string | null }>,
+  sprawdz: (plik: string, env: EnvFileResult) => Promise<string | null> = sprawdzKandydata,
+): Promise<WynikZmiany[]> {
+  if (zmiany.length === 0) throw new BladZmiany("Nie ma czego zapisać.");
+  if (new Set(zmiany.map((z) => z.klucz)).size < zmiany.length) {
+    throw new BladZmiany("Ten sam klucz dwa razy w jednym zapisie.");
+  }
   if (!env.path) throw new BladZmiany("Serwer nie ma pliku wertis.env. Ustawienia zmienia się wtedy instalatorem.", 409);
-  /* Zmienna usługi wygrywa z plikiem. Zapis przeszedłby, a serwer po
-     restarcie dalej pracowałby na starej wartości — cicho, bez objawu. */
-  if (env.overridden.includes(klucz)) {
-    throw new BladZmiany(`${klucz} jest przykryty zmienną środowiskową usługi. `
-      + "Najpierw ją usuń (nssm reset wertis-api AppEnvironmentExtra), inaczej zmiana nie zadziała.", 409);
-  }
-  if (wartosc !== null) {
-    const b = bladWartosci(klucz, k.edycja, wartosc);
-    if (b) throw new BladZmiany(b);
-  }
+  const rejestr = zmiany.map(({ klucz, wartosc }) => {
+    const k = kluczZRejestru(klucz);
+    if (!k?.edycja) throw new BladZmiany(`${klucz} nie zmienia się z panelu — to klucz instalatora albo pliku.`);
+    /* Zmienna usługi wygrywa z plikiem. Zapis przeszedłby, a serwer po
+       restarcie dalej pracowałby na starej wartości — cicho, bez objawu. */
+    if (env.overridden.includes(klucz)) {
+      throw new BladZmiany(`${klucz} jest przykryty zmienną środowiskową usługi. `
+        + "Najpierw ją usuń (nssm reset wertis-api AppEnvironmentExtra), inaczej zmiana nie zadziała.", 409);
+    }
+    if (wartosc !== null) {
+      const b = bladWartosci(klucz, k.edycja, wartosc);
+      if (b) throw new BladZmiany(b);
+    }
+    return k;
+  });
 
   if (trwa) throw new BladZmiany("Inna zmiana konfiguracji właśnie się zapisuje. Spróbuj za chwilę.", 409);
   trwa = true;
   const kandydat = `${env.path}.kandydat`;
   try {
     const obecny = fs.readFileSync(env.path, "utf8");
-    fs.writeFileSync(kandydat, scalPlik(obecny, klucz, wartosc), "utf8");
+    const nowy = zmiany.reduce((t, z) => scalPlik(t, z.klucz, z.wartosc), obecny);
+    fs.writeFileSync(kandydat, nowy, "utf8");
     const odmowa = await sprawdz(kandydat, env);
     if (odmowa) throw new BladZmiany(`Serwer nie wstałby z tą zmianą: ${odmowa}`);
     fs.copyFileSync(env.path, `${env.path}.poprzedni`);
@@ -176,10 +199,12 @@ export async function zmienKlucz(
     trwa = false;
   }
 
-  const poprzednio = /* wartość sprzed zmiany, taka jak widzi ją ten proces */ process.env[klucz] ?? null;
-  return k.tajny
-    ? { klucz, z: poprzednio === null ? null : "ustawione", na: wartosc === null ? null : "ustawione" }
-    : { klucz, z: poprzednio, na: wartosc };
+  return zmiany.map(({ klucz, wartosc }, i) => {
+    const poprzednio = /* wartość sprzed zmiany, taka jak widzi ją ten proces */ process.env[klucz] ?? null;
+    return rejestr[i]!.tajny
+      ? { klucz, z: poprzednio === null ? null : "ustawione", na: wartosc === null ? null : "ustawione" }
+      : { klucz, z: poprzednio, na: wartosc };
+  });
 }
 
 /**

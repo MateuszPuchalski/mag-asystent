@@ -24,8 +24,16 @@ describe("Kolejka", () => {
     render(<Kolejka rozmowy={[]} stan={STAN} wybranaId={null} laduje={false}
       onWybierz={() => {}} onOdswiez={() => {}} />);
     expect(screen.getByText(/Brak rozmów/)).toBeInTheDocument();
-    /* Data stoi PODPISEM pod tytułem kolumny, a nie własnym pasmem. */
-    expect(screen.getByText(/synchronizacja/)).toBeInTheDocument();
+    /* Przy zdrowej synchronizacji data stoi w dymku odświeżania. Stary stan
+       mówi baner alarmu, więc linijka pod tytułem byłaby drugim głosem. */
+    expect(screen.getByRole("button", { name: "Odśwież" }).title).toMatch(/synchronizacja/);
+    expect(screen.queryByText(/synchronizacja/)).toBeNull();
+  });
+
+  it("bez synchronizacji linijka pod tytułem mówi to wprost", () => {
+    render(<Kolejka rozmowy={[]} stan={{ ...STAN, ostatniaSynchronizacja: null }} wybranaId={null}
+      laduje={false} onWybierz={() => {}} onOdswiez={() => {}} />);
+    expect(screen.getByText("bez synchronizacji")).toBeInTheDocument();
   });
 
   it("liczba błędów synchronizacji jest widoczna, gdy jest niezerowa", () => {
@@ -405,7 +413,7 @@ describe("Szukanie w kolejce", () => {
   });
 });
 
-describe("kolejność listy (0.215.0)", () => {
+describe("kolejność listy", () => {
   const LISTA = [
     rozmowa({ id: 1, klient: "Najstarsze pytanie", ostatniaWiadomoscAt: "2026-09-01T07:00:00.000Z" }),
     rozmowa({ id: 2, klient: "Świeże pytanie", ostatniaWiadomoscAt: "2026-09-06T09:00:00.000Z" }),
@@ -414,22 +422,11 @@ describe("kolejność listy (0.215.0)", () => {
   const klienci = () => screen.getAllByText(/Najstarsze pytanie|Świeże pytanie|Pilna sprzed tygodnia/)
     .map((e) => e.textContent);
 
-  it("domyślnie zostaje kolejność serwera — PILNE i najdłużej czekające", () => {
-    localStorage.removeItem("wertis.kolejka.porzadek");
+  it("kolejność serwera — PILNE i najdłużej czekające — bez przełącznika", () => {
     render(<Kolejka rozmowy={LISTA} stan={STAN} wybranaId={null} laduje={false}
       onWybierz={() => {}} onOdswiez={() => {}} />);
-    expect(screen.getByLabelText("Kolejność")).toHaveValue("czekanie");
+    expect(screen.queryByLabelText("Kolejność")).toBeNull();
     expect(klienci()).toEqual(["Najstarsze pytanie", "Świeże pytanie", "Pilna sprzed tygodnia"]);
-  });
-
-  it("„od najnowszych” ustawia ostatnią wiadomość na górze, ale PILNE dalej przebija", async () => {
-    localStorage.removeItem("wertis.kolejka.porzadek");
-    render(<Kolejka rozmowy={LISTA} stan={STAN} wybranaId={null} laduje={false}
-      onWybierz={() => {}} onOdswiez={() => {}} />);
-    await userEvent.selectOptions(screen.getByLabelText("Kolejność"), "najnowsze");
-    expect(klienci()).toEqual(["Pilna sprzed tygodnia", "Świeże pytanie", "Najstarsze pytanie"]);
-    /* Wybór to nawyk stanowiska — przeglądarka go pamięta. */
-    expect(localStorage.getItem("wertis.kolejka.porzadek")).toBe("najnowsze");
   });
 });
 
@@ -974,7 +971,7 @@ describe("problemy z zakupem nie dochodzą — nagłówek kolejki", () => {
     const bezPola = { ostatniaSynchronizacja: STAN.ostatniaSynchronizacja, bledy: 0 };
     pokazStan(bezPola as StanSkrzynki);
     expect(ostrzezenie()).toBeNull();
-    expect(screen.getByText(/synchronizacja/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Odśwież" }).title).toMatch(/synchronizacja/);
   });
 
   it("wyłączona w konfiguracji: zdanie w barwie uwagi, przyczyna w dymku i dla czytnika", () => {
@@ -986,7 +983,7 @@ describe("problemy z zakupem nie dochodzą — nagłówek kolejki", () => {
     /* Co zrobić teraz, nie tylko co jest nie tak (dekalog, p. 6). */
     expect(zdanie.getAttribute("title")).toMatch(/Sprawdzaj je w Centrum Wiadomości/);
     /* Data synchronizacji zostaje — ostrzeżenie staje obok, nie zamiast. */
-    expect(screen.getByText(/synchronizacja/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Odśwież" }).title).toMatch(/synchronizacja/);
   });
 
   it("wstrzymana przez Allegro: termin następnej próby i odmowa w dymku", () => {

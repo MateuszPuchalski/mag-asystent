@@ -215,7 +215,7 @@ test("schemat i instrukcja szkicu nie znają danych doboru ani pasowania", async
     const p = wyslane as unknown as { system: Array<{ text: string }>; output_config: { format: { schema: unknown } } };
     const schemat = JSON.stringify(p.output_config.format.schema);
     assert.deepEqual(Object.keys((p.output_config.format.schema as { properties: object }).properties).sort(),
-      ["odczytZeZdjec", "tresc", "twierdzenia", "uzyteFakty", "zastrzezenia"]);
+      ["odczytZeZdjec", "potrzebne", "tresc", "twierdzenia", "uzyteFakty", "zastrzezenia"]);
     assert.doesNotMatch(schemat, /daneDoboru|pasowanie/);
     assert.doesNotMatch(p.system[0]!.text, /daneDoboru|`pasowanie`|kandydat/i);
   } finally {
@@ -231,7 +231,7 @@ test("schemat i instrukcja szkicu nie znają danych doboru ani pasowania", async
    sufit rund kończy pętlę wymuszoną odpowiedzią.                          */
 
 const SZKIC = JSON.stringify({
-  tresc: "Pasuje (N1).", uzyteFakty: ["N1"], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [],
+  tresc: "Pasuje (N1).", uzyteFakty: ["N1"], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [], potrzebne: [],
 });
 const zuzycieRundy = { input_tokens: 100, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 50 };
 
@@ -483,7 +483,7 @@ test("wariant szkicu podmienia model i instrukcję, a wersja idzie do odpowiedzi
     wyslane = p;
     return {
       content: [{ type: "text", text: JSON.stringify({
-        tresc: "Dzień dobry.", uzyteFakty: [], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [],
+        tresc: "Dzień dobry.", uzyteFakty: [], zastrzezenia: [], twierdzenia: [], odczytZeZdjec: [], potrzebne: [],
       }) }],
       model: "claude-sonnet-5-5", stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 },
     };

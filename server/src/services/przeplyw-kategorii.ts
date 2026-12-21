@@ -1,9 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
+import { config } from "../config.js";
 import { transaction } from "../db/db.js";
 import { logEvent } from "./events.js";
 import { publishConversationEvent } from "./conversation-realtime.js";
 import { CEL_KLASYFIKACJI } from "./copilot-klasyfikacja.js";
 import { KATEGORIE, TAKSONOMIA_WERSJA, czyKategoria, type Kategoria } from "./klasyfikacja-slownik.js";
+import { trybAgenta } from "./tryby-agenta.js";
 
 /* ── Przepływ automatyzacji dla każdej kategorii ─────────────────────────────
    Decyzja właściciela: każda kategoria pytania dostaje przepływ zapisany
@@ -244,7 +246,8 @@ function zastrzezenSzkicu(json: unknown): number | null {
  * Wołane PO szkicu, bo „wyslij" patrzy na szkic. Wołane drugi raz po nowym
  * szkicu dopisze brakujące „wyslij", a reszty nie ruszy.
  */
-export function zapiszPropozycje(database: DatabaseSync, rozmowyId: number[], teraz = new Date()): number {
+export function zapiszPropozycje(database: DatabaseSync, rozmowyId: number[], teraz = new Date(),
+  tryby: Record<string, string> = config.agent.tryby): number {
   if (rozmowyId.length === 0) return 0;
   const wiersze = database.prepare(`
     SELECT c.id AS rozmowa, m.id AS wiadomosc, k.id AS decyzja, k.kategoria, k.akcja, k.status,
@@ -262,6 +265,10 @@ export function zapiszPropozycje(database: DatabaseSync, rozmowyId: number[], te
   let nowych = 0;
   transaction(database, () => {
     for (const w of wiersze) {
+      /* Kategoria w trybie „ty": agent tylko podsuwa szkic. Propozycja
+         przepływu to karta do zatwierdzenia, a tej kategorii właściciel
+         nie oddał automatowi nawet w cieniu (Ustawienia → Agent). */
+      if (trybAgenta(tryby, String(w.kategoria)) === "ty") continue;
       /* Szkic liczy się tylko ułożony pod TĘ wiadomość i TĘ decyzję. Szkic
          sprzed poprawki kategorii odpowiada na inne pytanie. */
       const swiezy = Number(w.szkic_wiadomosc) === Number(w.wiadomosc)

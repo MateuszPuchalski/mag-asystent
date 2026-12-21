@@ -110,9 +110,11 @@ function Edytor({ w, onGotowe, onZamknij }: {
    Grupa rejestru bez miejsca tutaj ląduje w karcie zaawansowanej, razem
    z kluczami instalatora. Nowy klucz właściciela nie zniknie więc po cichu:
    najwyżej trafi na dno, dopóki ktoś nie dopisze go tutaj. */
-export const MIEJSCE_KLUCZY: Record<string, "magazyn" | "obsluga" | "serwer"> = {
+export const MIEJSCE_KLUCZY: Record<string, "magazyn" | "obsluga" | "agent" | "serwer"> = {
   magazyn: "magazyn", zdjecia: "magazyn",
   zwroty: "obsluga", allegro: "obsluga", copilot: "obsluga", sfera: "obsluga",
+  /* Klucze agenta mają własny ekran (`UstawieniaAgenta.tsx`), nie tabelę. */
+  agent: "agent",
   serwer: "serwer",
 };
 

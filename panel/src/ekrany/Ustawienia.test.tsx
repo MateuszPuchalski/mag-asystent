@@ -130,6 +130,10 @@ beforeEach(() => {
     /* Obraz jako atrapa odpowiedzi, jak w `Dostawy.test.tsx`: `Response`
        z Node'a nie przyjmuje `Blob` z jsdom. */
     if (url === "/api/dostawcy/5/logo") return { ok: true, status: 200, headers: new Headers({ "content-type": "image/png" }), blob: async () => new Blob() } as unknown as Response;
+    if (url === "/api/obsluga/agent") return odp({ kategorie: [
+      { kategoria: "ORDER_STATUS", tryb: "cien", samMozliwe: true, ocenionych: 0, zgodnych: 0 }],
+      naGodzine: 10, werdykt: { uznanieDoZl: 50, sufitZl: 300, znanaWadaUznanych: 3 },
+      styl: { proponujTowar: true, potrzebne: true, wskazowki: "" }, sufitWskazowek: 500, lekcje: [] });
     if (url === "/api/obsluga/tagi") return odp({ tagi: [
       { id: 1, nazwa: "u producenta / u dostawcy", aktywny: true },
       { id: 2, nazwa: "stary tag", aktywny: false }] });
@@ -159,7 +163,7 @@ describe("Ustawienia w panelu", () => {
       .toEqual(["Dane firmy do protokołów", "Logo dostawców"]);
     const grupy = within(screen.getByRole("navigation", { name: "Grupy ustawień" })).getAllByRole("button");
     expect(grupy.map((b) => b.querySelector("span")!.textContent))
-      .toEqual(["Firma", "Magazyn", "Ludzie i urządzenia", "Obsługa klienta", "Serwer"]);
+      .toEqual(["Firma", "Magazyn", "Ludzie i urządzenia", "Obsługa klienta", "Agent", "Serwer"]);
     expect(grupy[0]).toHaveAttribute("aria-current", "page");
     /* Bez zdań o innych ekranach. */
     expect(screen.queryByText(/Pomiary obsługi są w Analizie/)).toBeNull();
@@ -182,6 +186,9 @@ describe("Ustawienia w panelu", () => {
     await userEvent.click(within(nav).getByRole("button", { name: /^Obsługa klienta/ }));
     await screen.findByText("Termin na zwrot");
     expect(tytuly()).toEqual(["Tagi spraw", "Zwroty i reklamacje"]);
+    await userEvent.click(within(nav).getByRole("button", { name: /^Agent/ }));
+    await screen.findByRole("heading", { name: "Kto odpowiada" });
+    expect(tytuly()).toEqual(["Kto odpowiada", "Granice", "Sprzedaż i styl", "Czego agent się nauczył"]);
     await userEvent.click(within(nav).getByRole("button", { name: /^Serwer/ }));
     await screen.findByText("serwer-subiekta");
     expect(tytuly()).toEqual(["Aktualizacja serwera", "Konfiguracja serwera"]);

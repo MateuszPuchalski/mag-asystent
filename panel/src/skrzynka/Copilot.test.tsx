@@ -81,24 +81,19 @@ describe("pasek Copilota nad kolejką", () => {
   it("powód wyłączenia NIE GINIE — niesie go znak w nagłówku", () => {
     /* §4.3: fakt wolno wyciszyć, nie wolno schować. Zdanie stoi w podpowiedzi,
        ale stoi na ekranie i mówi PRZYCZYNĘ. */
-    render(<ZnakCopilota kandydaci={[rozmowa()]}
+    render(<ZnakCopilota
       stan={{ ...WLACZONY, wlaczony: false, powod: "Copilot nie ma klucza." }} />);
     expect(screen.getByLabelText("Copilot nie ma klucza.")).toBeTruthy();
   });
 
-  it("nie ma czego rozpoznawać — pasmo milczy, a znak mówi to wprost", () => {
+  it("nie ma czego rozpoznawać — pasmo i znak milczą", () => {
+    /* Wszystko rozpoznane to stan zwykły. Ikona bez podpisu w nagłówku
+       listy była czwartą z rzędu i nic nie wnosiła. */
     const { container } = render(
       <PasekCopilota stan={WLACZONY} kandydaci={[]} onRozpoznaj={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();
-    render(<ZnakCopilota stan={WLACZONY} kandydaci={[]} />);
-    expect(screen.getByLabelText(/Wszystkie rozmowy w tym kubełku/)).toBeTruthy();
-  });
-
-  it("znak milczy, gdy JEST co rozpoznawać — wtedy mówi pasmo", () => {
-    /* Dwa głosy o jednej rzeczy to ten sam błąd, który ten przyrost naprawia
-       w wierszu kolejki. Liczba i przycisk stoją w paśmie; znak ustępuje. */
-    const { container } = render(<ZnakCopilota stan={WLACZONY} kandydaci={[rozmowa()]} />);
-    expect(container).toBeEmptyDOMElement();
+    const znak = render(<ZnakCopilota stan={WLACZONY} />);
+    expect(znak.container).toBeEmptyDOMElement();
   });
 
   it("limit partii nie zjada reszty kubełka po cichu", () => {

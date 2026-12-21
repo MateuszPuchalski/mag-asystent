@@ -32,14 +32,17 @@ export const Przycisk = ({ wariant = "drugi", className = "", ...p }: PrzyciskPr
  * ta etykieta nazywa jedną liczbę albo jedno zdanie stojące tuż obok.
  *
  * Dlatego NIE jest pogrubiona, a nagłówek sekcji jest: waga to jedyne, co je
- * na ekranie rozróżnia, gdy obie są drobne i w wersalikach. Przy „Dostępny"
- * pogrubienie byłoby wręcz szkodliwe — etykieta konkurowałaby z liczbą 24 px,
- * którą podpisuje.
+ * na ekranie rozróżnia, gdy obie są drobne. Przy „Dostępny" pogrubienie
+ * byłoby wręcz szkodliwe — etykieta konkurowałaby z liczbą 24 px, którą
+ * podpisuje.
+ *
+ * ZWYKŁE LITERY, NIE WERSALIKI, i szarość o stopień ciemniejsza. Drobne
+ * wersaliki w jasnej szarości czytało się jak ozdobę, nie jak słowo.
  */
 export const EtykietaWartosci = ({ className = "", children }: {
   className?: string; children: React.ReactNode;
 }) =>
-  <span className={`text-podpis uppercase tracking-wide text-slate-500 ${className}`}>
+  <span className={`text-podpis text-slate-600 ${className}`}>
     {children}</span>;
 
 /* ── JEDEN NAGŁÓWEK SEKCJI NA CAŁY PANEL ─────────────────────────────────────
@@ -51,7 +54,7 @@ export const EtykietaWartosci = ({ className = "", children }: {
 
    `ton` bierze wyłącznie barwę, nie resztę łańcucha — barwa mówi o źródle
    albo randze treści pod nagłówkiem, a nie o innym kształcie nagłówka. */
-export function NaglowekSekcji({ ikona, ton = "text-slate-500", jako: Znacznik = "span",
+export function NaglowekSekcji({ ikona, ton = "text-slate-600", jako: Znacznik = "span",
   className = "", children }: {
   ikona?: React.ReactNode;
   /** Sama barwa. Domyślnie szara; inna mówi o źródle albo randze treści. */
@@ -61,7 +64,7 @@ export function NaglowekSekcji({ ikona, ton = "text-slate-500", jako: Znacznik =
   className?: string;
   children: React.ReactNode;
 }) {
-  return <Znacznik className={`flex items-center gap-1.5 text-podpis font-bold uppercase tracking-wider ${ton} ${className}`}>
+  return <Znacznik className={`flex items-center gap-1.5 text-podpis font-bold ${ton} ${className}`}>
     {ikona}{children}
   </Znacznik>;
 }
