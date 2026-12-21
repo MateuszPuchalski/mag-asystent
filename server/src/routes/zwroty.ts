@@ -3,12 +3,12 @@ import { sesjaZadania, subiekt } from "../context.js";
 import { autoryzuj } from "../services/auth.js";
 import { transaction } from "../db/db.js";
 import { db } from "../db/db.js";
+import { koszykiBezDokumentu, wypuscMmMimoKorekt, zamknijKosz } from "../services/koszyk-mm.js";
 import {
-  koszykiBezDokumentu, otwarteKoszyki, skladDoZaznaczenia, wypuscMmMimoKorekt,
-  zalozKoszyk, usunKoszyk, WyborKoszyka,
-  zamknijKosz, zaznaczSkladnik, skladnikNaOutlet,
-  dolozTowar, zdejmijTowar,
+  otwarteKoszyki, zalozKoszyk, usunKoszyk, WyborKoszyka,
 } from "../services/kosze-zwrotow.js";
+import { skladDoZaznaczenia, zaznaczSkladnik, skladnikNaOutlet } from "../services/koszyk-sklad.js";
+import { dolozTowar, zdejmijTowar } from "../services/koszyk-towar.js";
 import { koszeZwrotu } from "../services/kosz-wglad.js";
 import { towarZKodu } from "../services/kosz-rozkladanie.js";
 import { wierszeDokumentuZwrotu } from "../services/komplety.js";

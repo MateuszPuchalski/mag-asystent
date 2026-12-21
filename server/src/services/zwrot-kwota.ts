@@ -3,7 +3,7 @@ import { iloscLiczona } from "./ilosc-zwrotu.js";
 import { podKlucz, podnies, zdarzenie, ZwrotConflict } from "./zwrot-zapis.js";
 import { logEvent } from "./events.js";
 import { zakolejkujZw, odsunZwPrzedRecznym } from "./zw-automat.js";
-import { wypuscGotoweKoszyki } from "./kosze-zwrotow.js";
+import { wypuscGotoweKoszyki } from "./koszyk-mm.js";
 
 /* ── Pieniądze zwrotu ────────────────────────────────────────────────────────
    Potrącenie, kwota i korekta, czyli ostatnie szczeble przed zamknięciem.

@@ -1,6 +1,6 @@
 import { db as defaultDb, type Db } from "../db/db.js";
 import { zwiazFakturyPewne, zwiazKorektyPewne } from "./faktury.js";
-import { wypuscGotoweKoszyki } from "./kosze-zwrotow.js";
+import { wypuscGotoweKoszyki } from "./koszyk-mm.js";
 import { dokolejkujZalegleZw } from "./zw-automat.js";
 import { zwiazPewne } from "./sygnatury.js";
 

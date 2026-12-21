@@ -1,7 +1,7 @@
 import { db } from "../db/db.js";
 import { subiekt } from "../context.js";
 import { config } from "../config.js";
-import { dokumentyPozaWertis } from "./delivery.js";
+import { dokumentyPozaWertis } from "./dostawa-poza-wertis.js";
 
 /* ── „Przyjechało, ale jeszcze nie na półce" ─────────────────────────────────
    Magazynier nie zastaje towaru w regale i nie ma jak sprawdzić, czy to dlatego,

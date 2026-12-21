@@ -2,7 +2,7 @@ import { subiekt } from "../context.js";
 import { aliasKodu } from "./ean-alias.js";
 import { db, nowIso, transaction } from "../db/db.js";
 import { BladKosza, wierszKosza } from "./kosz-wspolne.js";
-import { validateDeliveryLocation, adresyOczekiwane } from "./delivery.js";
+import { validateDeliveryLocation, adresyOczekiwane } from "./dostawa-adresy.js";
 import { parseLocs } from "../locs.js";
 import { enqueueSetLocation } from "./queue.js";
 import { config } from "../config.js";

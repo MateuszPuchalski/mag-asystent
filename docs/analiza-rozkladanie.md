@@ -25,7 +25,7 @@ Kolektor przy rozkładaniu:
 
 ## 1. Dostawa krajowa — dokument jako jednostka pracy
 
-`server/src/services/delivery.ts`, ekrany `android/app/…/ui/delivery/`.
+`server/src/services/delivery.ts` i `dostawa-*.ts`, ekrany `android/app/…/ui/delivery/`.
 
 1. **Lista dokumentów** (`listDocuments`) — FZ/PZ na MAG z ostatnich 14 dni
    z paskiem postępu liczonym z `delivery_line`. Dokument **w buforze** też jest

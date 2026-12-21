@@ -628,7 +628,7 @@ test("powrót nie wychodzi, dopóki MM na regał nie weszło do Subiekta", async
 });
 
 test("kosz rozłożony przed korektą: najpierw MM na regał, potem powrót", async () => {
-  const { wypuscGotoweKoszyki } = await import("./kosze-zwrotow.js");
+  const { wypuscGotoweKoszyki } = await import("./koszyk-mm.js");
   const koszId = koszZeZwrotu("Z-20", null);
   rozloz(koszId);
   const mm = () => db()

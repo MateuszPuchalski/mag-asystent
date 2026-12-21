@@ -5758,7 +5758,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Notatka biura przy zwrocie z cofnięciem | **działa** | `zapiszNotatkeZwrotu`, `cofnijNotatkeZwrotu`, kolumny `notatka_*`; wolno ją dopisać przy zwrocie zamkniętym |
 | Rozjazdy rekoncyliacji w panelu obsługi | **działa** | `GET /api/obsluga/zwroty/rozjazdy` — cztery kontrole zwrotów, bez reszty hali; od 0.319.0 pasek liczy rodzajami, a numery pokazuje po kliknięciu |
 | Prowadzący zwrot i sito „Moje"/„Niczyje" | **działa** | `stempelProwadziZwrot`, kolumny `prowadzi_*`; `panel/src/sprawy/Moje.tsx` bez zmian, klawisze `m` i `n` |
-| Klawisze kubełka z §25a.2 | **działa** | nasłuch w `panel/src/ekrany/Zwroty.tsx`, rejestr akcji w `zwroty/klawisze.ts`, pasek `sprawy/Skroty.tsx`; do 0.283.0 litery stały przy przyciskach jako podpowiedzi bez nasłuchu |
+| Klawisze kubełka z §25a.2 | **działa** | nasłuch w `panel/src/ekrany/Zwroty.tsx`, obsługa w `zwroty/klawiszeKubelka.ts`, rejestr akcji w `zwroty/klawisze.ts`, pasek `sprawy/Skroty.tsx`; do 0.283.0 litery stały przy przyciskach jako podpowiedzi bez nasłuchu |
 | Ocena wszystkich pozycji hurtem | **działa** | `Shift+S` i przycisk przy więcej niż jednej nieocenionej pozycji; po kolei, z wersją z poprzedniego zapisu |
 | Kupujący, przewoźnik, płatność i rodzaj dokumentu | **działa** | `zwrot_klienta.kupujacy_login`, `zamowienie_klienta.platnosc_typ` |
 | Potrącenie za utratę wartości pozycji | **działa** | `zapiszPotracenie`, `panel/src/zwroty/Potracenie.tsx` |

@@ -2,7 +2,7 @@ import { db } from "../db/db.js";
 import { config } from "../config.js";
 import { sciezkaZdjecia, zapiszZdjecie } from "./foto.js";
 import { logEvent } from "./events.js";
-import { closeIfComplete } from "./delivery.js";
+import { closeIfComplete } from "./dostawa-odkladanie.js";
 import { enqueueMM } from "./queue.js";
 import { wierszCsv, zbudujCsv } from "./csv.js";
 import type { ProblemView, ProblemType } from "../types.js";

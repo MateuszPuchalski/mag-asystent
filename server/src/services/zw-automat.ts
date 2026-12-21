@@ -4,7 +4,7 @@ import type { MmItem } from "../adapters/sfera.js";
 import { logEvent } from "./events.js";
 import { iloscLiczona } from "./ilosc-zwrotu.js";
 import { skladPozycji } from "./komplety.js";
-import { wypuscGotoweKoszyki } from "./kosze-zwrotow.js";
+import { wypuscGotoweKoszyki } from "./koszyk-mm.js";
 import { enqueueZw } from "./queue.js";
 
 /* ── Automatyczny ZW do paragonu ────────────────────────────────────────────

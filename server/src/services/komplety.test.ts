@@ -7,10 +7,9 @@ import { skladPozycji, wierszeDokumentuZwrotu } from "./komplety.js";
 import { ocenPozycje } from "./zwrot-decyzja.js";
 import { pozycjeNaOutlet, przeniesionoNaOutlet } from "./zwrot-outlet.js";
 import { wskazSklad } from "./zwrot-pozycje.js";
-import {
-  dolozDoKosza, przeliczKosz, skladDoZaznaczenia, skladnikNaOutlet, wypuscGotoweKoszyki,
-  zamknijKosz, zaznaczSkladnik, zdejmijZKosza,
-} from "./kosze-zwrotow.js";
+import { dolozDoKosza, zdejmijZKosza } from "./kosze-zwrotow.js";
+import { przeliczKosz, wypuscGotoweKoszyki, zamknijKosz } from "./koszyk-mm.js";
+import { skladDoZaznaczenia, skladnikNaOutlet, zaznaczSkladnik } from "./koszyk-sklad.js";
 
 /* ── Komplet rozbity na paragonie ───────────────────────────────────────────
    Oferta sprzedaje się jako komplet, a na magazynie leży osobno; do koszyka

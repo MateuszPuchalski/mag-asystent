@@ -2216,7 +2216,7 @@ CREATE TABLE IF NOT EXISTS oferta_komplet (
 -- Pozycje kosza — SNAPSHOT z chwili otwarcia przyjęcia: to, co fizycznie leży
 -- w koszu, przepisane z dokumentu MM ZWROTY. Snapshot danych DOKUMENTU chroni
 -- pracę magazyniera przed późniejszą zmianą; ADRES snapshotem nie jest —
--- liczy się żywy, jak przy dostawach (`adresyOczekiwane` w services/delivery.ts).
+-- liczy się żywy, jak przy dostawach (`adresyOczekiwane` w services/dostawa-adresy.ts).
 CREATE TABLE IF NOT EXISTS kosz_pozycja (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   kosz_id       INTEGER NOT NULL REFERENCES kosz(id),

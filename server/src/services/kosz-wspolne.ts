@@ -70,7 +70,7 @@ export const RODZAJ_KARTON = "karton";
 
 /**
  * Odpad — koszyk oceniony „utylizacja", z własnym magazynem
- * docelowym (`services/kosze-zwrotow.ts`). Hala go NIE rozkłada; stała stoi
+ * docelowym (`services/koszyk-wspolny.ts`). Hala go NIE rozkłada; stała stoi
  * tu, bo to ten sam byt w tej samej tabeli, a lista kolektora musi umieć go
  * nazwać, żeby odsiać.
  */

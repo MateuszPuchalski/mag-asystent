@@ -21,7 +21,7 @@ import {
 import { znajdzZwrotPoKodzie } from "./zwrot-skan.js";
 import { osZwrotu, zapiszNotatkeZwrotu, cofnijNotatkeZwrotu } from "./zwrot-os.js";
 import { ZwrotConflict } from "./zwrot-zapis.js";
-import { zamknijKosz } from "./kosze-zwrotow.js";
+import { zamknijKosz } from "./koszyk-mm.js";
 import { paczkiKlienta, zamowienieRozmowy } from "./zamowienia.js";
 
 /* ── Strażnicy kolejki zwrotów ───────────────────────────────────────────────

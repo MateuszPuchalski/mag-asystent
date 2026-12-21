@@ -45,7 +45,7 @@ function adresyWDrodze(koszId: number): number {
  * Dokąd cofa się bufor — i czy w ogóle wiadomo dokąd.
  *
  * Kosz złożony w aplikacji ma trasę z konfiguracji: sam wysłał towar
- * MAG→ZWROTY (`kosze-zwrotow.ts`), więc wraca tą samą drogą w drugą stronę.
+ * MAG→ZWROTY (`koszyk-mm.ts`), więc wraca tą samą drogą w drugą stronę.
  * Kosz z dokumentu wraca TAM, SKĄD PRZYJECHAŁ — magazynem docelowym jest
  * `mm_mag_z`, czyli `dok_MagId` tamtego przesunięcia. Wzięcie zamiast tego
  * `config.magId.MAG` byłoby zgadywaniem: filtr importu pilnuje wyłącznie
@@ -100,7 +100,7 @@ export function zakolejkujPowrot(koszId: number, autor: string): number | null {
   if (!trasa) return null;
   if (adresyWDrodze(koszId) > 0) return null;
   /* POWRÓT PO PRZYJEŹDZIE. Kosz złożony w aplikacji wysyła towar na regał
-     WŁASNYM MM (`kosze-zwrotow.ts`), a to MM czeka na komplet korekt. Hala
+     WŁASNYM MM (`koszyk-mm.ts`), a to MM czeka na komplet korekt. Hala
      rozkłada kosz wcześniej, bo zamknięcie jest czynnością fizyczną.
 
      Powrót zamówiony od razu zdejmowałby z regału zwrotów stan, którego tam
@@ -120,7 +120,7 @@ export function zakolejkujPowrot(koszId: number, autor: string): number | null {
   if (odlozone.length === 0) return null;
 
   /* Pozycje SUMUJĄ SIĘ po kartotece — ten sam towar z dwóch zwrotów to jedna
-     linia dokumentu, tak samo jak przy MM na bufor (`kosze-zwrotow.ts`). */
+     linia dokumentu, tak samo jak przy MM na bufor (`koszyk-mm.ts`). */
   const wgTowaru = new Map<number, number>();
   for (const p of odlozone) {
     wgTowaru.set(Number(p.tw_id), (wgTowaru.get(Number(p.tw_id)) ?? 0) + Number(p.ilosc));

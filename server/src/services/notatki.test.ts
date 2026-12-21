@@ -18,12 +18,18 @@ process.env.MAG_ID_ZWROTY = "3";
 
 let db: typeof import("../db/db.js").db;
 let N: typeof import("./notatki.js");
-let D: typeof import("./delivery.js");
+let D: typeof import("./delivery.js")
+  & typeof import("./dostawa-odkladanie.js")
+  & typeof import("./dostawa-zakonczenie.js");
 
 before(async () => {
   ({ db } = await import("../db/db.js"));
   N = await import("./notatki.js");
-  D = await import("./delivery.js");
+  D = {
+    ...(await import("./delivery.js")),
+    ...(await import("./dostawa-odkladanie.js")),
+    ...(await import("./dostawa-zakonczenie.js")),
+  };
 });
 
 const DOK = 800;

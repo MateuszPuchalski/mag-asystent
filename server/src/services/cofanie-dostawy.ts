@@ -5,12 +5,8 @@ import { parseLocs } from "../locs.js";
 import { enqueueSetLocation } from "./queue.js";
 import { logEvent } from "./events.js";
 import { etykietaTypu } from "./problems.js";
-import {
-  statusZIlosci,
-  stosOdlozen,
-  validateDeliveryLocation,
-  type CofniecieOdlozenia,
-} from "./delivery.js";
+import { statusZIlosci, stosOdlozen, type CofniecieOdlozenia } from "./dostawa-linia.js";
+import { validateDeliveryLocation } from "./dostawa-adresy.js";
 
 /* ── Cofanie pomyłek przy rozkładaniu dostawy ────────────────────────────────
    Bez tego pomyłka przy dostawie byłaby w czterech miejscach nieodwracalna:

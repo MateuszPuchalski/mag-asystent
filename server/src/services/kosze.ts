@@ -5,10 +5,10 @@ import {
 } from "./kosz-mm.js";
 import { db } from "../db/db.js";
 import { jestKoszemWirtualnym, RODZAJ_KARTON, RODZAJ_ODPAD, wierszKosza } from "./kosz-wspolne.js";
-import { adresyOczekiwane, adresyWszystkie, porownajAlejkowo } from "./delivery.js";
+import { adresyOczekiwane, adresyWszystkie, porownajAlejkowo } from "./dostawa-adresy.js";
 import { subiekt } from "../context.js";
 import { adnotacjaStrefy } from "./zbiorki.js";
-import { koszDoEdycji } from "./kosze-zwrotow.js";
+import { koszDoEdycji } from "./koszyk-wspolny.js";
 
 /* ── Kosze: lista i szczegół ─────────────────────────────────────────────────
    Sam odczyt. Cykl życia kosza opisuje `kosz-wspolne.ts`.                  */
@@ -351,7 +351,7 @@ export function szczegolKosza(koszId: number): SzczegolKosza {
      razy ta sama półka". Koszyk trzyma wiersz na każdą pozycję zwrotu, bo tym
      wierszem wraca ślad na oś zwrotu — ale magazynier niesie te trzy sztuki
      w jednej ręce i idzie z nimi RAZ. Na dokument MM i tak wchodzą zsumowane
-     (`kosze-zwrotow.ts`), więc rozbicie żyło wyłącznie na ekranie.
+     (`koszyk-mm.ts`), więc rozbicie żyło wyłącznie na ekranie.
 
      Sklejamy WYŁĄCZNIE wiersze nieodróżnialne: ten sam towar, ten sam stan,
      ten sam adres, ten sam powód pominięcia, ta sama odpowiedź na „później"
@@ -399,7 +399,7 @@ export function szczegolKosza(koszId: number): SzczegolKosza {
      Sortujemy TU, a nie na kolektorze, bo tę samą listę czyta panel biura
      (`/api/biuro/kosze/:id`). Dwa niezależne sortowania rozjechałyby się przy
      pierwszej zmianie jednego z nich — powód i cena tej zasady stoją przy
-     `porownajAlejkowo` w services/delivery.ts.                              */
+     `porownajAlejkowo` w services/dostawa-adresy.ts.                        */
   const zrobionaAt = new Map(
     wiersze.map((w) => [
       w.id as number,
