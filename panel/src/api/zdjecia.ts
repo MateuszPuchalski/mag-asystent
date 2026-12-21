@@ -21,13 +21,15 @@ export interface PozycjaBezZdjecia {
   oczekuje: boolean;
 }
 
-export interface ListaBezZdjecia {
+export interface ListaTowarow<T> {
   /** `false`, gdy funkcja jest wyłączona na serwerze; wtedy `powod` mówi dlaczego. */
   wlaczone: boolean;
   powod?: string;
   razem: number;
-  pozycje: PozycjaBezZdjecia[];
+  pozycje: T[];
 }
+
+export type ListaBezZdjecia = ListaTowarow<PozycjaBezZdjecia>;
 
 export const NA_STRONIE = 50;
 
@@ -418,17 +420,17 @@ export function useBudujIndeks() {
 }
 
 /**
- * Wszystkie towary bez zdjęcia, strona po stronie. Sam odczyt, więc bez haka
- * mutacji. `null`, gdy agent zatrzymał zbiórkę.
+ * Cała lista towarów, strona po stronie. Sam odczyt, więc bez haka mutacji.
+ * `null`, gdy agent zatrzymał zbiórkę.
  */
-export async function zbierzBezZdjecia(postep: (zebrane: number, razem: number) => void,
-  stop: () => boolean): Promise<ListaBezZdjecia | null> {
-  const pozycje: PozycjaBezZdjecia[] = [];
+async function zbierzStrony<T>(adres: string, parametry: Record<string, string>,
+  postep: (zebrane: number, razem: number) => void, stop: () => boolean): Promise<ListaTowarow<T> | null> {
+  const pozycje: T[] = [];
   let razem = 0;
   for (let offset = 0; ; offset += ZBIORKA_NA_STRONE) {
     if (stop()) return null;
-    const p = new URLSearchParams({ q: "", limit: String(ZBIORKA_NA_STRONE), offset: String(offset), sortuj: "sprzedaz" });
-    const d = await api<ListaBezZdjecia>(`/api/zdjecia/bez-zdjecia?${p}`);
+    const p = new URLSearchParams({ ...parametry, limit: String(ZBIORKA_NA_STRONE), offset: String(offset) });
+    const d = await api<ListaTowarow<T>>(`${adres}?${p}`);
     if (!d.wlaczone) return d;
     razem = d.razem;
     pozycje.push(...d.pozycje);
@@ -438,6 +440,9 @@ export async function zbierzBezZdjecia(postep: (zebrane: number, razem: number) 
   }
   return { wlaczone: true, razem, pozycje };
 }
+
+export const zbierzBezZdjecia = (postep: (zebrane: number, razem: number) => void, stop: () => boolean) =>
+  zbierzStrony<PozycjaBezZdjecia>("/api/zdjecia/bez-zdjecia", { q: "", sortuj: "sprzedaz" }, postep, stop);
 
 /* ── TOWARY ZE ZDJĘCIEM ────────────────────────────────────────────────────
    Do szukania niewyraźnych zdjęć kartotek. Serwer oddaje towary ze zdjęciem
@@ -453,34 +458,8 @@ export interface PozycjaZeZdjeciem {
   oczekuje: boolean;
 }
 
-export interface ListaZeZdjeciem {
-  wlaczone: boolean;
-  powod?: string;
-  razem: number;
-  pozycje: PozycjaZeZdjeciem[];
-}
-
-/**
- * Wszystkie towary ze zdjęciem, strona po stronie. Sam odczyt, więc bez haka
- * mutacji. `null`, gdy agent zatrzymał zbiórkę.
- */
-export async function zbierzZeZdjeciem(postep: (zebrane: number, razem: number) => void,
-  stop: () => boolean): Promise<ListaZeZdjeciem | null> {
-  const pozycje: PozycjaZeZdjeciem[] = [];
-  let razem = 0;
-  for (let offset = 0; ; offset += ZBIORKA_NA_STRONE) {
-    if (stop()) return null;
-    const p = new URLSearchParams({ limit: String(ZBIORKA_NA_STRONE), offset: String(offset) });
-    const d = await api<ListaZeZdjeciem>(`/api/zdjecia/ze-zdjeciem?${p}`);
-    if (!d.wlaczone) return d;
-    razem = d.razem;
-    pozycje.push(...d.pozycje);
-    postep(pozycje.length, razem);
-    /* Pusta strona też kończy: lista mogła się skrócić w trakcie zbiórki. */
-    if (d.pozycje.length === 0 || pozycje.length >= razem) break;
-  }
-  return { wlaczone: true, razem, pozycje };
-}
+export const zbierzZeZdjeciem = (postep: (zebrane: number, razem: number) => void, stop: () => boolean) =>
+  zbierzStrony<PozycjaZeZdjeciem>("/api/zdjecia/ze-zdjeciem", {}, postep, stop);
 
 /** Pełne zdjęcie główne kartoteki do pomiaru. Ta sama trasa co kafel, więc serwer bierze je z pamięci podręcznej. */
 export const pobierzZdjecieTowaru = (twId: number): Promise<Blob> => pobierzBlob(sciezka(twId));
