@@ -4997,7 +4997,7 @@ więc z reklamacji nic nie idzie do dostawcy modelu. Zapisane karty zostają
 w `reklamacja_karta`, ale szczegóły sprawy już ich nie niosą. Kod serwisu
 zszedł razem z nimi (§25b.15).
 
-**Werdykt automatu w cieniu (@wydanie).** Decyzja właściciela z 21 grudnia
+**Werdykt automatu w cieniu (0.650.0).** Decyzja właściciela z 21 grudnia
 2026: automat ma kiedyś sam uznawać jasne reklamacje, ale najpierw w cieniu.
 Reguły bez modelu stoją w `services/werdykt-automatu.ts`. Uznanie proponują
 cztery kryteria: potwierdzona pomyłka wysyłki, szkoda w transporcie ze
