@@ -147,6 +147,21 @@ export function faktyZTekstu(tekst: string): FaktSita[] {
 }
 
 /**
+ * Fakty zapisanego wejścia bez faktów podanych rodzajów, dla zestawu
+ * testowego: ten sam szkic z lekcjami biura i bez nich. Tutaj, a nie
+ * w zestawie, bo `FaktyBezpieczne` produkuje wyłącznie ten plik. Wiersz
+ * wypada w całości, a pozostałe fakty trzymają swoje numery, bo szkic
+ * zapisany powołuje się właśnie na nie.
+ */
+export function faktyBez(tekst: FaktyBezpieczne, rodzaje: ReadonlySet<string>): FaktyBezpieczne {
+  const doZdjecia = new Set(faktyZTekstu(String(tekst)).filter((f) => rodzaje.has(f.rodzaj)).map((f) => f.id));
+  if (doZdjecia.size === 0) return tekst;
+  return String(tekst).split("\n")
+    .filter((w) => !doZdjecia.has(/^(F\d+): /.exec(w)?.[1] ?? ""))
+    .join("\n") as FaktyBezpieczne;
+}
+
+/**
  * Kategorie, przy których szkic pyta o dane maszyny i części (intake).
  * `WRONG_PRODUCT` jest na liście, bo „przyszło co innego" rozstrzyga się
  * porównaniem numerów i danych z tabliczki.
