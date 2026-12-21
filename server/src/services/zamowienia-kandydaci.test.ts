@@ -31,6 +31,7 @@ let kandydaciZamowien: typeof import("./zamowienia-kandydaci.js").kandydaciZamow
 let wskazZamowienie: typeof import("./zamowienia-kandydaci.js").wskazZamowienie;
 let zamowienieWskazane: typeof import("./zamowienia-kandydaci.js").zamowienieWskazane;
 let numerZamowieniaRozmowy: typeof import("./zamowienia-kandydaci.js").numerZamowieniaRozmowy;
+let zgodnoscWiazan: typeof import("./wiazanie-automatu.js").zgodnoscWiazan;
 
 let konto = 0;
 let rozmowaId = 0;
@@ -40,6 +41,7 @@ before(async () => {
   ({ db } = await import("../db/db.js"));
   ({ kandydaciZamowien, wskazZamowienie, zamowienieWskazane, numerZamowieniaRozmowy } =
     await import("./zamowienia-kandydaci.js"));
+  ({ zgodnoscWiazan } = await import("./wiazanie-automatu.js"));
 });
 
 function rozmowa(watek: string, login: string | null): number {
@@ -177,6 +179,39 @@ test("wskazanie zostawia ślad w dzienniku", () => {
     "SELECT user_id FROM events WHERE type='rozmowa_zamowienie_wskazane'").get() as
     { user_id: string } | undefined;
   assert.equal(e?.user_id, "A. Lewandowska");
+});
+
+/* ── Tryb cienia: propozycja automatu zamrożona przy wskazaniu ───────────────
+   Pomiar porównuje propozycję z chwili decyzji z wyborem człowieka. Bez
+   zamrożenia liczby mówiłyby o dzisiejszych regułach, nie o tych z dnia. */
+test("wskazanie zamraża propozycję automatu, a pomiar liczy zgodność", () => {
+  const swiezo = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  zakup("chips20", "ord-1", swiezo, [["Filtr", "13187800218"]]);
+  zakup("chips20", "ord-2", swiezo, [["Pompa", "999"]]);
+  wskazZamowienie(rozmowaId, "ord-1", agent);
+
+  const p = JSON.parse((db().prepare(
+    "SELECT payload FROM events WHERE type='rozmowa_zamowienie_wskazane'").get() as
+    { payload: string }).payload) as { automat: { externalId: string; powod: string } };
+  assert.equal(p.automat.externalId, "ord-1");
+  assert.equal(p.automat.powod, "ta_oferta");
+
+  /* Poprawka człowieka na inne zamówienie to jego ostateczna decyzja. */
+  wskazZamowienie(rozmowaId, "ord-2", agent);
+  const z = zgodnoscWiazan(db(), "2000-01-01");
+  assert.equal(z.zPropozycja, 1);
+  assert.equal(z.zgodnych, 0);
+  assert.equal(z.innych, 1);
+});
+
+test("wskazanie bez jednoznacznego kandydata liczy się jako milczenie automatu", () => {
+  const swiezo = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  zakup("chips20", "ord-1", swiezo, [["Filtr", "1"]]);
+  zakup("chips20", "ord-2", swiezo, [["Pompa", "2"]]);
+  wskazZamowienie(rozmowaId, "ord-2", agent);
+  const z = zgodnoscWiazan(db(), "2000-01-01");
+  assert.equal(z.bezPropozycji, 1);
+  assert.equal(z.zPropozycja, 0);
 });
 
 /* ── Zamówienie rozmowy z najnowszej wiadomości PO CZASIE ─────────────────────

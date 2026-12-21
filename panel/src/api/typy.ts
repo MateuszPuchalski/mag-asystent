@@ -606,6 +606,21 @@ export type KandydatZamowienia = {
   maTeOferte: boolean;
 };
 
+export type PowodWiazania = "ta_oferta" | "jedyny_zakup";
+
+/** Z czym automat związałby rozmowę, w trybie cienia. Wiąże nadal człowiek. */
+export type PropozycjaWiazania = { wersja: string; externalId: string; powod: PowodWiazania };
+
+/** Wskazania zamówień przez biuro wobec propozycji automatu, z 30 dni. */
+export interface ZgodnoscWiazan {
+  zPropozycja: number;
+  zgodnych: number;
+  innych: number;
+  /** Wskazania, przy których automat milczał. */
+  bezPropozycji: number;
+  naPowod: Array<{ powod: PowodWiazania; wskazan: number; zgodnych: number }>;
+}
+
 export type OsRozmowy = {
   rozmowa: Rozmowa;
   os: WpisOsi[];
@@ -621,6 +636,8 @@ export type OsRozmowy = {
    * którym chodzi zakładka „Klient".
    */
   kandydaciZamowien: KandydatZamowienia[];
+  /** Propozycja automatu, gdy rozmowa nie ma zamówienia, a wybór jest jednoznaczny. */
+  automatZamowienie?: PropozycjaWiazania | null;
   /** Zwroty TEGO zamówienia — ten sam wiersz, co w kolejce zwrotów. */
   zwroty: Zwrot[];
   /* Spoiwo kolejek (S1 i S3, `docs/obsluga-klienta-calosc.md`): reklamacje
@@ -1796,6 +1813,7 @@ export interface KolejkaReklamacji {
   przypomnienia?: PrzypomnieniaWCieniu[];
   /** Następny krok automatu w cieniu wobec ruchów biura z 30 dni; brak = starszy serwer. */
   krokiAutomatu?: KrokiAutomatuWCieniu[];
+  wiazaniaAutomatu?: ZgodnoscWiazan;
 }
 
 export interface SzczegolReklamacji {

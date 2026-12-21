@@ -7,6 +7,7 @@ import { logEvent } from "./events.js";
 import { imieAutora } from "./conversations.js";
 import { linkZamowienia } from "./allegro-linki.js";
 import { publishConversationEvent } from "./conversation-realtime.js";
+import { propozycjaWiazania } from "./wiazanie-automatu.js";
 
 /* ── KTÓRE ZAMÓWIENIE DOTYCZY TEJ ROZMOWY ────────────────────────────────────
    Zgłoszenie właściciela ze zrzutem: klient napisał pod OFERTĄ „dzisiaj
@@ -190,16 +191,20 @@ export function wskazZamowienie(
   const wynik = transaction(database, () => {
     const jest = database.prepare("SELECT id FROM conversation WHERE id=?").get(conversationId);
     if (!jest) throw new Error("Nie znaleziono rozmowy");
-    const wolno = kandydaciZamowien(conversationId, database)
-      .some((k) => k.externalId === numer);
+    const kandydaci = kandydaciZamowien(conversationId, database);
+    const wolno = kandydaci.some((k) => k.externalId === numer);
     if (!wolno) {
       throw new Error("To zamówienie nie należy do kupującego z tej rozmowy");
     }
+    /* Propozycja automatu z chwili wskazania, bo pomiar trybu cienia
+       porównuje ją z wyborem człowieka. Poprawka wcześniejszego wskazania
+       też się liczy: ostatnie słowo człowieka to jego decyzja. */
+    const automat = propozycjaWiazania(kandydaci, Date.now());
     database.prepare(`INSERT INTO conversation_event(conversation_id, message_id, event_type, payload)
       VALUES (?, NULL, 'order_linked_manually', json_object('externalId', ?, 'autor', ?))`)
       .run(conversationId, numer, autor);
-    logEvent("rozmowa_zamowienie_wskazane", autor, null, { conversationId, externalId: numer },
-      undefined, database);
+    logEvent("rozmowa_zamowienie_wskazane", autor, null,
+      { conversationId, externalId: numer, automat }, undefined, database);
     return { conversationId, externalId: numer, autor };
   })();
 
