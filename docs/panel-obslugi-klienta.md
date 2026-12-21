@@ -5651,7 +5651,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Konto kanału, rozmowa, wiadomość | **działa** | `channel_account`, `conversation`, `message` |
 | Synchronizacja skrzynki Allegro | **działa** | `services/allegro-inbox-sync.ts` |
 | Surowe lądowisko odpowiedzi kanału | **działa** | `allegro_inbox_thread`, `allegro_inbox_message` |
-| Lista rozmów i oś czasu | **działa** | `services/skrzynka.ts`, `panel/src/skrzynka/` |
+| Lista rozmów i oś czasu | **działa** | `services/skrzynka.ts`, `services/rozmowa-os.ts`, `panel/src/skrzynka/` |
 | Przejęcie rozmowy, właściciel | **działa** | `przejmijRozmowe`, `conversation.version` |
 | Współdzielony szkic z wersją | **działa** | `conversation_draft` |
 | Komentarze | **działa** | oś rozmowy, tryb w `Edytor.tsx`; wzmianki **usunięte** (0.656.0): obsługę prowadzi agent, a człowiek zatwierdza; notatka z „@” to zwykła notatka |

@@ -273,7 +273,7 @@ export type WpisOsi = {
   zadanieId?: number;
   /**
    * Szczegóły ZLECENIA dla hali — tylko przy `rodzaj: "zlecenie"`.
-   * Lustro pola z `services/skrzynka.ts`; panel rysuje z tego blok, więc
+   * Lustro pola z `services/rozmowa-os.ts`; panel rysuje z tego blok, więc
    * części jadą osobno, a nie sklejone w jeden łańcuch.
    */
   zlecenie?: {

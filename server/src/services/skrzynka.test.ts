@@ -10,7 +10,7 @@ process.env.SGT_MODE = "seeded";
 let db: typeof import("../db/db.js").db;
 let listaRozmow: typeof import("./skrzynka.js").listaRozmow;
 let osRozmowy: typeof import("./skrzynka.js").osRozmowy;
-let zlecPomiar: typeof import("./skrzynka.js").zlecPomiar;
+let zlecPomiar: typeof import("./rozmowa-pomiar.js").zlecPomiar;
 let stanSkrzynki: typeof import("./skrzynka.js").stanSkrzynki;
 let stanKolejkiWysylek: typeof import("./skrzynka.js").stanKolejkiWysylek;
 let przejmijRozmowe: typeof import("./conversations.js").przejmijRozmowe;
@@ -28,8 +28,9 @@ let wiadomoscKlienta = 0;
 
 before(async () => {
   ({ db } = await import("../db/db.js"));
-  ({ listaRozmow, osRozmowy, zlecPomiar, stanSkrzynki, stanKolejkiWysylek } =
+  ({ listaRozmow, osRozmowy, stanSkrzynki, stanKolejkiWysylek } =
     await import("./skrzynka.js"));
+  ({ zlecPomiar } = await import("./rozmowa-pomiar.js"));
   ({ przejmijRozmowe, ustawPriorytet, zapiszWiadomosc } = await import("./conversations.js"));
   ({ wskazKartoteke } = await import("./rozmowa-wskazania.js"));
   ({ wezZadanie, wykonajZadanie, odeslijZadanie, ponowZadanie } = await import("./zadania-terenowe.js"));
