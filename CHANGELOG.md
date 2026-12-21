@@ -10,6 +10,11 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.656.5 — 22 grudnia 2026
+
+Porządki bez zmiany działania. Trasy zwrotów i oś rozmowy na serwerze mają
+teraz osobny plik na każdą czynność.
+
 ## 0.656.4 — 22 grudnia 2026
 
 Porządki bez zmiany działania. Reguły rozmów i liczenia na serwerze oraz ekrany
