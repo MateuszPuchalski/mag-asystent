@@ -47,7 +47,7 @@ function login(role: Rola, name: string) {
 }
 
 const TRASY = () => ["/api/obsluga/szukaj?q=kupujacy1", `/api/obsluga/zwroty/${zwrot}/klient`,
-  `/api/obsluga/sprawy/${sprawa}/klient`, "/api/obsluga/klient/kupujacy1"];
+  `/api/obsluga/sprawy/${sprawa}/klient`, "/api/obsluga/klient/kupujacy1", "/api/obsluga/terminy"];
 
 test("bez sesji 401, hala 403 — także na odczycie", async () => {
   const hala = login("magazynier", "Hala");
@@ -70,6 +70,25 @@ test("biuro czyta szukanie i historię, a patrzenie niczego nie zapisuje", async
   assert.ok(r.json<{ wpisy: Array<{ rodzaj: string }> }>().wpisy.some((w) => w.rodzaj === "zwrot"));
   assert.equal((db().prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number }).n, przed);
   assert.equal((db().prepare("SELECT total_changes() AS n").get() as { n: number }).n, zmiany);
+});
+
+test("lista terminów biura: kształt odpowiedzi i zero zapisu przy patrzeniu", async () => {
+  const d = db();
+  /* Reklamacja po terminie u kogoś innego — lista jest biura, nie osoby. */
+  d.prepare("UPDATE reklamacja_klienta SET decyzja_do='2026-09-08T10:00:00.000Z', prowadzi='B. Nowak' WHERE id=?")
+    .run(sprawa);
+  const b = login("biuro", "Ola3");
+  const przed = (d.prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number }).n;
+  const zmiany = (d.prepare("SELECT total_changes() AS n").get() as { n: number }).n;
+  const r = await app.inject({ method: "GET", url: "/api/obsluga/terminy", headers: b });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.deepEqual(r.json(), { sprawy: [{
+    kolejka: "reklamacja", id: sprawa, opis: "Sprawa bez tematu", terminDo: "2026-09-08T10:00:00.000Z",
+    poTerminie: true, prowadzi: "B. Nowak", cel: `/obsluga/reklamacje/${sprawa}`,
+  }] });
+  assert.equal((d.prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number }).n, przed);
+  assert.equal((d.prepare("SELECT total_changes() AS n").get() as { n: number }).n, zmiany);
+  d.prepare("UPDATE reklamacja_klienta SET decyzja_do=NULL, prowadzi=NULL WHERE id=?").run(sprawa);
 });
 
 test("nieistniejący zwrot to 404 z treścią, nie 500", async () => {

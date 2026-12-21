@@ -3,12 +3,8 @@ import { Sparkles } from "lucide-react";
 import { Przycisk, czas } from "../ui";
 import { OdczytZdjec } from "./OdczytZdjec";
 import { ProcesCopilota, SprawdzPrzedWyslaniem } from "./ProcesCopilota";
-import type { OsRozmowy, StanCopilota, SzkicCopilota, WymianaCopilota } from "../api/typy";
-import { Dopytanie } from "./Dopytanie";
+import type { OsRozmowy, StanCopilota, SzkicCopilota } from "../api/typy";
 import { UwagaDlaAgenta } from "./UwagaDlaAgenta";
-import { wersjaWPolu, wersjeSzkicu } from "./wersjeSzkicu";
-import { LiniaPoprawki, ListaUsunietych } from "./PoprawkaWPolu";
-import type { MiejsceZmiany } from "./roznica";
 import { useSkrotyDzialaja } from "../nawigacja/fokus";
 
 /**
@@ -39,35 +35,23 @@ export interface PropsSzkicuCopilota {
    * w edytorze"; gaśnie przy wyczyszczeniu pola i przy zmianie rozmowy.
    */
   wPolu?: boolean;
-  /**
-   * Ostatnia wersja Copilota wstawiona z dopytania i tekst pola sprzed niej.
-   * Pole podświetla poprawkę, dopóki jest DOKŁADNIE równe `po`. Ekran zdejmuje
-   * ją przy pierwszej zmianie agenta, przy „Cofnij” i przy zmianie rozmowy.
-   */
-  poprawka?: { przed: string; po: string } | null;
   wylaczony: boolean;
-  /**
-   * DOPYTANIE. `undefined` = rozmowa jeszcze się nie wczytała.
-   * Pole stoi w propsach szkicu, a nie osobno, bo dopytanie jest pytaniem
-   * O SZKIC: bez niego nie ma o czym rozmawiać i nie ma czego kwestionować.
-   */
-  dopytanie?: {
-    wymiany: WymianaCopilota[];
-    blad: string | null;
-    pracuje: boolean;
-    onPytaj: (pytanie: string, pliki: File[]) => void;
-    limitZnakow: number;
-    /** Tekst pola odpowiedzi. Po nim karta poznaje wersję szkicu, która w nim stoi. */
-    pole: string;
-    /** Wersja Copilota do pola — ekran stawia przy tym pasek „Cofnij”. */
-    onWstaw: (tresc: string) => void;
-  };
   /** Rozmowa szkicu. Bez niej karta nie pokazuje „Uwagi dla agenta”, bo nie ma czego podpisać. */
   rozmowaId?: number;
   onUloz: () => void;
   /** Treść szkicu do pola agenta — wstawia przy pustym, zastępuje przy pełnym. */
   onPopraw: () => void;
   onOdrzuc: () => void;
+}
+
+/**
+ * Czy pole trzyma szkic Copilota nietknięty. Białe znaki zwija się tak samo,
+ * jak liczy „bez zmian" serwer (`losSzkicu`), więc ekran i pomiar nazywają
+ * tę samą rzecz tym samym słowem. Puste pole nie jest szkicem.
+ */
+export function szkicNietkniety(szkic: SzkicCopilota | null, pole: string): boolean {
+  const zwin = (t: string) => t.replace(/\s+/g, " ").trim();
+  return szkic !== null && pole.trim() !== "" && zwin(szkic.tresc) === zwin(pole);
 }
 
 /**
@@ -171,19 +155,11 @@ export function PrzyciskSzkicu({ p }: { p: PropsSzkicuCopilota }) {
  * przyjmować ani wstawiać. Zostaje „Odrzuć", które mierzy los szkicu,
  * i zdanie mówiące, skąd tekst w polu.
  */
-export function PasekSzkicu({ p, wPolu = false, miejsca }: {
-  p: PropsSzkicuCopilota;
-  wPolu?: boolean;
-  /** Miejsca poprawki z dopytania podświetlonej w polu — patrz `PoprawkaWPolu.tsx`. */
-  miejsca?: MiejsceZmiany[];
-}) {
+export function PasekSzkicu({ p, wPolu = false }: { p: PropsSzkicuCopilota; wPolu?: boolean }) {
   /* Znaczki E i R tylko wtedy, gdy klawisze działają — powód w `nawigacja/fokus.ts`. */
   const skrotyDzialaja = useSkrotyDzialaja();
-  const [usuniete, setUsuniete] = React.useState(false);
-  const idListy = React.useId();
   const s = p.szkic;
   if (!s) return null;
-  const poprawka = wPolu && miejsca && miejsca.length > 0 ? miejsca : null;
   /* ── METRYKA W DYMKU, NIE W WIERSZU ──────────────────────────────────
      Model, godzinę, autora i liczbę znaków agent czyta wyjątkowo — przy
      reklamacji szkicu, nie przy czytaniu — więc stoją w podpowiedzi. Liczba
@@ -193,10 +169,6 @@ export function PasekSzkicu({ p, wPolu = false, miejsca }: {
       <b className="cursor-help text-violet-900"
         title={`${s.model} · ${czas(s.at)} · ${s.przez} · ${s.tresc.length} znaków`}>
         <Sparkles size={12} className="inline" /> Szkic Copilota{wPolu && " w polu"}</b>
-      {/* Poprawka z dopytania mówi o sobie TU, w pasku nad polem, jedną
-          linią. Osobny blok pod polem powtarzałby szkic drugi raz. */}
-      {poprawka && <LiniaPoprawki miejsca={poprawka} otwarte={usuniete}
-        onPrzelacz={() => setUsuniete((o) => !o)} idListy={idListy} />}
       {p.nieswiezy &&<span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
         powstał przed nową wiadomością klienta</span>}
       <span className="ml-auto flex flex-wrap items-center gap-2">
@@ -214,7 +186,6 @@ export function PasekSzkicu({ p, wPolu = false, miejsca }: {
           {skrotyDzialaja && <kbd aria-hidden="true" className="ml-1 rounded bg-slate-100 px-1 font-sans">R</kbd>}
         </Przycisk>
       </span>
-      {poprawka && usuniete && <ListaUsunietych miejsca={poprawka} id={idListy} />}
     </div>;
 }
 
@@ -232,24 +203,9 @@ export function KartaSzkicu({ p, wPolu = false, zwinieta = false }: {
   const s = p.szkic;
   /* Oceniony szkic zniknął z ekranu: odrzucony nie ma po co wisieć. Wiersz
      w bazie zostaje dla pomiaru. WYJĄTEK: szkic stojący w polu
-     zostaje z tym, na czym stoi — uwagami, odczytem zdjęć i dopytaniem —
+     zostaje z tym, na czym stoi — uwagami i odczytem zdjęć —
      także po „Wstaw do odpowiedzi", bo agent właśnie go poprawia. */
   if (!s || (s.ocena !== null && !(wPolu && s.ocena !== "odrzucony"))) return null;
-  /* ── NA CZYM STOI TEKST W POLU, NIE ORYGINAŁ ──────────────────────────────
-     Po poprawce z dopytania w polu stoi inna wersja niż ta, którą ułożył
-     takt. Jej uwagi i „Skąd to wiem” mówią o zdaniach, które agent wyśle.
-     Rachunek oryginału przy poprawionym tekście kłamałby o źródłach.
-
-     Pole poprawione ręcznie nie równa się żadnej wersji. Wtedy rachunek daje
-     najnowsza wersja, bo z niej agent zwykle poprawia. Oryginał w tej chwili
-     zgubiłby twierdzenia, które doszły w poprawce, po jednym przecinku.
-     Karta poza polem pokazuje treść oryginału, więc i jego rachunek. */
-  const wersje = wPolu ? wersjeSzkicu(s, p.dopytanie?.wymiany ?? []) : [];
-  const podstawa = wPolu
-    ? wersjaWPolu(wersje, p.dopytanie?.pole ?? "") ?? wersje[wersje.length - 1]
-    : null;
-  const zastrzezenia = podstawa ? podstawa.zastrzezenia : s.zastrzezenia;
-  const twierdzenia = podstawa ? podstawa.twierdzenia : s.twierdzenia;
   /* PRZYCISKI NA GÓRZE — patrz `PasekSzkicu`. */
   return <section className={wPolu ? "mt-2" : "mt-3 rounded-lg border border-violet-200 bg-violet-50 p-3"}
     aria-label={wPolu ? "Na czym stoi szkic Copilota" : "Szkic Copilota"}>
@@ -278,9 +234,7 @@ export function KartaSzkicu({ p, wPolu = false, zwinieta = false }: {
         twierdzeniem i ramka „Szkic bez zmian” z tymi samymi twierdzeniami po
         raz drugi. Agent ma tu jedno zadanie: zweryfikować to, czego baza nie
         potwierdza. Lista niesie więc tylko to, a pełny rachunek czeka zwinięty. */}
-    {/* „Czego potrzebuję” z oryginału także przy poprawionej wersji w polu:
-        mówi o sprawie klienta, nie o brzmieniu zdań, więc poprawka go nie unieważnia. */}
-    <SprawdzPrzedWyslaniem zastrzezenia={zastrzezenia} twierdzenia={twierdzenia}
+    <SprawdzPrzedWyslaniem zastrzezenia={s.zastrzezenia} twierdzenia={s.twierdzenia}
       potrzebne={s.potrzebne ?? []} />
     {/* Rachunek POD tekstem, nie w nim: klient ma dostać gładką
         odpowiedź, a agent — to, na czym ona stoi. Klucz z czasu szkicu, żeby
@@ -289,26 +243,12 @@ export function KartaSzkicu({ p, wPolu = false, zwinieta = false }: {
         Agent czyta go z miniaturą na osi przed oczami; dopiero potem ma sens
         pytanie, czy twierdzenie oparte na tym odczycie jest do przyjęcia. */}
     <OdczytZdjec odczyt={s.odczytZeZdjec} />
-    {/* ── ŹRÓDŁA I DOPYTANIE W JEDNYM CICHYM RZĘDZIE ───────────────────────
-        Dwa bloki w ramkach, każdy na własny rząd, stały pod listą „Sprawdź”
-        jak dwie kolejne rzeczy do przeczytania. To narzędzia na żądanie,
-        więc są dwoma odnośnikami w jednym rzędzie. Otwarta treść schodzi pod
-        rząd na pełną szerokość (`Zwijka` z `cicha`).
-        DOPYTANIE PO ŹRÓDŁACH: agent czyta, na czym szkic stoi, rodzi mu się
-        wątpliwość, pyta. Klucz z wersji: inna wersja w polu otwiera okno od
-        nowa wg własnych twierdzeń. */}
+    {/* ── ŹRÓDŁA I UWAGA DLA AGENTA W JEDNYM CICHYM RZĘDZIE ────────────────
+        To narzędzia na żądanie, więc są odnośnikami w jednym rzędzie, a nie
+        blokami w ramkach. Otwarta treść schodzi pod rząd na pełną szerokość
+        (`Zwijka` z `cicha`). */}
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <ProcesCopilota cicha key={podstawa ? `${podstawa.nr}-${podstawa.at}` : s.at} twierdzenia={twierdzenia} />
-      {p.dopytanie && <Dopytanie cicha
-        wymiany={p.dopytanie.wymiany}
-        szkic={s}
-        pole={p.dopytanie.pole}
-        onWstaw={p.dopytanie.onWstaw}
-        wylaczony={p.wylaczony}
-        blad={p.dopytanie.blad}
-        pracuje={p.dopytanie.pracuje}
-        onPytaj={p.dopytanie.onPytaj}
-        limitZnakow={p.dopytanie.limitZnakow} />}
+      <ProcesCopilota cicha key={s.at} twierdzenia={s.twierdzenia} />
       {p.rozmowaId !== undefined && !p.wylaczony && <UwagaDlaAgenta key={p.rozmowaId} rozmowaId={p.rozmowaId} />}
     </div>
   </section>;

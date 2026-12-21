@@ -22,18 +22,17 @@ function stanowisko() {
   for (const k of [kluczeZwrotow.kolejka, kluczeZwrotow.zwrot(5), kluczeZwrotow.kosz, ROZJAZDY]) {
     qc.setQueryData(k, {});
   }
-  /* Profil i „Moje” — dla zapisów, które przy okazji zmieniają sprawę klienta. */
-  for (const k of [PROFIL, MOJE]) qc.setQueryData(k, {});
+  /* Profil — dla zapisów, które przy okazji zmieniają sprawę klienta. */
+  qc.setQueryData(PROFIL, {});
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
   const niewazne = (k: readonly unknown[]) => qc.getQueryState(k)?.isInvalidated;
   return { wrapper, niewazne };
 }
 
-/* Klucze z `spoiwo.ts` i `rozmowy.ts`, przepisane tu celowo: test ma się
+/* Klucz ze `spoiwo.ts`, przepisany tu celowo: test ma się
    wywrócić, gdy ktoś je zmieni, a odświeżenie przestanie trafiać. */
 const PROFIL = ["profil-klienta", "zielony_ogrod"] as const;
-const MOJE = ["mojeSprawy"] as const;
 /** Krok, który ustawia serwer — ekran go tylko przepisuje z odpowiedzi. */
 const KROK = "Dosłać nowy towar (etykieta w Sellasist)";
 
@@ -82,7 +81,7 @@ describe("Dosyłka przy zwrocie", () => {
     expect((init.headers as Record<string, string>)["content-type"]).toBeUndefined();
   });
 
-  it("założona dosyłka odświeża zwrot, profil klienta i „Moje”", async () => {
+  it("założona dosyłka odświeża zwrot i profil klienta", async () => {
     vi.mocked(api).mockImplementation(async () =>
       ({ zalozona: true, login: "Zielony_Ogrod", krokDo: "2026-09-30T06:00:00Z", krok: KROK, zastapil: null }));
     const s = stanowisko();
@@ -92,7 +91,6 @@ describe("Dosyłka przy zwrocie", () => {
     expect(s.niewazne(kluczeZwrotow.zwrot(5))).toBe(true);
     /* Klucz profilu jest małymi literami — login porównuje się bez wielkości. */
     expect(s.niewazne(PROFIL)).toBe(true);
-    expect(s.niewazne(MOJE)).toBe(true);
   });
 
   it("odmowa z dosyłką odświeża sprawę klienta, odmowa bez niej — nie", async () => {
@@ -111,7 +109,6 @@ describe("Dosyłka przy zwrocie", () => {
     const w = await r2.result.current.mutateAsync({ id: 5, kod: "NEW_ITEM_SENT", powod: null, wersja: 1 });
     expect(w.dosylka).toMatchObject({ zalozona: true, zastapil: "czekamy na zwrot" });
     expect(z.niewazne(PROFIL)).toBe(true);
-    expect(z.niewazne(MOJE)).toBe(true);
   });
 });
 

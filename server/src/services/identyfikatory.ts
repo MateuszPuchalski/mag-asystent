@@ -58,22 +58,6 @@ const ETYKIETY: Array<{ rodzaj: RodzajIdentyfikatora; re: RegExp }> = [
     re: /\b(?:za{1,2}mie?nn[a-ząćęłńóśźż]*|zamienne\s+na|zast[ęe]puje(?:\s+nr\.?)?|odpowiednik[a-ząćęłńóśźż]*)\s*:|ZAM\s*:/gi },
 ];
 
-/**
- * Czy parser CZYTA sekcję po tej etykiecie, a jeśli tak, to jako co.
- *
- * Pomiar (`identyfikatory-pomiar.ts`) musi odróżnić numer zgubiony pod
- * etykietą, której parser nie zna, od numeru odrzuconego w sekcji, którą zna.
- * Pyta o to parser, zamiast trzymać własną listę etykiet: druga lista
- * przestałaby się zgadzać przy pierwszej poprawce tej tutaj.
- */
-export function rodzajEtykiety(etykieta: string): RodzajIdentyfikatora | null {
-  for (const { rodzaj, re } of ETYKIETY) {
-    /* Kopia bez flagi `g`: `test` na globalnym regexie pamięta pozycję. */
-    if (new RegExp(re.source, "i").test(etykieta)) return rodzaj;
-  }
-  return null;
-}
-
 /** Zapora na patologiczny opis — jak `LIMIT_KANDYDATOW` w zamiennikach. */
 const LIMIT_NA_OPIS = 40;
 

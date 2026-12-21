@@ -76,19 +76,6 @@ export const SUFIT_ZDJEC = { naSztuke: 7_000_000, lacznie: 20_000_000 } as const
  */
 export const SUFIT_SZTUK_ROZMOWY = 4;
 
-/**
- * Sufit sztuk DOPYTANIA — wyższy, bo dopytanie uruchamia człowiek.
- *
- * Agent klika i płaci za jedno pytanie, a `SUFIT_PYTAN` ogranicza ich liczbę
- * na rozmowę. Hamulec z taktu nie ma tu czego hamować. Agent pyta zwykle
- * o konkretne zdjęcie, a to bywa najstarsze: klient przysłał pięć i odpadła
- * kartka z wymiarami, o którą agent pytał.
- *
- * Osiem, nie bez sufitu: przy ośmiu zdjęciach z telefonu i tak decyduje
- * sufit bajtów (`SUFIT_ZDJEC.lacznie`), a spis mówi, ile zostało poza.
- */
-export const SUFIT_SZTUK_DOPYTANIA = 8;
-
 interface ZdjecieZBramkiWspolne {
   readonly numer: string;
   readonly typ: TypModelu;
@@ -104,7 +91,8 @@ export interface ZdjecieZalacznika extends ZdjecieZBramkiWspolne {
 }
 
 /**
- * Zdjęcie, które agent dołączył do dopytania.
+ * Zdjęcie, które agent dołączył do pytania. Dziś żadna droga go nie tworzy,
+ * a typ zostaje, bo adapter modelu i wejście Copilota znają obie odmiany.
  *
  * `miniatura` NIE idzie do modelu. To JPEG zrobiony przez panel, który zostaje
  * przy wymianie na stałe, gdy bajty oryginału giną po tym jednym żądaniu
@@ -118,7 +106,7 @@ export interface ZdjecieAgenta extends ZdjecieZBramkiWspolne {
 /**
  * Jedna marka na obie drogi, bo adapter modelu ma widzieć jeden rodzaj
  * obrazu. Pole `zrodlo` rozróżnia je tam, gdzie to ma znaczenie: karta
- * reklamacji zapisuje `zalacznikId`, dopytanie zapisuje miniaturę.
+ * reklamacji zapisuje `zalacznikId`, zdjęcie agenta niosłoby miniaturę.
  */
 export type ZdjecieZBramki = ZdjecieZalacznika | ZdjecieAgenta;
 
@@ -339,135 +327,16 @@ export const pobierzZdjecieRozmowy: Pobieracz = async (url, opcje) =>
  * Różnice od ścieżki sprawy są dwie i obie stoją wyżej przy swoich stałych:
  * inne źródło załączników (`kandydaciRozmowy`) i sufit sztuk, bo tę ścieżkę
  * potrafi uruchomić takt bez udziału człowieka. Domyślny sufit jest więc
- * sufitem szkicu, a wyższy podaje tylko dopytanie (`SUFIT_SZTUK_DOPYTANIA`).
+ * sufitem szkicu.
  *
  * Tak samo jak tam: potknięcie nie wywraca szkicu, który idzie wtedy bez
  * zdjęć. Szkicu nie ma dopiero wtedy, gdy padnie model.
- *
- * `sufitBajtow` pomniejsza dopytanie o bajty zdjęć agenta. Jego zdjęcia mają
- * pierwszeństwo (decyzja właściciela), bo agent dołączył je do TEGO pytania,
- * a zdjęcia rozmowy wypełniają resztę wspólnego sufitu żądania.
  */
 export async function przygotujZdjeciaRozmowy(
   database: DatabaseSync, conversationId: number, pobierz: Pobieracz = pobierzZdjecieRozmowy,
   sufitSztuk: number = SUFIT_SZTUK_ROZMOWY, sufitBajtow: number = SUFIT_ZDJEC.lacznie,
 ): Promise<WynikZdjec> {
   return przezBramke(kandydaciRozmowy(database, conversationId), pobierz, sufitSztuk, sufitBajtow);
-}
-
-/* ── Zdjęcia od agenta (dopytanie) ───────────────────────────────────────────
-   Agent dołącza do pytania obraz, którego w rozmowie nie ma: kartkę z
-   wymiarami, ekran z katalogu, część na biurku. Bajty idą do modelu w tym
-   jednym żądaniu i nie zostają u nas. Zostaje miniatura z panelu, żeby
-   historia wymiany pokazywała, na co model patrzył. */
-
-/** Ile zdjęć agent dołącza do jednego pytania (decyzja właściciela). */
-export const SUFIT_ZDJEC_AGENTA = 3;
-
-/**
- * Ile może ważyć miniatura. Panel robi ją sam, więc większa znaczy błąd
- * panelu, nie wybór agenta, a każda zostaje w bazie na stałe.
- */
-export const SUFIT_MINIATURY = 100_000;
-
-/** Zdjęcie agenta po bramce, jeszcze bez numeru: numer zależy od zdjęć rozmowy. */
-export type ZdjecieAgentaBezNumeru = Omit<ZdjecieAgenta, "numer">;
-
-/**
- * Base64 sprawdzony, nie zgadywany. `Buffer.from` przyjmuje śmieci bez słowa
- * i oddaje z nich jakieś bajty, a wtedy odmowa mówiłaby o złym typie pliku,
- * gdy winny jest transport.
- */
-function zBase64(s: unknown): Buffer | null {
-  if (typeof s !== "string") return null;
-  const czysty = s.replace(/\s+/g, "");
-  if (!czysty || czysty.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(czysty)) return null;
-  return Buffer.from(czysty, "base64");
-}
-
-/**
- * Nazwa pliku do spisu. Bez znaków sterujących, bo spis to linie, a nowa
- * linia w nazwie udawałaby w nim osobny wpis.
- */
-function nazwaZReki(n: unknown, i: number): string {
-  const czysta = String(n ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 120);
-  return czysta || `zdjecie-${i + 1}`;
-}
-
-/* W górę do dziesiątej części: plik o bajt ponad sufit nie może przeczytać
-   się jako „waży 7,0 MB, a mieści się 7,0 MB”. */
-const megabajty = (b: number) => `${(Math.ceil(b / 100_000) / 10).toFixed(1).replace(".", ",")} MB`;
-
-/**
- * Zdjęcia z ręki agenta przez tę samą bramkę co załączniki.
- *
- * ODMAWIA ZDANIEM zamiast pomijać. Agent wybrał plik sam i czeka na
- * odpowiedź o nim, więc cicho pominięte zdjęcie dałoby odpowiedź o czymś
- * innym, niż pytał. Woła się PRZED siecią: odmowa nic nie kosztuje.
- *
- * `lista` przychodzi prosto z ciała żądania, więc kształt też sprawdzamy tu.
- * Brak listy i pusta lista znaczą „bez zdjęć".
- */
-export function przyjmijZdjeciaAgenta(lista: unknown): ZdjecieAgentaBezNumeru[] {
-  if (lista == null) return [];
-  if (!Array.isArray(lista)) {
-    throw new Error("Zdjęcia dotarły w złym kształcie. Odśwież stronę i dołącz je jeszcze raz.");
-  }
-  if (lista.length > SUFIT_ZDJEC_AGENTA) {
-    throw new Error(`Do jednego pytania dołączysz najwyżej ${SUFIT_ZDJEC_AGENTA} zdjęcia, `
-      + `a wybrano ${lista.length}. Odłącz nadmiarowe i wyślij jeszcze raz.`);
-  }
-  const wynik: ZdjecieAgentaBezNumeru[] = [];
-  let lacznie = 0;
-  lista.forEach((z: unknown, i) => {
-    const w = (z ?? {}) as { nazwa?: unknown; dane?: unknown; miniatura?: unknown };
-    const nazwa = nazwaZReki(w.nazwa, i);
-    const bajty = zBase64(w.dane);
-    if (!bajty || bajty.byteLength === 0) {
-      throw new Error(`Zdjęcie „${nazwa}” dotarło puste albo uszkodzone. Dołącz je jeszcze raz.`);
-    }
-    const ocena = ocenBajty(bajty);
-    if (!ocena.ok && ocena.powod === "nie_obraz") {
-      throw new Error(`Plik „${nazwa}” nie jest zdjęciem JPEG, PNG, WEBP ani GIF, więc nie poszedł `
-        + "do Copilota. Typ rozpoznajemy po zawartości pliku, nie po nazwie.");
-    }
-    if (!ocena.ok) {
-      throw new Error(`Zdjęcie „${nazwa}” waży ${megabajty(bajty.byteLength)}, a Copilot przyjmuje `
-        + `najwyżej ${megabajty(SUFIT_ZDJEC.naSztuke)} na zdjęcie. Zmniejsz je i dołącz jeszcze raz.`);
-    }
-    lacznie += bajty.byteLength;
-    /* Pusty napis to brak miniatury: panel, któremu się nie udało, nie ma
-       przez to tracić pytania. Podana miniatura musi być JPEG-iem, bo tak
-       ją panel odczyta z powrotem. */
-    let miniatura: Buffer | null = null;
-    if (w.miniatura != null && w.miniatura !== "") {
-      const m = zBase64(w.miniatura);
-      if (!m || rozpoznajMime(m) !== "image/jpeg" || m.byteLength > SUFIT_MINIATURY) {
-        throw new Error(`Miniatura zdjęcia „${nazwa}” nie jest plikiem JPEG do ${SUFIT_MINIATURY / 1000} kB. `
-          + "To błąd panelu, nie zdjęcia: odśwież stronę i dołącz je jeszcze raz.");
-      }
-      miniatura = m;
-    }
-    wynik.push({
-      zrodlo: "agent", typ: ocena.typ, base64: bajty.toString("base64"),
-      nazwa, bajtow: bajty.byteLength, miniatura,
-    });
-  });
-  if (lacznie > SUFIT_ZDJEC.lacznie) {
-    throw new Error(`Zdjęcia ważą razem ${megabajty(lacznie)}, a do jednego pytania mieści się `
-      + `${megabajty(SUFIT_ZDJEC.lacznie)}. Odłącz jedno albo je zmniejsz.`);
-  }
-  return wynik;
-}
-
-/**
- * Numery zdjęć agenta idą PO zdjęciach rozmowy: Z9 po Z1–Z8. Tak stoją też
- * obrazy w żądaniu, więc numer w spisie wskazuje obraz na tym samym miejscu.
- */
-export function ponumerujZdjeciaAgenta(
-  przyjete: readonly ZdjecieAgentaBezNumeru[], zdjecRozmowy: number,
-): ZdjecieAgenta[] {
-  return przyjete.map((z, i) => ({ ...z, numer: `Z${zdjecRozmowy + i + 1}` }));
 }
 
 /**
@@ -478,14 +347,11 @@ export function ponumerujZdjeciaAgenta(
  * jest równie potrzebny: to on pozwala modelowi napisać w `brakuje`
  * „czytelne zdjęcie zamiast dokumentu".
  */
-export function spisZdjec(w: WynikZdjec, odAgenta: readonly ZdjecieAgenta[] = []): string {
-  if (!w.zdjecia.length && !odAgenta.length && !w.nieObrazy.length && !w.pominieto
+export function spisZdjec(w: WynikZdjec): string {
+  if (!w.zdjecia.length && !w.nieObrazy.length && !w.pominieto
     && !w.ponadLimit && !w.bledow) return "";
   const linie = ["ZDJĘCIA (obrazy stoją PRZED tym tekstem, w tej kolejności):"];
   for (const z of w.zdjecia) linie.push(`[${z.numer}] plik: ${z.nazwa}`);
-  /* Zdjęcie agenta nie jest od klienta i model ma to wiedzieć. Kartka
-     z biurka cytowana jako „klient przysłał” byłaby w szkicu nieprawdą. */
-  for (const z of odAgenta) linie.push(`[${z.numer}] od agenta, dołączone do tego pytania, plik: ${z.nazwa}`);
   if (w.nieObrazy.length) {
     linie.push(`Nie pokazano, bo nie są obrazem: ${w.nieObrazy.join(", ")}`);
   }

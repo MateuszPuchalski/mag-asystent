@@ -13,7 +13,7 @@ import { chwilaUtc, czasLokalny, dataLokalna, dodajDni, polnocLokalna } from "..
    liczonej w chwili ładowania bywa pustym zbiorem (`statusy-spraw.ts`).
 
    ZDANIE SKŁADA SERWER, panel tylko je drukuje. Jedno brzmienie na profilu,
-   w „Moje”, przy zwrocie i w historii klienta — cztery kopie w panelu
+   przy zwrocie i w historii klienta — trzy kopie w panelu
    rozjechałyby się przy pierwszej poprawce jednej z nich.
 
    DOBA I DZIEŃ ROBOCZY LICZĄ SIĘ NA ZEGARZE MAGAZYNU, nie w UTC. Dosyłka
@@ -276,7 +276,7 @@ export function naDosylkeSprawy(w: Record<string, unknown>, teraz: Date): Dosylk
   };
 }
 
-/** Kłopot u przewoźnika albo brak numeru za długo — wiersz „Moje” staje na dziś. */
+/** Kłopot u przewoźnika albo brak numeru za długo — krok automatu woła o ruch dziś. */
 export const pilnaDosylka = (d: DosylkaSprawy): boolean => d.bezNumeru || d.ton === "zle";
 
 /**
@@ -294,8 +294,8 @@ const doreczonaPo = (d: DosylkaSprawy, widzianeDo: string | null): boolean => {
 };
 
 /**
- * Dosyłka, o której mówi wiersz „Moje”: kłopot, potem brak numeru, potem
- * w drodze, na końcu doręczona. Wiersz ma jedno zdanie, więc wygrywa to,
+ * Dosyłka, o której mówi jedno zdanie sprawy: kłopot, potem brak numeru, potem
+ * w drodze, na końcu doręczona. Zdanie jest jedno, więc wygrywa to,
  * co woła o ruch; doręczona tylko wtedy, gdy nic innego nie czeka.
  *
  * Doręczona SPRZED ostatniego ruchu człowieka (`widzianeDo`) odpada: agent

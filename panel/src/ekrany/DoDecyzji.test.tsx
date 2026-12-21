@@ -6,6 +6,8 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DoDecyzji } from "./DoDecyzji";
 import type { PozycjaDecyzji } from "../api/decyzje";
+import type { SprawaZTerminem } from "../api/typy";
+import { atrapaZapisow } from "../test/zapisy";
 
 /* ── DO DECYZJI ────────────────────────────────────────────────────────────
    Trzy gwarancje ekranu startowego biura:
@@ -33,10 +35,6 @@ const POZYCJE: PozycjaDecyzji[] = [
 ];
 
 let wyslane: string[] = [];
-/* Scalona lista „Moje” — domyślnie pusta; test dosyłki wkłada tu sprawę klienta. */
-let moje: unknown[] = [];
-/* Wzmianki — domyślnie żadnej; testy sekcji pełnych wkładają tu prośbę. */
-let wzmianki: unknown[] = [];
 /* Pozycje „Do decyzji” — test wiersza dosyłki podmienia je na własne. */
 let pozycje: PozycjaDecyzji[] = POZYCJE;
 /* Ciało i typ treści żądań zapisu — reguła klienta HTTP z `CLAUDE.md`. */
@@ -47,15 +45,16 @@ let zastapil: string | null = null;
 const KROK_BRAKU = { zalozona: true, login: "Ogrodnik_77", krokDo: "2026-10-21T06:00:00.000Z",
   krok: "Brak z kompletacji przy zamówieniu 29a1c2b0: czekamy na decyzję klienta", zastapil: null };
 let odpowiedzBraku: { status: number; body: unknown } = { status: 200, body: KROK_BRAKU };
+/* Sprawy z terminem — domyślnie pusto, więc sekcji „Terminy” nie ma. */
+let terminy: SprawaZTerminem[] = [];
 
 beforeEach(() => {
   wyslane = [];
-  moje = [];
-  wzmianki = [];
   pozycje = POZYCJE;
   ciala = [];
   zastapil = null;
   odpowiedzBraku = { status: 200, body: KROK_BRAKU };
+  terminy = [];
   localStorage.clear();
   localStorage.setItem("wertis-panel-token", "tok-biura");
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -67,6 +66,7 @@ beforeEach(() => {
       return new Response(JSON.stringify({ pozycje,
         liczniki: { wszystko: pozycje.length, magazyn: 2, obsluga: 1 } }));
     }
+    if (url === "/api/obsluga/terminy") return new Response(JSON.stringify({ sprawy: terminy }));
     if (url === "/api/obsluga/zwroty/77/dosylka") {
       pozycje = POZYCJE;
       return new Response(JSON.stringify({ zalozona: true, login: "Kowalski_Jan",
@@ -75,11 +75,6 @@ beforeEach(() => {
     if (url === "/api/obsluga/sellasist/braki/41/powiadomiony") {
       if (odpowiedzBraku.status === 200) pozycje = POZYCJE;
       return new Response(JSON.stringify(odpowiedzBraku.body), { status: odpowiedzBraku.status });
-    }
-    if (url === "/api/obsluga/moje") return new Response(JSON.stringify({ sprawy: [], lista: moje }));
-    if (url === "/api/obsluga/wzmianki") {
-      return new Response(JSON.stringify({ wzmianki,
-        nowe: wzmianki.filter((w) => !(w as { odhaczona: boolean }).odhaczona).length }));
     }
     if (url === "/api/obsluga/ja") {
       return new Response(JSON.stringify({ user: { userId: 1, name: "Ola Biuro", role: "biuro" } }));
@@ -183,53 +178,15 @@ describe("DO DECYZJI", () => {
 });
 
 /* ── Jedna lista „Do zrobienia" ──────────────────────────────────────────────
-   Wzmianki i moje sprawy stoją na tym samym ekranie co decyzje, w tej
-   kolejności — i ich dojście niczego nie zapisuje. */
-describe("DO ZROBIENIA — trzy sekcje na jednym ekranie", () => {
-  it("wzmianki, moje sprawy i decyzje biura, w tej kolejności, bez zapisu", async () => {
-    moje = [{ kolejka: "reklamacja", id: 9, opis: "Nowak: pompa cieknie", at: "2026-09-26T10:00:00Z", terminDo: null }];
-    wzmianki = [{ commentId: 3, conversationId: 12, autor: "Ola", klient: "Nowak", at: "2026-09-27T08:00:00Z",
-      fragment: "@Ty zerknij na zdjęcia", odhaczona: false, odhaczonaAt: null }];
+   Ekran niesie tylko decyzje biura: spraw prowadzonych i wzmianek nie ma,
+   bo tę pracę przejmuje agent. */
+describe("DO ZROBIENIA — sama lista decyzji", () => {
+  it("jedna sekcja, bez zapytań o sprawy prowadzone i wzmianki", async () => {
     pokaz();
     await screen.findByText("Uznać czy odrzucić?");
-    await screen.findByText(/zerknij na zdjęcia/);
-    await screen.findByText(/pompa cieknie/);
-    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label")))
-      .toEqual(["Wspomniano o mnie", "Moje sprawy", "Do decyzji biura"]);
-    expect(wyslane).toEqual([]);
-  });
-
-  /* Pusta sekcja nie jest kartą z nagłówkiem, tylko linijką nad
-     decyzjami. */
-  it("puste sekcje schodzą do jednej linijki, decyzje zostają sekcją", async () => {
-    pokaz();
-    await screen.findByText("Uznać czy odrzucić?");
-    await screen.findByText(/nic nie prowadzisz/);
-    expect(screen.getByText(/nikt Cię nie wzmiankował/)).toBeInTheDocument();
     expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Do decyzji biura"]);
-    expect(wyslane).toEqual([]);
-  });
-
-  it("odhaczone wzmianki: linijka mówi „wszystko odhaczone” i otwiera historię jednym kliknięciem", async () => {
-    wzmianki = [{ commentId: 3, conversationId: 12, autor: "Ola", klient: "Nowak", at: "2026-09-25T08:00:00Z",
-      fragment: "@Ty pisałam o tym w środę", odhaczona: true, odhaczonaAt: "2026-09-25T09:00:00Z" }];
-    pokaz();
-    await screen.findByText(/wszystko odhaczone/);
-    expect(screen.queryByText(/pisałam o tym w środę/)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "pokaż odhaczone (1)" }));
-    expect(await screen.findByText(/pisałam o tym w środę/)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Wspomniano o mnie" })).toBeInTheDocument();
-    expect(wyslane).toEqual([]);
-  });
-
-  it("sprawa klienta z dosyłką stoi w „Moje” i otwarcie dalej niczego nie zapisuje (0.536.0)", async () => {
-    moje = [{ kolejka: "klient", id: 5, opis: "zielony: dosłać", at: "2026-09-26T10:00:00Z",
-      terminDo: "2026-09-30T06:00:00Z", login: "zielony", cel: "/obsluga/klient/zielony", dzis: true,
-      dosylka: "Allegro nie ma numeru dosyłki od 2 dni roboczych — wpisz go z Sellasist" }];
-    pokaz();
-    expect(await screen.findByText(/wpisz go z Sellasist/)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Moje sprawy" })).toBeInTheDocument();
-    await screen.findByText("Uznać czy odrzucić?");
+    const pytania = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(pytania.filter((u) => u.includes("/moje") || u.includes("/wzmianki"))).toEqual([]);
     expect(wyslane).toEqual([]);
   });
 
@@ -275,21 +232,13 @@ describe("DO ZROBIENIA — trzy sekcje na jednym ekranie", () => {
       .toHaveAttribute("href", "/obsluga/klient/Kowalski_Jan");
   });
 
-  it("bez tytułu nad sekcjami; trzy nagłówki mają jeden kształt licznika (0.524.0)", async () => {
-    /* Bez tytułu „Do zrobienia", bo powtarzałby podświetloną zakładkę.
-       Każdy licznik stoi po kropce w nagłówku sekcji. Sekcje pełne — puste
-       schodzą do linijki. */
-    moje = [{ kolejka: "reklamacja", id: 9, opis: "Nowak: pompa cieknie", at: "2026-09-26T10:00:00Z", terminDo: null }];
-    wzmianki = [{ commentId: 3, conversationId: 12, autor: "Ola", klient: "Nowak", at: "2026-09-27T08:00:00Z",
-      fragment: "@Ty zerknij", odhaczona: false, odhaczonaAt: null }];
+  it("bez tytułu nad sekcją; licznik stoi po kropce w nagłówku", async () => {
+    /* Bez tytułu „Do zrobienia", bo powtarzałby podświetloną zakładkę. */
     pokaz();
     await screen.findByText("Uznać czy odrzucić?");
-    await screen.findByText(/pompa cieknie/);
-    await screen.findByText(/zerknij/);
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
-    expect(screen.queryByText(/najpilniejsze pierwsze/)).toBeNull();
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent))
-      .toEqual(["Wspomniano o mnie · 1", "Moje sprawy · 1", "Do decyzji biura · 3"]);
+      .toEqual(["Do decyzji biura · 3"]);
   });
 });
 
@@ -404,5 +353,87 @@ describe("BRAK Z KOMPLETACJI", () => {
     const zapis = screen.getByRole("link", { name: /^Ponowić czy anulować/ }).closest("li") as HTMLElement;
     expect(zapis.querySelectorAll("p")).toHaveLength(0);
     expect(wyslane).toEqual([]);
+  });
+});
+
+/* ── Terminy ─────────────────────────────────────────────────────────────────
+   Ekran „Moje” odszedł, więc sprawy z terminem dziś albo po terminie stoją
+   tu, dla całego biura. Pusta lista nie rysuje nic, błąd rysuje się zawsze,
+   a otwarcie dalej niczego nie zapisuje. */
+describe("TERMINY", () => {
+  const teraz = Date.now();
+  const PO_TERMINIE: SprawaZTerminem = { kolejka: "reklamacja", id: 12,
+    opis: "Kowalski_Jan: pęknięta donica, odpowiedź do kupującego",
+    terminDo: new Date(teraz - 26 * 3_600_000).toISOString(), poTerminie: true,
+    prowadzi: "Ola Biuro", cel: "/obsluga/reklamacje/12" };
+  const DZIS: SprawaZTerminem = { kolejka: "klient", id: 5, opis: "Ogrodnik_77: oddzwonić w sprawie faktury",
+    terminDo: new Date(teraz).toISOString(), poTerminie: false, prowadzi: null,
+    cel: "/obsluga/klient/Ogrodnik_77" };
+
+  it("otwarcie ekranu z terminami niczego nie zapisuje i nie pyta o nieznane adresy", async () => {
+    const stan = atrapaZapisow((url) => {
+      if (url === "/api/biuro/do-decyzji") return { pozycje: POZYCJE, liczniki: { wszystko: 3, magazyn: 2, obsluga: 1 } };
+      if (url === "/api/obsluga/terminy") return { sprawy: [PO_TERMINIE, DZIS] };
+      return undefined;
+    });
+    pokaz();
+    await screen.findByText(PO_TERMINIE.opis);
+    await screen.findByText("Uznać czy odrzucić?");
+    expect(stan.wyslane).toEqual([]);
+    expect(stan.nieznane).toEqual([]);
+  });
+
+  it("sekcja stoi nad decyzjami, w kolejności serwera, z tym, kto prowadzi", async () => {
+    terminy = [PO_TERMINIE, DZIS];
+    pokaz();
+    const sekcja = await screen.findByRole("region", { name: "Terminy" });
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label")))
+      .toEqual(["Terminy", "Do decyzji biura"]);
+    expect(within(sekcja).getByRole("heading", { level: 3 })).toHaveTextContent("Terminy · 2");
+    const linki = within(sekcja).getAllByRole("link");
+    expect(linki.map((a) => a.textContent?.split("Reklamacja")[0]?.split("Sprawa klienta")[0]))
+      .toEqual([PO_TERMINIE.opis, DZIS.opis]);
+    expect(linki[0]).toHaveTextContent("Reklamacja · prowadzi Ola Biuro");
+    expect(linki[1]).toHaveTextContent("Sprawa klienta · nikt nie prowadzi");
+    expect(wyslane).toEqual([]);
+  });
+
+  it("po terminie jest wyróżnione słowem i czerwienią, dziś zostaje zwykłe", async () => {
+    terminy = [PO_TERMINIE, DZIS];
+    pokaz();
+    const sekcja = await screen.findByRole("region", { name: "Terminy" });
+    const po = within(sekcja).getByText(/^po terminie · /);
+    expect(po).toHaveClass("text-ranga-zle");
+    const dzis = within(sekcja).getByText(/^dziś /);
+    expect(dzis).not.toHaveClass("text-ranga-zle");
+    expect(dzis).toHaveClass("text-slate-600");
+  });
+
+  it("klik w wiersz prowadzi do celu sprawy", async () => {
+    terminy = [PO_TERMINIE, DZIS];
+    pokaz();
+    const sekcja = await screen.findByRole("region", { name: "Terminy" });
+    const [reklamacja, klient] = within(sekcja).getAllByRole("link");
+    expect(reklamacja).toHaveAttribute("href", "/obsluga/reklamacje/12");
+    expect(klient).toHaveAttribute("href", "/obsluga/klient/Ogrodnik_77");
+    await userEvent.click(reklamacja!);
+    expect(wyslane).toEqual([]);
+  });
+
+  it("pusta lista nie rysuje sekcji wcale", async () => {
+    pokaz();
+    await screen.findByText("Uznać czy odrzucić?");
+    expect(screen.queryByRole("region", { name: "Terminy" })).toBeNull();
+    expect(screen.queryByText(/^Terminy/)).toBeNull();
+  });
+
+  it("błąd zapytania mówi o sobie, zamiast udawać, że nic nie mija", async () => {
+    const stan = atrapaZapisow((url) => url === "/api/biuro/do-decyzji"
+      ? { pozycje: POZYCJE, liczniki: { wszystko: 3, magazyn: 2, obsluga: 1 } } : undefined);
+    pokaz();
+    const sekcja = await screen.findByRole("region", { name: "Terminy" });
+    expect(sekcja).toHaveTextContent(/^Terminów nie wczytano/);
+    expect(stan.nieznane).toEqual(["/api/obsluga/terminy"]);
+    expect(stan.wyslane).toEqual([]);
   });
 });

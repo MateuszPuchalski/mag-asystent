@@ -109,8 +109,8 @@ export function zamaskuj(tresc: string, login: string | null): TrescBezpieczna {
 }
 
 /* ── MASKOWANIE ODWRACALNE: SZKIC Z POLA AGENTA ─────────────────────────────
-   „Dopytaj Copilota" poprawia tekst, który agent ma w polu odpowiedzi,
-   i oddaje go CAŁY. Ten tekst niesie to samo, co nasze wychodzące w wątku:
+   Dziś bez wołającego w kodzie; służyło poprawce tekstu, który agent ma
+   w polu odpowiedzi, a model oddaje go CAŁY. Ten tekst niesie to samo, co nasze wychodzące w wątku:
    agent przepisuje klientowi jego adres albo telefon. Do dostawcy idzie więc
    zamaskowany jak wątek, ale wrócić musi z wartościami, bo trafia z powrotem
    do pola, a stamtąd do klienta.

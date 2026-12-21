@@ -1,19 +1,15 @@
 import React from "react";
 import { Bell, Inbox, LoaderCircle, Ruler } from "lucide-react";
 import { Wyszukiwarka, type Towar } from "../wyszukiwarka";
-import type { Kategoria, HistoriaKlienta, OsRozmowy, SzczegolyKonfliktu, WpisOsi } from "../api/typy";
-import type { Obecnosc } from "../api/zdarzenia";
+import type { Kategoria, HistoriaKlienta, OsRozmowy, WpisOsi } from "../api/typy";
 import { LoginKlienta, Przycisk, Pusto } from "../ui";
 import { Os } from "./Os";
 import { Edytor } from "./Edytor";
-import { KonfliktPrzejecia } from "./KonfliktPrzejecia";
 import { BrakOferty } from "./BrakOferty";
 import { BrakZakupu } from "./BrakZakupu";
 import { Status } from "./Status";
 import { EtykietaKategorii } from "./Copilot";
 import { WierszMenu } from "./MenuRozmowy";
-import { ProwadziZnak } from "./ProwadziZnak";
-import { Obecni } from "./Obecni";
 import { KartaKontekstu } from "./KartaKontekstu";
 import { PropozycjePrzeplywu } from "./PropozycjePrzeplywu";
 import { ZAMKNIETY_PROBLEM_W_EDYTORZE } from "./statusy";
@@ -46,8 +42,6 @@ export function Rozmowa(p: {
   /** Rozmowa wybrana, a treść jeszcze w drodze — patrz pusty stan niżej. */
   laduje?: boolean;
   mojeId: number | null;
-  /** Kto jeszcze siedzi przy tej rozmowie — stan chwilowy z szyny zdarzeń. */
-  obecni: Obecnosc[];
   nowaWiadomosc: boolean;
   szkic: string;
   zapisuje: boolean;
@@ -65,13 +59,8 @@ export function Rozmowa(p: {
   onWyslij: () => void;
   komentarz: string;
   onKomentarz: (v: string) => void;
-  /** Licznik: każda zmiana przełącza edytor na notatkę — patrz `Edytor`. */
-  doNotatki?: number;
   onDodajKomentarz: () => void;
   komentuje: boolean;
-  agenci: Array<{ userId: number; name: string }>;
-  wzmianki: number[];
-  onWzmianki: (v: number[]) => void;
   /* Załączniki do odpowiedzi. Stan i mutacje mieszkają w
      `ekrany/Skrzynka.tsx`, jak każdy inny hak zapytania w tym panelu. */
   zalaczniki: import("../api/rozmowy").ZalacznikSzkicu[];
@@ -81,15 +70,8 @@ export function Rozmowa(p: {
   onUsunZalacznik: (id: number) => void;
   /** Szkic z Copilota. Stan i mutacje w `ekrany/Skrzynka.tsx`, jak reszta. */
   copilot: import("./SzkicCopilota").PropsSzkicuCopilota;
-  konflikt: SzczegolyKonfliktu | null;
-  mozeWymusic: boolean;
-  wymusza: boolean;
-  bladKonfliktu: string;
   zapisujeOferte: boolean;
   bladOferty: string;
-  onZamknijKonflikt: () => void;
-  onPoprosOPrzekazanie: () => void;
-  onWymus: (powod: string) => void;
   onWskazOferte: (ofertaId: string) => void;
   onDopytajOOferte: () => void;
   onOtworzRozmowe: (id: number) => void;
@@ -132,7 +114,6 @@ export function Rozmowa(p: {
   }
   const { rozmowa, os } = p.dane;
   const moja = rozmowa.wlascicielId !== null && rozmowa.wlascicielId === p.mojeId;
-  const cudza = rozmowa.wlascicielId != null && rozmowa.wlascicielId !== p.mojeId;
   const bezOferty = brakPowiazania(os, p.dane);
   const wskazanaRecznie = Boolean(p.dane.ofertaWskazana);
 
@@ -144,37 +125,22 @@ export function Rozmowa(p: {
     {/* ── HIERARCHIĘ ROBIĄ TRZY NARZĘDZIA NARAZ ───────────────────────────────
         Login, „Twoja rozmowa", ocena kategorii i status walczyłyby o pierwsze
         spojrzenie, choć tylko jedno jest tematem ekranu. Login rośnie
-        i ciemnieje, kto prowadzi — stoi pod nim w 12 px. Rozmiar, waga i barwa
+        i ciemnieje; reszta schodzi do menu „⋯". Rozmiar, waga i barwa
         mówią to samo, zamiast każde co innego.
 
         NAGŁÓWEK MA JEDEN RZĄD, bo każda linia w tej kolumnie spycha pytanie
-        klienta niżej. Znacznik stoi POD loginem, w tej samej kolumnie
-        tytułowej, i nie zabiera własnego pasma. */}
+        klienta niżej. */}
     <header className="shrink-0 border-b px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto min-w-0">
           <LoginKlienta login={rozmowa.klient}
             className="text-naglowek font-bold tracking-tight text-wertis-ink" />
-        {/* ── PRZEJĘCIE DZIEJE SIĘ SAMO ──────────────────────────────────────
-            Zgłoszenie właściciela ze zrzutem: „usuń guzik przejmuję rozmowę,
-            to powinno dziać się automatycznie". Wysyłka odpowiedzi przypisuje
-            rozmowę niczyją w tej samej transakcji, co wiadomość.
-
-            STOI ZDANIE, nie sama pustka: bez niego agent nie ma skąd
-            wiedzieć, kiedy rozmowa stanie się jego.
-
-            Czego to NIE daje, świadomie: mocnego zamka PRZED odpowiedzią.
-            Dwóch agentów przy jednej niczyjej rozmowie rozstrzyga sam uchwyt
-            obecności (§6.3) i jawna zgoda „odpowiedz mimo to". */}
+        {/* KAŻDY AGENT MOŻE ODPOWIEDZIEĆ, także w rozmowie, którą prowadzi
+            ktoś inny: obsługę prowadzi agent z Copilotem, a człowiek wchodzi
+            tam, gdzie jest potrzebny. Kto prowadzi, mówi wiersz w menu „⋯".
+            Klienta przed dwiema odpowiedziami chroni wersja rozmowy
+            i kontrola świeżości przy wysyłce. */}
         </div>
-          {/* PROWADZĄCY ZNAKIEM („za dużo tekstu"). Zdanie
-              „Prowadzi nikt — przypisze pierwsza odpowiedź" zajmowało linię
-              pod loginem. Zostaje kółko: puste przerywane, gdy nikt, z inicjałem,
-              gdy ktoś — a całe zdanie w dymku i dla czytnika ekranu. */}
-          {/* ZNAK TYLKO PRZY WYJĄTKU: cudza rozmowa zmienia decyzję
-              o pisaniu, więc zostaje na wierzchu. „Nikt" i „Ty" to norma — stoją
-              w menu „⋯", żeby nagłówek nie powtarzał jej przy każdej rozmowie. */}
-          {rozmowa.wlasciciel && !moja && <ProwadziZnak prowadzi={rozmowa.wlasciciel} ja={false} />}
       {/* Status stoi w nagłówku, nie przy edytorze: odpowiada na pytanie „co
           z tą sprawą", a nie „co napisać". Zmienić go może każdy z biura,
           także bez prowadzenia rozmowy — zamknięcie cudzej sprawy załatwionej
@@ -208,10 +174,6 @@ export function Rozmowa(p: {
 
     </header>
 
-    {/* Obecność IDZIE PRZED sprawą: „ktoś tu już siedzi" zmienia decyzję
-        o pisaniu odpowiedzi, a sprawa zmienia tylko sposób czytania. */}
-    <Obecni obecni={p.obecni} mojeId={p.mojeId} />
-
     {/* Oferta, towar i zamówienie stoją w KOLUMNIE KONTEKSTU. Tutaj
         spychałyby pytanie klienta poniżej krawędzi okna, a to ono jest
         powodem, dla którego agent tu przyszedł. */}
@@ -225,17 +187,6 @@ export function Rozmowa(p: {
       <button className="underline"
         onClick={() => { setZjazdy((n) => n + 1); p.onPokazNowa(); }}>Pokaż</button></p>}
 
-    {p.konflikt && <KonfliktPrzejecia
-      szczegoly={p.konflikt}
-      mojaWersja={rozmowa.wersja}
-      czasPrzejecia={p.konflikt.assignedAt ?? null}
-      mozeWymusic={p.mozeWymusic}
-      wymusza={p.wymusza}
-      blad={p.bladKonfliktu}
-      onZamknij={p.onZamknijKonflikt}
-      onPoprosOPrzekazanie={p.onPoprosOPrzekazanie}
-      onWymus={p.onWymus} />}
-
     {/* Wskazana ręcznie oferta ląduje na osi jako wybór agenta, więc blok
         znika dopiero wtedy, gdy oś ją zobaczy — nie zaraz po kliknięciu. */}
     {bezOferty && !wskazanaRecznie && <BrakOferty
@@ -247,7 +198,7 @@ export function Rozmowa(p: {
         dla hali to zwykle krok przed odpowiedzią klientowi, nie po niej. */}
     <Os wpisy={os} rozmowaId={rozmowa.id} skokNaDol={zjazdy}
       naGorze={<KartaKontekstu dane={p.dane} historia={p.historiaKlienta} />}
-      zrodloPomiaru={p.zrodloPomiaru} mozeZlecac={!cudza}
+      zrodloPomiaru={p.zrodloPomiaru} mozeZlecac
       onZrodlo={p.onZrodlo}
       powiazanie={{ ofertaId: p.dane.oferta?.externalId ?? null,
         zamowienieId: p.dane.zamowienie?.externalId ?? null }}
@@ -301,15 +252,14 @@ export function Rozmowa(p: {
           onWstawDoSzkicu={(t) => p.onSzkic(p.szkic ? `${p.szkic}\n${t}` : t)} />
 
         {/* `key` po rozmowie: tryb notatki, „Cofnij wyczyszczenie"
-            z tekstem poprzedniej rozmowy i treść Dopytania przechodziły dalej
+            z tekstem poprzedniej rozmowy przechodziły dalej
             razem z komponentem, bo ekran go nie przemontowywał. */}
-        <Edytor key={rozmowa.id} szkic={p.szkic} cudza={cudza} wlasciciel={rozmowa.wlasciciel}
+        <Edytor key={rozmowa.id} szkic={p.szkic}
           zapisuje={p.zapisuje} wysyla={p.wysyla}
           onZmiana={p.onSzkic} onZapisz={p.onZapiszSzkic} onWyslij={p.onWyslij}
           onWyslijIZakoncz={p.onWyslijIZakoncz}
-          komentarz={p.komentarz} onKomentarz={p.onKomentarz} doNotatki={p.doNotatki}
+          komentarz={p.komentarz} onKomentarz={p.onKomentarz}
           onDodajKomentarz={p.onDodajKomentarz} komentuje={p.komentuje}
-          agenci={p.agenci} wzmianki={p.wzmianki} onWzmianki={p.onWzmianki}
           zalaczniki={p.zalaczniki} dodajeZalacznik={p.dodajeZalacznik}
           bladZalacznika={p.bladZalacznika}
           onDodajZalacznik={p.onDodajZalacznik} onUsunZalacznik={p.onUsunZalacznik}

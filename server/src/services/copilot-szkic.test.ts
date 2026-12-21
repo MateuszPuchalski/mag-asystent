@@ -690,10 +690,10 @@ test("zdjęcie z rozmowy jedzie do modelu, a jego spis stoi w FAKTACH", async ()
   assert.ok(s.widziane.fakty.includes("[Z1] plik: tabliczka.png"));
 });
 
-test("szkic przy sześciu zdjęciach bierze cztery: wyższy sufit ma tylko dopytanie", async () => {
-  /* Szkic potrafi uruchomić takt bez człowieka, więc zostaje przy hamulcu
-     kosztów. Gdyby dopytanie i szkic dzieliły jedną stałą, podniesienie jej
-     dla agenta podniosłoby rachunek taktu po cichu. */
+test("szkic przy sześciu zdjęciach bierze cztery najnowsze, a spis mówi o reszcie", async () => {
+  /* Szkic potrafi uruchomić takt bez człowieka, więc stoi przy hamulcu
+     kosztów `SUFIT_SZTUK_ROZMOWY`. Spis mówi, ile zostało poza, bo cicha
+     utrata zdjęcia byłaby gorsza od limitu. */
   for (let i = 1; i <= 6; i += 1) powieszZdjecie(`z${i}.png`);
   const s = szpieg();
   await S.ulozSzkic(rozmowa, KTO(), s.nadaj, subiekt, new Date(), pobierzPng);

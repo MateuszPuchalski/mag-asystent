@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -10,9 +10,8 @@ import { Skrzynka } from "./Skrzynka";
    Test EKRANU, nie klocków: pętla pracy (wysyłka → następna rozmowa →
    pisanie) żyje na styku klocków.
 
-   1. ZERO ZAPISU. Otwarcie ekranu nie wysyła nic poza GET. Otwarcie rozmowy
-      wysyła jedno: uchwyt obecności (§6.3) — pamięć procesu, nie wiersz
-      w bazie.
+   1. ZERO ZAPISU. Otwarcie ekranu i otwarcie rozmowy nie wysyłają nic
+      poza GET.
    2. WYSYŁKA POPRZEDNIEJ NIE BLOKUJE BIEŻĄCEJ.
    3. TEKST ZOSTAJE PRZY SWOJEJ ROZMOWIE. j/k nie kasują niezapisanej
       odpowiedzi, a notatka nie przechodzi do następnej rozmowy.
@@ -30,7 +29,7 @@ const wiersz = (id: number, n: Record<string, unknown> = {}) => ({
   status: "waiting_for_us", priorytet: "normalny", reklamacyjna: false,
   czekaOdMs: (10 - id) * 60_000, nowychOdOdpowiedzi: 1, zadanieWToku: false,
   odlozoneDo: null, poTerminie: false, podziekowal: false,
-  zakonczenie: null, kopilot: null, oglada: null, ...n,
+  zakonczenie: null, kopilot: null, ...n,
 });
 
 const szczegoly = (id: number, n: Record<string, unknown> = {}) => ({
@@ -54,11 +53,6 @@ let rozmowy = [wiersz(1), wiersz(2), wiersz(3)];
 let dane: Record<number, ReturnType<typeof szczegoly>> = {};
 /* Wysyłka, która nie wraca — tak wygląda chwila, w której Allegro odpowiada. */
 let wysylkaWisi = false;
-/* Dopytanie: wymiany zapisane „na serwerze” i odpowiedzi modelu wstrzymane
-   do ręcznego zwolnienia — tak wygląda kilka sekund pracy modelu. */
-let wymiany: Record<number, unknown[]> = {};
-let wstrzymajPytanie = false;
-let zwolnijPytanie: Array<() => void> = [];
 /* „Ułóż odpowiedź”: Copilot włączony i model, który pisze, dopóki test go nie
    zwolni — pustym wywołaniem ze szkicem albo zdaniem błędu. */
 let copilotWlaczony = false;
@@ -74,19 +68,6 @@ function odpowiedzSzkicu(body: string | null, json: (v: unknown) => Response): R
   return new Promise<Response>((r) => { zwolnijSzkic.push((blad) => r(gotowa(blad))); }) as never;
 }
 
-/** Polecenie poprawia tekst, który przyszedł z pola: dopisuje podpis. */
-function odpowiedzPytania(body: string | null, json: (v: unknown) => Response): Response {
-  const v = JSON.parse(body ?? "{}") as { rozmowaId: number; pytanie: string; szkic: string };
-  const lista = (wymiany[v.rozmowaId] ??= []);
-  const wymiana = { id: 100 + lista.length, pytanie: v.pytanie, odpowiedz: "Dopisałem podpis.",
-    twierdzenia: [], model: "m", at: "2026-09-26T08:05:00.000Z", przez: "A. Lewandowska",
-    szkicPrzed: v.szkic, szkicPo: `${v.szkic} Pozdrawiamy.`, szkicTwierdzenia: [],
-    szkicZastrzezenia: [], szkicOdrzucony: null };
-  const gotowa = () => { lista.push(wymiana); return json({ wymiana }); };
-  if (!wstrzymajPytanie) return gotowa();
-  return new Promise<Response>((r) => { zwolnijPytanie.push(() => r(gotowa())); }) as never;
-}
-
 function odpowiedz(url: string, metoda: string, body: string | null = null): Response {
   const json = (v: unknown) => new Response(JSON.stringify(v));
   if (url === "/api/conversations/events") return new Response(new ReadableStream({ start() {} }));
@@ -94,7 +75,6 @@ function odpowiedz(url: string, metoda: string, body: string | null = null): Res
     if (url.endsWith("/send")) {
       return wysylkaWisi ? (new Promise<never>(() => {}) as never) : json({ status: "sent" });
     }
-    if (url === "/api/obsluga/copilot/pytanie") return odpowiedzPytania(body, json);
     if (url === "/api/obsluga/copilot/szkic") return odpowiedzSzkicu(body, json);
     return json({ ok: true });
   }
@@ -119,8 +99,6 @@ function odpowiedz(url: string, metoda: string, body: string | null = null): Res
   }
   if (url === "/api/health") return json({ allegroInbox: { status: "current", alarm: false } });
   if (url === "/api/users") return json({ users: [] });
-  const pytania = /\/copilot\/pytania\/(\d+)$/.exec(url)?.[1];
-  if (pytania) return json(wymiany[Number(pytania)] ?? []);
   if (url.endsWith("/zalaczniki")) return json({ zalaczniki: [] });
   return json({});
 }
@@ -129,7 +107,6 @@ beforeEach(() => {
   zadania = []; wysylkaWisi = false;
   rozmowy = [wiersz(1), wiersz(2), wiersz(3)];
   dane = {};
-  wymiany = {}; wstrzymajPytanie = false; zwolnijPytanie = [];
   copilotWlaczony = false; wstrzymajSzkic = false; zwolnijSzkic = [];
   localStorage.setItem("wertis-panel-token", "t");
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -185,14 +162,13 @@ describe("EKRAN SKRZYNKI: zero zapisu przy patrzeniu", () => {
     expect(pasek.querySelector('[aria-current="location"]')).toHaveAttribute("data-przystanek", "rozmowa");
     expect(pasek.querySelector('a[href="/obsluga/zwroty/9"]')).not.toBeNull();
     expect(zadania.filter((z) => z.url === "/api/obsluga/droga/ORD-1").map((z) => z.metoda)).toEqual(["GET"]);
-    expect(nieGet().map((z) => z.url)).toEqual(nieGet().map(() => "/api/conversations/1/presence"));
+    expect(nieGet()).toEqual([]);
   });
 
-  it("otwarcie rozmowy wysyła tylko uchwyt obecności — i nic, co pisze do bazy", async () => {
+  it("otwarcie rozmowy nie wysyła nic poza GET", async () => {
     pokaz("/obsluga/skrzynka/1");
     await pole();
-    expect(nieGet().map((z) => z.url)).toEqual(
-      nieGet().map(() => "/api/conversations/1/presence"));
+    expect(nieGet()).toEqual([]);
   });
 });
 
@@ -274,42 +250,19 @@ describe("EKRAN SKRZYNKI: pętla pracy", () => {
     expect(nieGet().some((z) => z.url.includes("/szkic/") && z.url.endsWith("/ocena"))).toBe(false);
   });
 
-  it("klient dopisał — wysyłka pyta od razu, zamiast odkładać odpowiedź na dziesięć sekund", async () => {
+  it("rozmowę prowadzoną przez kogoś innego da się odpowiedzieć bez przejmowania", async () => {
+    /* Obsługę prowadzi agent z Copilotem, a człowiek wchodzi tam, gdzie jest
+       potrzebny. Bramka „prowadzi ktoś inny” odbijałaby właśnie jego. */
     const u = userEvent.setup();
-    rozmowy = [wiersz(1, { oglada: { userId: 9, name: "M. Wójcik" } }), wiersz(2)];
+    const cudza = { wlascicielId: 9, wlasciciel: "M. Wójcik" };
+    rozmowy = [wiersz(1, cudza), wiersz(2)];
+    dane[1] = szczegoly(1, { rozmowa: wiersz(1, cudza) });
     pokaz("/obsluga/skrzynka/1");
     await u.type(await pole(), "Odpowiedź");
+    expect(screen.queryByText(/szkic zapisze tylko właściciel/)).not.toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: /Wyślij do klienta/ }));
-    /* Kolega trzyma rozmowę — pasek z jawną zgodą, a nie dymek po fakcie. */
-    expect(await screen.findByText(/siedzi teraz przy tej rozmowie/)).toBeInTheDocument();
-    expect(adres()).toBe("/obsluga/skrzynka/1");
-    expect(screen.queryByText(/wyjdzie za/)).not.toBeInTheDocument();
-  });
-
-  it("„Poproś o przekazanie” pisze do notatki, nie do odpowiedzi klientowi", async () => {
-    /* Do tej wersji prośba nadpisywała pole ODPOWIEDZI — w cudzej rozmowie,
-       której i tak nie da się wysłać. Scenę stawia wysyłka „mimo to", na
-       którą serwer odpowiada 409 z właścicielem rozmowy. */
-    const u = userEvent.setup();
-    rozmowy = [wiersz(1, { oglada: { userId: 9, name: "M. Wójcik" } }), wiersz(2)];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      const metoda = init?.method ?? "GET";
-      zadania.push({ metoda, url, body: (init?.body as string) ?? null });
-      if (metoda === "POST" && url.endsWith("/send")) {
-        return new Response(JSON.stringify({ error: "Prowadzi kto inny", assignedUserId: 9,
-          assignedUserName: "M. Wójcik", version: 2 }), { status: 409 });
-      }
-      return odpowiedz(url, metoda);
-    }));
-    pokaz("/obsluga/skrzynka/1");
-    await u.type(await pole(), "Moja odpowiedź");
-    await u.click(screen.getByRole("button", { name: /Wyślij do klienta/ }));
-    await u.click(await screen.findByRole("button", { name: "Odpowiedz mimo to" }));
-    await u.click(await screen.findByRole("button", { name: /Poproś .* o przekazanie/ }));
-    expect(screen.getByRole("textbox", { name: /Notatka wewnętrzna/ }))
-      .toHaveValue("@M. Wójcik — przejmiesz tę rozmowę?");
-    await u.click(screen.getByRole("button", { name: /Odpowiedź do klienta/ }));
-    expect(await pole()).toHaveValue("Moja odpowiedź");
+    /* Odpowiedź czeka w oknie cofnięcia, jak każda inna wysyłka. */
+    expect(await screen.findByText(/wyjdzie za/)).toBeInTheDocument();
   });
 
   it("„Cofnij” po wysyłce wraca do rozmowy z całą treścią", async () => {
@@ -324,7 +277,7 @@ describe("EKRAN SKRZYNKI: pętla pracy", () => {
     expect(nieGet().some((z) => z.url.endsWith("/send"))).toBe(false);
   });
 
-  /* ── Pomiary pod decyzje ──────────────────────────────────────────────── */
+  /* ── Pominięcie i cofnięcie ───────────────────────────────────────────── */
   it("wyjście z rozmowy bez ruchu zgłasza jedno pominięcie — z kategorią, nigdy przy otwarciu", async () => {
     const u = userEvent.setup();
     /* Pełny kształt rozpoznania — ten sam, co w `skrzynka/Copilot.test.tsx`. */
@@ -365,107 +318,8 @@ describe("EKRAN SKRZYNKI: pętla pracy", () => {
   });
 });
 
-/* ── Dopytanie poprawia szkic w polu ─────────────────────────────────────────
-   Polecenie idzie do modelu RAZEM z tekstem pola, a nowa wersja wraca do
-   pola sama, z paskiem „Cofnij”. Wyjątek: agent pisał w trakcie. Wtedy pole
-   zostaje, bo pisanie jest nowszą decyzją niż polecenie sprzed chwili.     */
-describe("EKRAN SKRZYNKI: dopytanie poprawia szkic", () => {
-  const SKLEJONY = "Dzień dobry, odpowiedź 1. Dopisek.";
-
-  /** Tekst podświetlony w lustrze pola. Kreska skreślenia dzieli zakres na kilka `<mark>`. */
-  const podswietlone = () => Array.from(screen.getByTestId("lustro-poprawki").querySelectorAll("mark"))
-    .map((m) => m.textContent).join("");
-
-  async function polecenie(u: ReturnType<typeof userEvent.setup>, tresc: string) {
-    await u.click(screen.getByRole("button", { name: /Dopytaj Copilota/ }));
-    await u.type(screen.getByRole("textbox", { name: /pytanie do Copilota/ }), tresc);
-    await u.click(screen.getByRole("button", { name: "Zapytaj" }));
-  }
-
-  it("polecenie niesie tekst pola, nowa wersja wchodzi do pola, a „Cofnij” oddaje poprzedni", async () => {
-    const u = userEvent.setup();
-    dane[1] = szczegoly(1, { szkicCopilota: SZKIC(1) });
-    pokaz("/obsluga/skrzynka/1");
-    const p = await pole();
-    await u.type(p, " Dopisek.");
-    await polecenie(u, "dodaj podpis");
-
-    await waitFor(() => expect(p).toHaveValue(`${SKLEJONY} Pozdrawiamy.`));
-    const wyslane = zadania.find((z) => z.url === "/api/obsluga/copilot/pytanie");
-    expect(JSON.parse(wyslane!.body!)).toEqual({ rozmowaId: 1, pytanie: "dodaj podpis", szkic: SKLEJONY });
-    /* Poprawka stoi W POLU: dopisane podświetlone w lustrze pod polem,
-       a pasek nad polem mówi, ile miejsc ruszył Copilot. */
-    await waitFor(() => expect(podswietlone()).toBe("Pozdrawiamy."));
-    expect(screen.getByText("Copilot zmienił 1 miejsce")).toBeInTheDocument();
-    /* Wersja w wymianie to jedna linia; różnica czeka za „Pokaż zmiany”. */
-    const wersja = await screen.findByRole("group", { name: "Wersja 2" });
-    expect(within(wersja).getByText("w polu")).toBeInTheDocument();
-    expect(wersja.querySelector("ins")).toBeNull();
-    await u.click(within(wersja).getByRole("button", { name: "Pokaż zmiany" }));
-    expect(wersja.querySelector("ins")).toHaveTextContent("Pozdrawiamy.");
-
-    expect(screen.getByText("Copilot poprawił szkic")).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Cofnij" }));
-    expect(p).toHaveValue(SKLEJONY);
-    expect(screen.queryByTestId("lustro-poprawki")).toBeNull();
-  });
-
-  it("agent pisał w trakcie — pole zostaje, a wersja czeka z „Wstaw do odpowiedzi”", async () => {
-    const u = userEvent.setup();
-    wstrzymajPytanie = true;
-    dane[1] = szczegoly(1, { szkicCopilota: SZKIC(1) });
-    pokaz("/obsluga/skrzynka/1");
-    const p = await pole();
-    await u.type(p, " Dopisek.");
-    await polecenie(u, "dodaj podpis");
-    await waitFor(() => expect(zwolnijPytanie).toHaveLength(1));
-    await u.type(p, " Jeszcze.");
-    await act(async () => { zwolnijPytanie[0](); });
-
-    const wersja = await screen.findByRole("group", { name: "Wersja 2" });
-    expect(p).toHaveValue(`${SKLEJONY} Jeszcze.`);
-    expect(screen.queryByText("Copilot poprawił szkic")).not.toBeInTheDocument();
-    /* Wstawienie z wymiany to też droga z cofnięciem. */
-    await u.click(within(wersja).getByRole("button", { name: /Wstaw do odpowiedzi/ }));
-    expect(p).toHaveValue(`${SKLEJONY} Pozdrawiamy.`);
-    /* Wstawienie przyciskiem podświetla tak samo, od tekstu sprzed wstawienia. */
-    expect(podswietlone()).toBe("Pozdrawiamy.");
-    expect(screen.getByRole("button", { name: "Pokaż usunięte" })).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Cofnij" }));
-    expect(p).toHaveValue(`${SKLEJONY} Jeszcze.`);
-  });
-
-  it("zdjęcie agenta jedzie w pytaniu: nazwa i bajty base64, a bez płótna miniatura jest pusta", async () => {
-    /* jsdom nie ma `URL.createObjectURL` ani `createImageBitmap`. Pierwsze
-       podstawiamy dla podglądu, drugiego brak to właśnie przypadek „przeglądarka
-       nie zrobiła miniatury”, który ma nie zatrzymać pytania. */
-    URL.createObjectURL = vi.fn(() => "blob:kartka");
-    URL.revokeObjectURL = vi.fn();
-    const u = userEvent.setup();
-    dane[1] = szczegoly(1, { szkicCopilota: SZKIC(1) });
-    pokaz("/obsluga/skrzynka/1");
-    await pole();
-    await u.click(screen.getByRole("button", { name: /Dopytaj Copilota/ }));
-    await u.upload(screen.getByLabelText("Wybierz zdjęcia do pytania"),
-      new File([new Uint8Array([255, 216, 255, 224])], "kartka.jpg", { type: "image/jpeg" }));
-    expect(screen.getByRole("img", { name: "kartka.jpg" })).toBeInTheDocument();
-    await u.type(screen.getByRole("textbox", { name: /pytanie do Copilota/ }), "przepisz wymiary");
-    await u.click(screen.getByRole("button", { name: "Zapytaj" }));
-
-    const wyslane = await waitFor(() => {
-      const z = zadania.find((x) => x.url === "/api/obsluga/copilot/pytanie");
-      expect(z).toBeTruthy();
-      return z!;
-    });
-    expect(JSON.parse(wyslane.body!)).toEqual({
-      rozmowaId: 1, pytanie: "przepisz wymiary", szkic: "Dzień dobry, odpowiedź 1.",
-      zdjecia: [{ nazwa: "kartka.jpg", dane: "/9j/4A==", miniatura: null }],
-    });
-  });
-});
-
 /* ── Praca Copilota należy do JEDNEJ rozmowy ─────────────────────────────────
-   Mutacja „Ułóż” i mutacja dopytania są po jednej na ekran, a rozmów wiele.
+   Mutacja „Ułóż” jest jedna na ekran, a rozmów wiele.
    Gdy stan brał samo `isPending`, kliknięcie w rozmowie A stawiało „Układam
    szkic z faktów…” w każdej rozmowie, do której agent przeszedł, a błąd
    z A lądował pod przyciskiem B. Agent czytał to jako pracę nad B.         */
@@ -497,35 +351,6 @@ describe("EKRAN SKRZYNKI: praca Copilota nie przechodzi do innej rozmowy", () =>
     await przejdz(u, "k", "/obsluga/skrzynka/1");
     expect((await screen.findAllByText(/Układam szkic z faktów/)).length).toBeGreaterThan(0);
     await act(async () => { zwolnijSzkic[0](); });
-  });
-
-  it("„Pytam…” zostaje przy rozmowie, w której agent zadał pytanie", async () => {
-    const u = userEvent.setup();
-    wstrzymajPytanie = true;
-    dane[1] = szczegoly(1, { szkicCopilota: SZKIC(1) });
-    dane[2] = szczegoly(2, { szkicCopilota: SZKIC(2) });
-    /* Blok bywa zamknięty po przejściu — otwieramy go tylko wtedy. */
-    const otworz = async () => {
-      const naglowek = await screen.findByRole("button", { name: /Dopytaj Copilota/ });
-      if (naglowek.getAttribute("aria-expanded") !== "true") await u.click(naglowek);
-    };
-    pokaz("/obsluga/skrzynka/1");
-    await pole();
-    await otworz();
-    await u.type(screen.getByRole("textbox", { name: /pytanie do Copilota/ }), "dodaj podpis");
-    await u.click(screen.getByRole("button", { name: "Zapytaj" }));
-    await waitFor(() => expect(zwolnijPytanie).toHaveLength(1));
-    expect(screen.getByRole("button", { name: "Pytam…" })).toBeInTheDocument();
-
-    await przejdz(u, "j", "/obsluga/skrzynka/2");
-    await otworz();
-    expect(screen.queryByRole("button", { name: "Pytam…" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zapytaj" })).toBeInTheDocument();
-
-    await przejdz(u, "k", "/obsluga/skrzynka/1");
-    await otworz();
-    expect(await screen.findByRole("button", { name: "Pytam…" })).toBeInTheDocument();
-    await act(async () => { zwolnijPytanie[0](); });
   });
 
   it("błąd szkicu z rozmowy A, który przychodzi w B, nie staje pod przyciskiem B", async () => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  AlarmClock, AlertTriangle, Bell, BellOff, Eye, Inbox, Lock, MessageSquare, RefreshCw, Ruler, Search, UserCheck,
+  AlarmClock, AlertTriangle, Bell, BellOff, Inbox, Lock, MessageSquare, RefreshCw, Ruler, Search, UserCheck,
 } from "lucide-react";
 import type {
   Rozmowa, StanCopilota, StanSkrzynki, StatusRozmowy, WynikPartii,
@@ -406,12 +406,6 @@ export function Kolejka({ rozmowy, stan, copilot, klasyfikacja, onRozpoznaj = ()
         if (r.poTerminie) znaczniki.push(<span key="termin" title="termin odłożenia minął"
           className="flex items-center text-ranga-uwaga">
           <AlarmClock size={13} aria-hidden="true" /><span className="sr-only">po terminie</span></span>);
-        /* Kolega SIEDZI przy tym pytaniu. Bez tego znaku dwóch
-           agentów pisze tę samą odpowiedź, a dowiadują się o tym dopiero
-           przy wysyłce — czyli po straconej pracy. */
-        if (r.oglada && r.oglada.userId !== mojeId) znaczniki.push(<span key="oglada"
-          className="flex items-center gap-1 font-semibold text-violet-700">
-          <Eye size={12} />{r.oglada.name}</span>);
         return <button key={r.id} onClick={() => onWybierz(r.id)}
           aria-current={wybranaId === r.id}
           /* Znacznik dla Entera „do pola odpowiedzi" (`Edytor.tsx`): z wiersza

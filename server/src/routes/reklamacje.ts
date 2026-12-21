@@ -395,11 +395,10 @@ export async function reklamacjeRoutes(app: FastifyInstance) {
    * Uprawnienie dostanie dopiero werdykt, bo tamten jest nieodwracalny wobec
    * kupującego, a wiadomość — nie.
    *
-   * KAŻDA FLAGA Z CIAŁA JEST TU DEKLAROWANA I PRZEKAZYWANA DALEJ. To nie jest
-   * ostrożność na wyrost: w skrzynce `mimoObecnosci` ginie dokładnie w tym
-   * miejscu — serwis go obsługuje, panel go wysyła, a trasa ani go nie
-   * deklaruje, ani nie podaje niżej, więc jawna zgoda agenta nie ma jak
-   * zadziałać. Strażnik tras pilnuje ADRESÓW, nie pól ciała, więc przeszło.
+   * KAŻDA FLAGA Z CIAŁA JEST TU DEKLAROWANA I PRZEKAZYWANA DALEJ. Pole, którego
+   * trasa nie deklaruje ani nie podaje niżej, ginie po cichu, a wtedy jawna
+   * zgoda agenta nie ma jak zadziałać. Strażnik tras pilnuje ADRESÓW, nie pól
+   * ciała, więc taki błąd przechodzi niezauważony.
    */
   app.post<{ Params: { id: string }; Body: {
     tresc?: string; expectedWersja?: number;

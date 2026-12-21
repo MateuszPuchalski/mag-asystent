@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { klucze } from "./rozmowy";
-import type { Rozmowa } from "./typy";
 import { token } from "./klient";
 
 export type ZdarzenieRozmowy = {
   id: number;
   /* `classification.updated`: takt rozpoznaje w tle, więc
-     plakietka ma przyjść sama. Obsługa jak przy każdym zdarzeniu innym niż
-     obecność — lista i otwarta rozmowa odświeżają się po cichu. */
-  type: "presence" | "message.created" | "assignment.changed" | "warehouse.result"
+     plakietka ma przyjść sama. Obsługa jak przy każdym zdarzeniu — lista
+     i otwarta rozmowa odświeżają się po cichu. */
+  type: "message.created" | "assignment.changed" | "warehouse.result"
     | "classification.updated";
   conversationId: number;
   /* Pola zdarzenia stoją w kopercie `data`, tak jak wysyła je serwer
@@ -23,8 +22,6 @@ export type ZdarzenieRozmowy = {
 function pola(z: ZdarzenieRozmowy): Record<string, unknown> {
   return z.data && typeof z.data === "object" ? z.data as Record<string, unknown> : {};
 }
-
-export type Obecnosc = { userId: number; name: string; typing: boolean };
 
 /**
  * Jedna szyna zdarzeń dla całego panelu.
@@ -42,7 +39,6 @@ export function useSzynaZdarzen(
   onNowaWiadomosc: (conversationId: number) => void,
 ) {
   const qc = useQueryClient();
-  const [obecnosc, setObecnosc] = useState<Obecnosc[]>([]);
 
   /* Referencje, a nie zależności efektu: inaczej każda zmiana wybranej rozmowy
      zrywałaby strumień i zaczynała go od nowa. */
@@ -83,42 +79,6 @@ export function useSzynaZdarzen(
     }
 
     function obsluz(z: ZdarzenieRozmowy) {
-      if (z.type === "presence") {
-        setObecnosc((pola(z).obecni as Obecnosc[] | undefined) ?? []);
-        /* ── OBECNOŚĆ ŁATA CACHE, NIE ŚCIĄGA LISTY ───────────────────────────
-           Wiersz kolejki pokazuje, kto siedzi przy rozmowie, więc zdarzenie
-           obecności musi go zmienić — bez PONOWNEGO POBRANIA CAŁEJ LISTY.
-
-           Rachunek: `listaRozmow()` nie ma `LIMIT`-u i oddaje każdą zsynchronizowaną rozmowę z 21 kolumnami.
-           Pomiar na tym repo: 100 rozmów to 54 kB, 1000 — 537 kB, 5000 —
-           2688 kB. Obecność leci przy wejściu, wyjściu i przy PISANIU
-           (dławione co 5 s), więc kolega redagujący odpowiedź ściągałby
-           u wszystkich całą listę co pięć sekund.
-
-           `staleTime` by tego NIE załatwił i to sprawdzone, nie założone:
-           `invalidateQueries` znaczy rozmowę stałą niezależnie od niego
-           i odświeża aktywne zapytania tak samo (pomiar: 2 pobrania z
-           `staleTime` i 2 bez).
-
-           Zamiast pobierać, ŁATAMY wiersz w cache'u. Reguła „kto trzyma"
-           nie powstaje tu drugi raz: serwer oddaje `obecni` posortowanych po
-           czasie wejścia, a `uchwyty()` bierze z nich pierwszego — więc
-           bierzemy pierwszy element, nie wyprowadzamy porządku od nowa.
-
-           Efekt uboczny jest dodatni: znacznik pojawia się od razu, bez
-           czekania na odpowiedź serwera. */
-        const obecniTeraz = (pola(z).obecni as Obecnosc[] | undefined) ?? [];
-        const trzyma = obecniTeraz[0]
-          ? { userId: obecniTeraz[0].userId, name: obecniTeraz[0].name }
-          : null;
-        qc.setQueryData(klucze.rozmowy, (stare: { rozmowy: Rozmowa[] } | undefined) =>
-          !stare ? stare : {
-            ...stare,
-            rozmowy: stare.rozmowy.map((r) =>
-              r.id === z.conversationId ? { ...r, oglada: trzyma } : r),
-          });
-        return;
-      }
       /* Kolejka reaguje na KAŻDE zdarzenie: nowa wiadomość zmienia kolejność,
          przejęcie zmienia właściciela, wynik z hali zdejmuje oczekiwanie. */
       qc.invalidateQueries({ queryKey: klucze.rozmowy });
@@ -158,6 +118,4 @@ export function useSzynaZdarzen(
 
     return () => { zywy = false; przerwij.abort(); };
   }, [qc]);
-
-  return { obecnosc };
 }

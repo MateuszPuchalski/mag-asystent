@@ -6,8 +6,8 @@ import {
   cofnijNotatkeKlienta, profilKlienta, zapiszNotatkeKlienta,
 } from "../services/profil-klienta.js";
 import {
-  BladSprawy, BrakKlienta, KonfliktSprawy, przejmijSprawe, sprawaKlienta, ustawKrok, wznowSprawe,
-  zakonczSprawe, type SprawaKlienta,
+  BladSprawy, BrakKlienta, KonfliktSprawy, przejmijSprawe, sprawaKlienta, sprawyZTerminem, ustawKrok,
+  wznowSprawe, zakonczSprawe, type SprawaKlienta,
 } from "../services/prowadzenie-klienta.js";
 import { wpiszNumerDosylki, zalozDosylkeZProfilu } from "../services/dosylka.js";
 import { ROLE_BIUROWE } from "../services/users.js";
@@ -68,6 +68,15 @@ export async function spoiwoRoutes(app: FastifyInstance) {
     const nie = odmowa(reply); if (nie) return nie;
     try { return zeSprawa(historiaSprawy("zwrot", Number(req.params.id))); }
     catch (e) { return reply.code(404).send({ error: (e as Error).message }); }
+  });
+
+  /* LISTA TERMINÓW BIURA na ekran startowy: sprawy klienta i reklamacje,
+     których termin wypada dziś albo minął, bez względu na prowadzącego.
+     Stoi tu, nie w żadnej kolejce, bo zbiera dwie. Czysty odczyt: zero
+     zapisu i zero dziennika, bo to patrzenie. */
+  app.get("/api/obsluga/terminy", async (_req, reply) => {
+    const nie = odmowa(reply); if (nie) return nie;
+    return { sprawy: sprawyZTerminem() };
   });
 
   /* Historia klienta ze sprawy posprzedażowej (reklamacji). */

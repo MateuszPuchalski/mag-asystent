@@ -567,13 +567,10 @@ test("zlecenie BEZ polecenia dla hali jest odrzucane", () => {
 /* ── Komentarze wewnętrzne na osi ────────────────────────────────────────────
    §10.3 wymienia komentarz wśród rzeczy, które ma nieść oś. */
 
-test("komentarz wewnętrzny wraca na oś, z autorem i wzmiankami", async () => {
+test("komentarz wewnętrzny wraca na oś, z autorem", async () => {
   const { dodajKomentarz } = await import("./conversations.js");
-  const d = db();
-  const ala = Number(d.prepare(
-    "INSERT INTO app_user(login,name,role) VALUES ('ala','Ala','biuro')").run().lastInsertRowid);
 
-  dodajKomentarz(rozmowaId, BIURO.id, "Sprawdź, czy to nie jest ten sam klient co wczoraj.", [ala]);
+  dodajKomentarz(rozmowaId, BIURO.id, "Sprawdź, czy to nie jest ten sam klient co wczoraj.");
 
   const { os } = osRozmowy(rozmowaId);
   const k = os.find((w) => w.rodzaj === "komentarz");
@@ -581,7 +578,6 @@ test("komentarz wewnętrzny wraca na oś, z autorem i wzmiankami", async () => {
   assert.match(k.tresc, /ten sam klient/);
   assert.equal(k.autor, "Biuro");
   assert.equal(k.odKlienta, false);
-  assert.deepEqual(k.wzmianki?.map((w) => w.name), ["Ala"]);
 });
 
 test("oś jest CHRONOLOGICZNA — komentarz z wczoraj nie ląduje na końcu", () => {
@@ -615,7 +611,7 @@ test("treść komentarza NIE trafia do tabeli, z której czyta wysyłka", async 
      `conversation_comment.id` i `message.id` to niezależne sekwencje. */
   const { dodajKomentarz } = await import("./conversations.js");
   const tresc = "Klient bywa trudny — uważaj na ton.";
-  dodajKomentarz(rozmowaId, BIURO.id, tresc, []);
+  dodajKomentarz(rozmowaId, BIURO.id, tresc);
 
   const wMessage = (db().prepare("SELECT count(*) n FROM message WHERE body=?")
     .get(tresc) as { n: number }).n;

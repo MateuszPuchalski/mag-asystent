@@ -220,16 +220,6 @@ test("profil niesie krok automatu i niczego nie zapisuje", () => {
   assert.doesNotMatch(JSON.stringify(p.krokAutomatu), /Chips20|obudowa/i, "bez loginu i tematu");
 });
 
-test("krok automatu w „Moje” przy wierszu sprawy klienta", () => {
-  zamowienie("o-1", "kl");
-  reklamacja("kl", iso(24 * 2));
-  P.ustawKrok("kl", { krok: "czekamy", krokDo: iso(72), wersja: 0, odcisk: "" }, ala, TERAZ, db());
-  const przed = zmiany();
-  const wiersz = P.mojaLista(db(), ala.id, TERAZ).find((w) => w.kolejka === "klient")!;
-  assert.equal(zmiany(), przed);
-  assert.equal(wiersz.krokAutomatu?.rodzaj, "werdykt");
-});
-
 test("ruch człowieka zamraża propozycję w dzienniku, a pomiar ją liczy", () => {
   zamowienie("o-1", "kl");
   reklamacja("kl", iso(24 * 2));

@@ -24,8 +24,8 @@ import type { SprawaKlienta } from "./prowadzenie-klienta.js";
    CZYSTY ODCZYT. Nic tu nie pisze, nie wysyła i nie woła Allegro.
 
    PĘTLA IMPORTÓW. Ten plik zna sprawę klienta wyłącznie jako TYP. Sprawę
-   podaje wołający, bo `prowadzenie-klienta.ts` woła ten plik przy zapisie
-   i w „Moje”, a import w drugą stronę zamknąłby cykl (S4).
+   podaje wołający, bo `prowadzenie-klienta.ts` woła ten plik przy zapisie,
+   a import w drugą stronę zamknąłby cykl (S4).
 
    PRYWATNOŚĆ. Zdania niosą numery spraw i daty, nigdy loginu, tematu
    rozmowy, treści kroku ani numeru przesyłki. Temat i krok bywają słowami

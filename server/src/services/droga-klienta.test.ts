@@ -20,7 +20,7 @@ let sprawyZakupu: typeof import("./droga-klienta.js").sprawyZakupu;
 let drogaZakupu: typeof import("./droga-klienta.js").drogaZakupu;
 let eskalacje: typeof import("./droga-klienta.js").eskalacje;
 let kontekstZwrotu: typeof import("./droga-klienta.js").kontekstZwrotu;
-let mojeSprawy: typeof import("./droga-klienta.js").mojeSprawy;
+let reklamacjeZTerminem: typeof import("./droga-klienta.js").reklamacjeZTerminem;
 
 let konto = 0;
 let obce = 0;
@@ -31,7 +31,7 @@ const ZAM = "ord-1";
 
 before(async () => {
   ({ db } = await import("../db/db.js"));
-  ({ sprawyZakupu, drogaZakupu, eskalacje, kontekstZwrotu, mojeSprawy } =
+  ({ sprawyZakupu, drogaZakupu, eskalacje, kontekstZwrotu, reklamacjeZTerminem } =
     await import("./droga-klienta.js"));
 });
 
@@ -213,80 +213,55 @@ test("zwrot, którego nie ma, oddaje pustkę zamiast wyjątku", () => {
   assert.deepEqual(kontekstZwrotu(db(), 9999), { sprawy: [], droga: [] });
 });
 
-/* ── S4 spoiwa: jedno „Moje" ponad kolejkami ────────────────────────────────
-   Agent miał kilka sit „Moje" i musiał odwiedzić każde z osobna.         */
+/* ── Reklamacje na liście terminów biura ─────────────────────────────────
+   Jedna lista dla całego biura, bez filtra osoby: wchodzi to, czego termin
+   wypada do końca dzisiejszej doby lokalnej albo już minął. */
 
-test("moje sprawy schodzą z kolejek w jedną listę, a dawna dyskusja w niej nie występuje", () => {
-  const d = db();
-  d.prepare("UPDATE conversation SET assigned_user_id=?, status='open' WHERE id=?")
-    .run(agent, rozmowa);
-  const rek = sprawa("CLAIM", "2026-09-06T08:00:00Z");
-  const dys = sprawa("DISPUTE", "2026-09-02T08:00:00Z");
-  d.prepare("UPDATE reklamacja_klienta SET prowadzi_user_id=? WHERE id IN (?,?)")
-    .run(agent, rek, dys);
+const TERAZ = new Date("2026-09-26T10:00:00Z"); // 12:00 w magazynie (CEST)
+let nr = 0;
+/* Chwila otwarcia różna dla każdej sprawy, bo z niej składa się `external_id`. */
+const zTerminem = (termin: string, status: string | null = null, typ = "CLAIM") => {
+  const id = sprawa(typ, `2026-09-20T08:${String(10 + nr++).padStart(2, "0")}:00Z`, ZAM, konto, status);
+  db().prepare("UPDATE reklamacja_klienta SET decyzja_do=? WHERE id=?").run(termin, id);
+  return id;
+};
 
-  const moje = mojeSprawy(d, agent);
-  assert.deepEqual(moje.map((m) => m.kolejka).sort(), ["reklamacja", "rozmowa"]);
-  assert.equal(moje.filter((m) => m.kolejka === "reklamacja").length, 1,
-    "wiersz DISPUTE nie udaje reklamacji");
+test("reklamacja po terminie i dzisiejsza wchodzą, jutrzejsza i bez terminu nie", () => {
+  const po = zTerminem("2026-09-25T09:00:00.000Z");
+  const dzisRano = zTerminem("2026-09-26T08:00:00.000Z"); // 10:00 lokalnie, już minęło
+  const dzisWieczor = zTerminem("2026-09-26T21:30:00.000Z"); // 23:30 lokalnie, dziś
+  zTerminem("2026-09-26T22:30:00.000Z"); // 00:30 lokalnie 27.09 — jutro
+  sprawa("CLAIM", "2026-09-20T08:00:00Z"); // bez terminu
+
+  const lista = reklamacjeZTerminem(db(), TERAZ);
+  assert.deepEqual(lista.map((r) => r.id), [po, dzisRano, dzisWieczor], "po terminie rosnąco");
+  assert.deepEqual(lista.map((r) => r.poTerminie), [true, true, false],
+    "termin Allegro to godzina: werdykt do 10:00 o 12:00 jest spóźniony");
+  assert.deepEqual(lista[0], {
+    kolejka: "reklamacja", id: po, opis: "Nie działa", terminDo: "2026-09-25T09:00:00.000Z",
+    poTerminie: true, prowadzi: null, cel: `/obsluga/reklamacje/${po}`,
+  });
 });
 
-test("cudza sprawa nie wchodzi na moją listę", () => {
-  const d = db();
-  const rek = sprawa("CLAIM", "2026-09-06T08:00:00Z");
-  const ktoInny = Number(d.prepare(
-    "INSERT INTO app_user(login,name,role) VALUES ('bob','B. Nowak','biuro')")
-    .run().lastInsertRowid);
-  d.prepare("UPDATE reklamacja_klienta SET prowadzi_user_id=? WHERE id=?").run(ktoInny, rek);
-
-  assert.deepEqual(mojeSprawy(d, agent), []);
+test("cudzy prowadzący wchodzi — lista jest biura, nie osoby", () => {
+  const rek = zTerminem("2026-09-25T09:00:00.000Z");
+  db().prepare("UPDATE reklamacja_klienta SET prowadzi='B. Nowak', prowadzi_user_id=? WHERE id=?")
+    .run(agent, rek);
+  assert.deepEqual(reklamacjeZTerminem(db(), TERAZ).map((r) => [r.id, r.prowadzi]), [[rek, "B. Nowak"]]);
 });
 
-test("sprawa zamknięta i rozmowa zamknięta schodzą z listy roboczej", () => {
-  const d = db();
-  d.prepare("UPDATE conversation SET assigned_user_id=?, status='closed' WHERE id=?")
-    .run(agent, rozmowa);
-  const rek = sprawa("CLAIM", "2026-09-06T08:00:00Z", ZAM, konto, "CLAIM_ACCEPTED");
-  d.prepare("UPDATE reklamacja_klienta SET prowadzi_user_id=? WHERE id=?").run(agent, rek);
-
-  assert.deepEqual(mojeSprawy(d, agent), []);
+test("zakończona reklamacja i dawna dyskusja nie wchodzą, choć mają termin", () => {
+  zTerminem("2026-09-25T09:00:00.000Z", "CLAIM_ACCEPTED");
+  zTerminem("2026-09-25T09:00:00.000Z", null, "DISPUTE");
+  assert.deepEqual(reklamacjeZTerminem(db(), TERAZ), []);
 });
 
-test("sprawa z terminem staje NAD sprawą ruszoną dawniej, bez terminu", () => {
-  /* Jedno pole na oba zegary postawiłoby reklamację ruszoną 1 września nad
-     reklamacją z terminem 2 września. */
-  const d = db();
-  const pilna = sprawa("CLAIM", "2026-09-06T08:00:00Z");
-  const luzna = sprawa("CLAIM", "2026-09-01T08:00:00Z");
-  d.prepare("UPDATE reklamacja_klienta SET prowadzi_user_id=? WHERE id IN (?,?)")
-    .run(agent, pilna, luzna);
-  d.prepare("UPDATE reklamacja_klienta SET decyzja_do='2026-09-02T00:00:00Z' WHERE id=?")
-    .run(pilna);
-
-  const moje = mojeSprawy(d, agent);
-  assert.equal(moje[0]!.id, pilna);
-  assert.equal(moje[0]!.terminDo, "2026-09-02T00:00:00Z");
-});
-
-test("zwrot NIE wchodzi na moją listę — właściciel zdjął prowadzącego w 0.370.0", () => {
-  const d = db();
-  const id = zwrot("2026-09-08T08:00:00Z");
-  /* Kolumna została w tabeli, więc test wpisuje do niej wprost: gdyby ktoś
-     wskrzesił zwroty na tej liście, ten wiersz by się pokazał. */
-  d.prepare("UPDATE zwrot_klienta SET prowadzi_user_id=? WHERE id=?").run(agent, id);
-
-  assert.deepEqual(mojeSprawy(d, agent), []);
-});
-
-test("moja lista niczego nie zapisuje", () => {
-  const d = db();
-  d.prepare("UPDATE conversation SET assigned_user_id=?, status='open' WHERE id=?")
-    .run(agent, rozmowa);
-  const przed = Number(d.prepare("SELECT COUNT(*) AS n FROM events").get()!.n);
-
-  mojeSprawy(d, agent);
-
-  assert.equal(Number(d.prepare("SELECT COUNT(*) AS n FROM events").get()!.n), przed);
+test("lista terminów reklamacji niczego nie zapisuje", () => {
+  zTerminem("2026-09-25T09:00:00.000Z");
+  const zmiany = () => Number(db().prepare("SELECT total_changes() AS n").get()!.n);
+  const przed = zmiany();
+  reklamacjeZTerminem(db(), TERAZ);
+  assert.equal(zmiany(), przed);
 });
 
 /* ── Wiązanie obustronne przy ręcznie wskazanym zamówieniu ─────────────────

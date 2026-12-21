@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 
    MASZYNY STANU OUTBOXU NIE UOGÓLNIAMY. Silnik sparametryzowany nazwą tabeli
    znaczy SQL sklejany z łańcuchów, a bramki obu modułów i tak są różne:
-   skrzynka ma właściciela rozmowy i uchwyt obecności, reklamacja — zamknięty
+   skrzynka ma wersję rozmowy i jej szkic, reklamacja — zamknięty
    czat po stronie Allegro. Powtarzamy WZORZEC, nie kod.                      */
 
 /**

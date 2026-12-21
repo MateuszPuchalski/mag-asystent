@@ -61,11 +61,10 @@ progi są dostrojone do wersji. Zmieniając pytania albo progi, podnieś
 je oba adaptery. Ich zmiana podnosi też `PROMPT_KLASYFIKACJI`. Jev ma
 najlepszą trafność po angielsku, więc polską mierzy porównanie z Claude.
 
-**Wersje instrukcji Claude.** `PROMPT_KLASYFIKACJI`, `PROMPT_SZKICU`
-i `PROMPT_DOPYTANIA` idą do księgi przy każdym wywołaniu, a pomiar dzieli
-wyniki po nich. Zmieniasz tekst instrukcji albo opis narzędzia w
-`DEFINICJE`, podnosisz numer i dopisujesz nowy skrót. Instrukcja szkicu
-wchodzi do dopytania, więc jej zmiana podnosi oba numery. Stare wpisy
+**Wersje instrukcji Claude.** `PROMPT_KLASYFIKACJI` i `PROMPT_SZKICU` idą
+do księgi przy każdym wywołaniu, a pomiar dzieli wyniki po nich. Zmieniasz
+tekst instrukcji albo opis narzędzia w `DEFINICJE`, podnosisz numer
+i dopisujesz nowy skrót. Stare wpisy
 zostają w tabeli. Schematu odpowiedzi (`zodOutputFormat`) strażnik nie
 widzi, choć model go czyta. Zmiana pola schematu też podnosi numer.
 *Strażnik: `src/adapters/wersje-instrukcji.test.ts`; schemat: konwencja.*

@@ -1,15 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, Eraser, Lock, MessageSquare, Send, Undo2 } from "lucide-react";
 import { Przycisk } from "../ui";
 import { obrazZeSchowka, PrzyciskZalacznika, ZalacznikiWysylki } from "./ZalacznikiWysylki";
-import { KartaSzkicu, PasekSzkicu, PrzyciskSzkicu,
+import { KartaSzkicu, PasekSzkicu, PrzyciskSzkicu, szkicNietkniety,
   type PropsSzkicuCopilota } from "./SzkicCopilota";
 import type { ZalacznikSzkicu } from "../api/rozmowy";
 import { doSprawdzenia, SprawdzPrzedWyslaniem } from "./ProcesCopilota";
-import { wersjaWPolu, wersjeSzkicu } from "./wersjeSzkicu";
 import { useOkienko } from "./MenuRozmowy";
-import { zakresyWNowym } from "./roznica";
-import { LustroPoprawki, opisPoprawki } from "./PoprawkaWPolu";
 import { klawiszZajety, useSkrotyDzialaja } from "../nawigacja/fokus";
 
 /**
@@ -62,7 +59,7 @@ export const ZWLOKA_KLAWISZA_MS = 1000;
  * samym miejscu wątku. Osobny edytor sprawy rozjeżdżałby się z tym przy
  * każdej zmianie. To, co w sprawie
  * Allegro jest naprawdę inne, wchodzi ustawieniem, nie kopią:
- * - notatka z wzmiankami istnieje tylko w skrzynce, więc zakładki, przycisk
+ * - notatka zespołu istnieje tylko w skrzynce, więc zakładki, przycisk
  *   „Notatka” i klawisz N żyją tylko przy `onDodajKomentarz`. W sprawach
  *   N znaczy „niczyje” i ten edytor nie ma prawa go przechwycić;
  * - etykieta wysyłki, bo w sprawie odbiorcą bywa doradca Allegro;
@@ -73,8 +70,8 @@ export const ZWLOKA_KLAWISZA_MS = 1000;
 export function Edytor({
   szkic, cudza = false, wlasciciel = null, zapisuje = false, wysyla, onZmiana, onZapisz, onWyslij,
   onWyslijIZakoncz,
-  komentarz = "", onKomentarz, onDodajKomentarz, komentuje = false, agenci = [], wzmianki = [], onWzmianki,
-  doNotatki, zalaczniki, dodajeZalacznik, bladZalacznika, onDodajZalacznik, onUsunZalacznik, copilot,
+  komentarz = "", onKomentarz, onDodajKomentarz, komentuje = false,
+  zalaczniki, dodajeZalacznik, bladZalacznika, onDodajZalacznik, onUsunZalacznik, copilot,
   etykietaWyslij = "Wyślij do klienta", limitZnakow = LIMIT_ALLEGRO, etykietaPola = "Szkic odpowiedzi",
   podpowiedz = "Szkic odpowiedzi — współdzielony z zespołem",
   podpowiedzZwinieta = "Odpowiedz klientowi…", blad = "", zamkniete = null,
@@ -96,13 +93,8 @@ export function Edytor({
      zakładek: przełącznik z jedną pozycją niczego nie wybiera. */
   komentarz?: string;
   onKomentarz?: (v: string) => void;
-  /** Licznik zmian z ekranu: każda przełącza tryb na notatkę (prośba o przekazanie). */
-  doNotatki?: number;
   onDodajKomentarz?: () => void;
   komentuje?: boolean;
-  agenci?: Array<{ userId: number; name: string }>;
-  wzmianki?: number[];
-  onWzmianki?: (v: number[]) => void;
   /* Załączniki — TYLKO w trybie odpowiedzi. Komentarz wewnętrzny
      nigdzie nie wychodzi, więc dołączanie do niego pliku nie miałoby dokąd
      pójść, a przycisk obok notatki sugerowałby, że ma. Bez obsługi pliku
@@ -143,15 +135,6 @@ export function Edytor({
      przeglądarki, a Ctrl+Enter z tła strony nie patrzy, czy pole istnieje. */
   const zaDlugo = szkic.length > limitZnakow;
   const mozeWyslac = !zamkniete && !cudza && !wysyla && !zaDlugo && szkic.trim() !== "";
-  /* Prośba o przekazanie pisze do notatki — edytor ma wtedy
-     stać na notatce, żeby agent widział, gdzie leży tekst. Porównanie
-     z wartością z montowania, bo ekran montuje edytor od nowa przy każdej
-     rozmowie, a stary licznik nie jest nową prośbą. */
-  const doNotatkiNaStart = useRef(doNotatki);
-  useEffect(() => {
-    if (doNotatki !== undefined && doNotatki !== doNotatkiNaStart.current) setTryb("komentarz");
-  }, [doNotatki]);
-
   /* ── KLAWIATURA OD LISTY DO WYSYŁKI ────────────────────────────────────
      Ctrl+Enter wysyłał tylko z pola, a po przejściu do następnej rozmowy
      fokus stoi na tle strony (i tak ma być — pole z autofokusem zabiłoby
@@ -227,27 +210,6 @@ export function Edytor({
      i granice przy `szkicNaStart` w `SzkicCopilota.tsx`. Edytor wie tylko,
      że pole trzyma szkic, i mówi to nad nim. */
   const wPolu = !wKomentarzu && Boolean(copilot?.wPolu) && szkic !== "";
-  /* ── POPRAWKA Z DOPYTANIA PODŚWIETLONA W POLU ────────────────────────────
-     Powód i technika w `PoprawkaWPolu.tsx`. Podświetlenie trwa, dopóki pole
-     jest DOKŁADNIE wersją Copilota. Pierwsza litera agenta czyni tekst jego
-     i od tej chwili zielone tło kłamałoby, kto co napisał. */
-  const poprawka = wPolu && copilot?.poprawka && copilot.poprawka.po === szkic ? copilot.poprawka : null;
-  const miejsca = useMemo(() => poprawka ? zakresyWNowym(poprawka.przed, poprawka.po) : [],
-    [poprawka?.przed, poprawka?.po]);
-  const podswietlone = miejsca.length > 0;
-  const lustro = useRef<HTMLDivElement>(null);
-  const idOpisu = useId();
-  /* Pole bez `field-sizing` przewija się samo, a lustro nie ma własnego
-     przewijania: idzie za polem co do piksela i zwęża się o jego pasek
-     przewijania, inaczej zawijałoby szerzej niż pole. */
-  const zrownajLustro = () => {
-    const el = pole.current;
-    const l = lustro.current;
-    if (!el || !l) return;
-    l.scrollTop = el.scrollTop;
-    l.style.right = `${Math.max(0, el.offsetWidth - el.clientWidth)}px`;
-  };
-  useLayoutEffect(zrownajLustro, [podswietlone, szkic]);
   /* ── „WYCZYŚĆ WSZYSTKO" Z COFNIĘCIEM ───────────────────────────────────
      Druga połowa zgłoszenia: „z opcją wyczyszczenia wszystkiego". Kasowanie
      pięciuset znaków zaznaczaniem to ruch na kilka sekund i łatwy do
@@ -265,21 +227,15 @@ export function Edytor({
      że wymuszanie namysłu zmniejsza nadmierne zaufanie, ale ludzie oceniają
      je najgorzej — więc bez okna dialogowego (klikane z przyzwyczajenia,
      Anderson i in., CHI 2015). Przycisk mówi, co się stanie, a twierdzenia
-     stoją obok. Porównanie po zwinięciu białych znaków (`zwin`).
-
-     Nietknięta jest KAŻDA wersja Copilota, nie tylko oryginał. Poprawka
-     z dopytania to dalej tekst modelu, którego agent nie przeczytał słowo
-     po słowie. Twierdzenia bierze się z tej wersji, która stoi w polu. */
-  const wersjaPola = !wKomentarzu && copilot
-    ? wersjaWPolu(wersjeSzkicu(copilot.szkic, copilot.dopytanie?.wymiany ?? []), szkic) : null;
-  const niesprawdzone = wersjaPola ? wersjaPola.twierdzenia.filter(doSprawdzenia) : [];
+     stoją obok. Porównanie po zwinięciu białych znaków (`szkicNietkniety`). */
+  const nietkniety = !wKomentarzu && copilot ? szkicNietkniety(copilot.szkic, szkic) : false;
+  const niesprawdzone = nietkniety && copilot?.szkic ? copilot.szkic.twierdzenia.filter(doSprawdzenia) : [];
   const wyczysc = () => { setWyczyszczone(szkic); onZmiana(""); };
   /* Uwagi modelu PRZEŻYWAJĄ przyjęcie — patrz `SprawdzPrzedWyslaniem`. Znikają razem
-     z tekstem agenta i przy nieświeżym szkicu, bo wtedy mówią o innym tekście.
-     Pole równe wersji z dopytania niesie uwagi tej wersji. */
+     z tekstem agenta i przy nieświeżym szkicu, bo wtedy mówią o innym tekście. */
   const uwagiPoPrzyjeciu = !wKomentarzu && !wPolu && copilot?.szkic && szkic.trim() !== "" && !copilot.nieswiezy
     && (copilot.szkic.ocena === "wstawiony" || copilot.szkic.ocena === "zastapiony")
-    ? (wersjaPola ?? copilot.szkic).zastrzezenia : [];
+    ? copilot.szkic.zastrzezenia : [];
 
   /* ZWINIĘTY = NIC DO POKAZANIA POZA POLEM. Karta Copilota liczy się tym
      samym warunkiem, którym `KartaSzkicu` decyduje, czy się rysuje. */
@@ -291,9 +247,6 @@ export function Edytor({
   const zwiniety = !wKomentarzu && szkic === "" && !cudza && zalaczniki.length === 0
     && !dodajeZalacznik && !bladZalacznika && !blad
     && wyczyszczone === null && !kartaSzkicu && niesprawdzone.length === 0;
-
-  const przelacz = (id: number) => onWzmianki?.(
-    wzmianki.includes(id) ? wzmianki.filter((x) => x !== id) : [...wzmianki, id]);
 
   /* Ten sam przycisk w zwiniętym rzędzie i przy zamkniętej rozmowie, żeby
      notatka miała jedno miejsce i jeden wygląd, niezależnie od stanu wątku. */
@@ -342,7 +295,7 @@ export function Edytor({
   /* „Wyczyść wszystko” przy nietkniętym szkicu Copilota robiłoby to samo co
      „Odrzuć szkic” obok. Dwa przyciski o jednym skutku to decyzja, której
      agent nie musi podejmować, więc czyszczenie staje dopiero po zmianie. */
-  const nietkniety = wPolu && wersjaPola !== null;
+  const bezZmian = wPolu && nietkniety;
   const narzedzia = !wKomentarzu
     && (Boolean(copilot) || (szkic !== "" && !cudza) || (szkic === "" && wyczyszczone !== null));
   const ramka = wKomentarzu ? "border-amber-300 bg-amber-50 ring-amber-100"
@@ -373,7 +326,7 @@ export function Edytor({
         W trybie notatki ten sam rząd prowadzi z powrotem do odpowiedzi. */}
     {!zwiniety && <div className="flex min-h-10 flex-wrap items-center gap-2 px-3.5 pt-2">
       {wPolu && copilot && !wKomentarzu
-        ? <div className="min-w-0 flex-1"><PasekSzkicu p={copilot} wPolu miejsca={podswietlone ? miejsca : undefined} /></div>
+        ? <div className="min-w-0 flex-1"><PasekSzkicu p={copilot} wPolu /></div>
         : <span className="min-w-0 flex-1 text-xs text-slate-600">
             <b className="font-semibold text-wertis-ink">{kto}</b>{reszta.length > 0 && ` · ${reszta.join(" · ")}`}</span>}
       {/* Copilot w tym samym rzędzie co czyszczenie: `PrzyciskSzkicu` nie
@@ -382,7 +335,7 @@ export function Edytor({
         {/* Tylko jako czynność. Zdanie o wyłączonym Copilocie łamało rząd
             na trzy linie, a nic się z nim nie zrobi. */}
         {copilot?.stan?.wlaczony && <PrzyciskSzkicu p={copilot} />}
-        {szkic !== "" && !cudza && !nietkniety && <button type="button" onClick={wyczysc}
+        {szkic !== "" && !cudza && !bezZmian && <button type="button" onClick={wyczysc}
           className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900">
           <Eraser size={13} />Wyczyść wszystko</button>}
         {szkic === "" && wyczyszczone !== null && <button type="button"
@@ -405,16 +358,6 @@ export function Edytor({
             aria-label="Notatka wewnętrzna — zobaczy ją tylko zespół"
             onChange={(e) => onKomentarz?.(e.target.value)}
             placeholder="Notatka dla zespołu — klient tego nie zobaczy" />
-          {agenci.length > 0 && <fieldset className="mt-2">
-            <legend className="text-xs font-bold text-slate-600">Wzmianki</legend>
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              {agenci.map((a) => <label key={a.userId} className="flex items-center gap-1 text-xs">
-                <input type="checkbox" checked={wzmianki.includes(a.userId)}
-                  onChange={() => przelacz(a.userId)} />
-                {a.name}
-              </label>)}
-            </div>
-          </fieldset>}
         </div>
       : <>
           {cudza && <p className="flex items-center gap-2 px-3.5 pt-2.5 text-xs text-slate-500">
@@ -429,21 +372,15 @@ export function Edytor({
               klasami, a nie drzewem. Inny rodzic przemontowałby pole
               i zabrał mu fokus przy pierwszej literze. */}
           <div className={zwiniety ? "flex items-center gap-2" : "relative"}>
-          {/* Lustro leży POD polem, więc pole ma przezroczyste tło, a fiolet
-              szkicu niesie lustro. Odstępy i pismo te same co w polu niżej. */}
-          {!zwiniety && podswietlone && <LustroPoprawki ref={lustro} tekst={szkic} miejsca={miejsca}
-            className="bg-violet-50 px-3.5 pb-1.5 pt-3 text-tresc" />}
           <textarea ref={pole} className={zwiniety
             /* Stała wysokość jednej linii, bez `field-sizing`: puste pole
                mierzyło się podpowiedzią i zawijało rząd na dwie linie.
                Zwinięte pole jest zawsze puste, bo pierwsza litera je rozwija. */
             ? "h-10 min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-2 text-tresc outline-none"
             : `relative block min-h-[7.5rem] w-full resize-y px-3.5 pb-1.5 pt-3 text-tresc text-wertis-ink outline-none [field-sizing:content] ${
-              wPolu && !podswietlone ? "bg-violet-50" : "bg-transparent"}`}
+              wPolu ? "bg-violet-50" : "bg-transparent"}`}
             rows={zwiniety ? 1 : undefined} value={szkic}
             aria-label={etykietaPola} aria-keyshortcuts="Control+Enter"
-            aria-describedby={podswietlone ? idOpisu : undefined}
-            onScroll={podswietlone ? zrownajLustro : undefined}
             onChange={(e) => { if (e.target.value !== "") setWyczyszczone(null); onZmiana(e.target.value); }}
             /* CTRL+ENTER WYSYŁA. Ten sam warunek co przycisk niżej — skrót
                nie ma prawa ominąć blokady cudzej rozmowy. Sam Enter zostaje
@@ -472,7 +409,6 @@ export function Edytor({
                  z oboma klawiszami zawijała się i ucinała przy 1180 px. */
               ? (skrotyDzialaja ? `${podpowiedzZwinieta} (Enter)` : podpowiedzZwinieta)
               : skrotyDzialaja && !cudza ? `${podpowiedz} · Enter, żeby pisać` : podpowiedz} />
-          {podswietlone && <p id={idOpisu} className="sr-only">{opisPoprawki(szkic, miejsca)}</p>}
           {zwiniety && <>
             {/* Copilot w rzędzie tylko jako czynność. Zdanie o wyłączonym
                 Copilocie zjadłoby rząd, a nic się z nim nie zrobi. */}

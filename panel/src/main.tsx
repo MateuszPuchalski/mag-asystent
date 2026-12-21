@@ -6,11 +6,11 @@ import { nowyKlientZapytan } from "./api/klient-zapytan";
 import { ClipboardCheck, ClipboardList, ImagePlus, Inbox, ListChecks, PackageX, PanelLeftClose, PanelLeftOpen, Ruler, ShieldQuestion, Truck, Undo2 } from "lucide-react";
 import logoBiale from "./assets/wertis-logo-biale.png";
 import { SESJA_WYGASLA, token, wyczyscToken } from "./api/klient";
-import { useJa, useWzmianki } from "./api/rozmowy";
+import { useJa } from "./api/rozmowy";
 import { BrakDostepu } from "./ekrany/BrakDostepu";
 import { EtykietaInstancji } from "./stan/Instancja";
 import { PlakietkaSpoznien } from "./stan/Spoznione";
-import { useDoDecyzji } from "./api/decyzje";
+import { useDoDecyzji, useTerminy } from "./api/decyzje";
 import { Logowanie } from "./ekrany/Logowanie";
 import { Skrzynka } from "./ekrany/Skrzynka";
 import { Zwroty } from "./ekrany/Zwroty";
@@ -59,9 +59,6 @@ const ZAKLADKI = [
      wszystko, co czeka na rozstrzygnięcie biura, z magazynu i z obsługi naraz.
      Zadania mają własny adres na końcu rzędu: to praca zlecana hali,
      a nie to, od czego biuro zaczyna dzień. */
-  /* „DO ZROBIENIA" OD 23 WRZEŚNIA 2026: „Moje" i „Wzmianki" przestały być
-     osobnymi zakładkami i stoją sekcjami na tym ekranie — trzy zakładki
-     odpowiadały na jedno pytanie. Powód przy `ekrany/DoDecyzji.tsx`. */
   { do: "/obsluga/", etykieta: "Do zrobienia", ikona: <ListChecks size={16} />, korzen: true, kreska: false },
   { do: "/obsluga/skrzynka", etykieta: "Skrzynka", ikona: <Inbox size={16} />, korzen: false, kreska: false },
   { do: "/obsluga/zwroty", etykieta: "Zwroty", ikona: <Undo2 size={16} />, korzen: false, kreska: false },
@@ -86,28 +83,25 @@ const ZAKLADKI = [
   { do: "/obsluga/inwentaryzacja", etykieta: "Inwentaryzacja", ikona: <ClipboardCheck size={16} />, korzen: false, kreska: false },
 ];
 
-/* Licznik nieodhaczonych wzmianek stoi przy ZAKŁADCE, a nie na jej ekranie:
-   prośba kolegi ma być widoczna z każdego widoku panelu. Wzmianka, o której
-   wie tylko własny ekran, dociera wtedy, gdy ktoś na niego wejdzie — czyli
-   dokładnie wtedy, gdy nie jest już potrzebna. */
+/* Licznik stoi przy ZAKŁADCE, a nie na jej ekranie: sprawa czekająca na
+   biuro ma być widoczna z każdego widoku panelu. Ta, o której wie tylko
+   własny ekran, dociera wtedy, gdy ktoś na niego wejdzie. */
 function Licznik({ liczba, opis }: { liczba: number; opis: string }) {
   if (!liczba) return null;
   return <span className="ml-0.5 rounded-full bg-wertis-amber px-1.5 text-podpis font-bold text-wertis-ink"
     aria-label={opis}>{liczba}</span>;
 }
 
-/* Ta sama zasada co przy wzmiankach: sprawa czekająca na biuro ma być widoczna
-   z każdego ekranu, a nie dopiero po wejściu na „Do zrobienia".
-
-   JEDEN LICZNIK NA DWA ŹRÓDŁA. Wzmianki nie mają własnej zakładki, a prośba
-   kolegi ma być widoczna z każdego ekranu, więc dochodzi do licznika
-   decyzji. „Moje" licznika nie ma, bo sprawa prowadzona to nie sprawa
-   czekająca. */
+/* Sprawa czekająca na biuro widoczna z każdego ekranu, a nie dopiero
+   po wejściu na „Do zrobienia". Sprawy z terminem dziś albo po terminie
+   liczą się razem z decyzjami, bo stoją na tym samym ekranie, a termin
+   mija tak samo po cichu jak decyzja. */
 function LicznikDoZrobienia() {
   const decyzje = useDoDecyzji().data?.liczniki.wszystko ?? 0;
-  const wzmianki = useWzmianki().data?.nowe ?? 0;
-  return <Licznik liczba={decyzje + wzmianki}
-    opis={`do zrobienia: ${decyzje} do decyzji, ${wzmianki} wzmianek`} />;
+  const terminy = useTerminy().data?.sprawy.length ?? 0;
+  const opis = terminy ? `do zrobienia: ${decyzje} do decyzji, ${terminy} z terminem`
+    : `do zrobienia: ${decyzje} do decyzji`;
+  return <Licznik liczba={decyzje + terminy} opis={opis} />;
 }
 
 /* Pomyłka założona sama przy odmowie wypłaty czeka na imiona z hali.
@@ -334,8 +328,8 @@ function Rama({ wyloguj }: { wyloguj: () => void }) {
         <Route path="/obsluga/stan" element={<Stan />} />
         <Route path="/obsluga/dziennik" element={<Dziennik />} />
         <Route path="/obsluga/analiza" element={<Analiza />} />
-        {/* „Moje" i „Wzmianki" są sekcjami ekranu startowego. Adres zapamiętany
-            w przeglądarce trafia tam, zamiast w pusty ekran. */}
+        {/* Dawne zakładki „Moje" i „Wzmianki". Adres zapamiętany
+            w przeglądarce trafia na ekran startowy, zamiast w pusty ekran. */}
         <Route path="/obsluga/moje" element={<Navigate to="/obsluga/" replace />} />
         <Route path="/obsluga/wzmianki" element={<Navigate to="/obsluga/" replace />} />
         {/* Profil klienta ma adres po loginie: link da się wkleić koledze,

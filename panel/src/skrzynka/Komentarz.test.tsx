@@ -17,8 +17,7 @@ const props = {
   szkic: "", cudza: false, wlasciciel: null as string | null, zapisuje: false, wysyla: false,
   onZmiana: vi.fn(), onZapisz: vi.fn(), onWyslij: vi.fn(), onWyslijIZakoncz: undefined as (() => void) | undefined,
   komentarz: "", onKomentarz: vi.fn(), onDodajKomentarz: vi.fn(),
-  komentuje: false, agenci: [{ userId: 7, name: "Ala" }], wzmianki: [] as number[],
-  onWzmianki: vi.fn(),
+  komentuje: false,
   zalaczniki: [] as import("../api/rozmowy").ZalacznikSzkicu[],
   dodajeZalacznik: false, bladZalacznika: "",
   onDodajZalacznik: vi.fn(), onUsunZalacznik: vi.fn(),
@@ -59,15 +58,6 @@ describe("Edytor — tryb komentarza wewnętrznego", () => {
     expect(onZmiana).not.toHaveBeenCalled();
   });
 
-  it("wzmianka wybiera się z listy kont, nie wpisuje z palca", async () => {
-    const onWzmianki = vi.fn();
-    edytor({ komentarz: "Zerknij proszę", onWzmianki });
-    await userEvent.click(screen.getByRole("button", { name: /Notatka wewnętrzna/ }));
-
-    await userEvent.click(screen.getByRole("checkbox", { name: /Ala/ }));
-    expect(onWzmianki).toHaveBeenCalledWith([7]);
-  });
-
   it("notatka nie liczy znaków i nie powtarza, że jest wewnętrzna", async () => {
     /* Licznik nie ma limitu, przy którym by coś znaczył, a „Widoczna tylko
        dla zespołu" mówią zakładka i pole. Zdanie stoi w podpowiedzi przycisku
@@ -101,12 +91,11 @@ describe("Komentarz na osi rozmowy", () => {
     render(<Os rozmowaId={1} wpisy={[{
       id: "komentarz-1", rodzaj: "komentarz", autor: "Ala", odKlienta: false,
       tresc: "To ten sam klient co wczoraj.", at: "2026-09-01T10:00:00Z",
-      ofertaId: null, wzmianki: [{ userId: 7, name: "Bogdan" }],
+      ofertaId: null,
     }]} zrodloPomiaru={null} mozeZlecac={false} onZrodlo={() => {}}
       onWstawDoSzkicu={() => {}} />);
 
     expect(screen.getByText(/NOTATKA WEWNĘTRZNA/)).toBeInTheDocument();
-    expect(screen.getByText(/Bogdan/)).toBeInTheDocument();
     expect(screen.getByText(/To ten sam klient co wczoraj/)).toBeInTheDocument();
   });
 

@@ -79,9 +79,9 @@ export interface Konto {
 
 export interface SesjaKonta { deviceId: string | null; createdAt: string; lastSeen: string | null }
 
-/* KLUCZ WSPÓLNY z `useAgenci` (wzmianki, filtr osoby w dzienniku): ta sama
-   trasa i te same dane. Wyłączone konto ma zniknąć z podpowiedzi wzmianek
-   po jednym unieważnieniu, a nie po pięciu minutach świeżości tamtej listy. */
+/* KLUCZ WSPÓLNY z `useAgenci` (filtr osoby w dzienniku): ta sama trasa
+   i te same dane. Wyłączone konto ma zniknąć z filtra po jednym
+   unieważnieniu, a nie po pięciu minutach świeżości tamtej listy. */
 export const useKonta = () => useQuery({
   queryKey: ["agenci"],
   queryFn: () => api<{ users: Konto[] }>("/api/users"),

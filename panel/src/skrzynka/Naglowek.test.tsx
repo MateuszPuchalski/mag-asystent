@@ -23,7 +23,7 @@ const rozmowa = (n: Partial<Rozmowa> = {}): Rozmowa => ({
   ostatniaWiadomosc: "Czy ten szarpak pasuje do NAC LS 46-450?",
   ostatniaWiadomoscAt: "2026-09-01T07:12:00.000Z", ostatniaOdKlienta: true,
   nieprzeczytana: false, wlascicielId: null, wlasciciel: null, wersja: 1,
-  status: "waiting_for_us", odlozoneDo: null, poTerminie: false, oglada: null,
+  status: "waiting_for_us", odlozoneDo: null, poTerminie: false,
   priorytet: "normalny", czekaOdMs: null, reklamacyjna: false,
   nowychOdOdpowiedzi: 0, zadanieWToku: false, kopilot: null, ...n,
 } as unknown as Rozmowa);
@@ -37,22 +37,19 @@ const dane = (n: Partial<Rozmowa> = {}): OsRozmowy => ({
    a ten plik pyta wyłącznie o nagłówek. Procedury są puste z rozmysłem —
    klikanie w nic innego tu nie należy do pytania. */
 const props = (n: Partial<Rozmowa> = {}) => ({
-  dane: dane(n), mojeId: 7, obecni: [], nowaWiadomosc: false,
+  dane: dane(n), mojeId: 7, nowaWiadomosc: false,
   szkic: "", zapisuje: false, zrodloPomiaru: null, wskazowka: "", towar: null,
   onPokazNowa: vi.fn(), onSzkic: vi.fn(), onZapiszSzkic: vi.fn(), onZrodlo: vi.fn(),
   onWskazowka: vi.fn(), onTowar: vi.fn(), onZlec: vi.fn(),
   wysyla: false, onWyslij: vi.fn(),
   komentarz: "", onKomentarz: vi.fn(), onDodajKomentarz: vi.fn(), komentuje: false,
-  agenci: [], wzmianki: [], onWzmianki: vi.fn(),
   zalaczniki: [], dodajeZalacznik: false, bladZalacznika: "",
   onDodajZalacznik: vi.fn(), onUsunZalacznik: vi.fn(),
   copilot: {
     stan: undefined, szkic: null, nieswiezy: false, uklada: false, blad: "",
     maSzkicAgenta: false, wylaczony: false,
   } as never,
-  konflikt: null, mozeWymusic: false, wymusza: false, bladKonfliktu: "",
   zapisujeOferte: false, bladOferty: "",
-  onZamknijKonflikt: vi.fn(), onPoprosOPrzekazanie: vi.fn(), onWymus: vi.fn(),
   onWskazOferte: vi.fn(), onDopytajOOferte: vi.fn(), onOtworzRozmowe: vi.fn(),
   zapisujeStatus: false, onPriorytet: vi.fn(), zapisujePriorytet: false,
   bladStatusu: "", onZmienStatus: vi.fn(),
@@ -65,18 +62,22 @@ describe("Nagłówek rozmowy", () => {
   });
 
   it("mówi, że rozmowę przypisze PIERWSZA ODPOWIEDŹ", async () => {
-    /* To zdanie tłumaczy, czemu nie ma przycisku przejęcia. „Nikt" i „Ty" stoją
-       w menu „⋯" — na wierzchu zostaje wyjątek, czyli cudza rozmowa. */
+    /* To zdanie tłumaczy, czemu nie ma przycisku przejęcia. Kto prowadzi,
+       stoi w menu „⋯", nie na wierzchu nagłówka. */
     render(<EkranRozmowy {...props()} />);
     expect(screen.queryByTitle("Prowadzi nikt — przypisze pierwsza odpowiedź")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Więcej czynności rozmowy" }));
     expect(screen.getByText("nikt — przypisze pierwsza odpowiedź")).toBeInTheDocument();
   });
 
-  it("przy cudzej rozmowie pokazuje IMIĘ prowadzącego", () => {
+  it("przy cudzej rozmowie imię prowadzącego stoi w menu, a odpowiedź zostaje otwarta", async () => {
+    /* Każdy agent może odpowiedzieć także w cudzej rozmowie, więc znaku
+       prowadzącego na wierzchu nie ma, a pole nie mówi o blokadzie. */
     render(<EkranRozmowy {...props({ wlascicielId: 9, wlasciciel: "M. Wójcik" })} />);
-    expect(screen.getByTitle("Prowadzi M. Wójcik")).toHaveTextContent("M");
-    expect(screen.queryByText(/przypisze pierwsza odpowiedź/)).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Prowadzi M. Wójcik")).toBeNull();
+    expect(screen.queryByText(/szkic zapisze tylko właściciel/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Więcej czynności rozmowy" }));
+    expect(screen.getByText("M. Wójcik")).toBeInTheDocument();
   });
 
   it("własną rozmowę podpisuje „Ty”, nie własnym imieniem", async () => {

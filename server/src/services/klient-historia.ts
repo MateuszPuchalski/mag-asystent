@@ -186,8 +186,8 @@ export function rozmowyPoLoginie(
   ).all(konto, login) as Array<Record<string, unknown>>).map((z) => String(z.external_id));
   const warunek = numery.length ? numery : [""];
   /* KANDYDACI NAJPIERW, konto potem. Warunek „login ALBO numer” na każdej
-     rozmowie konta kazał SQLite przejrzeć wszystkie rozmowy — przy „Moje”
-     liczone raz na każdą prowadzoną sprawę, co 30 sekund. Tu obie drogi idą
+     rozmowie konta kazał SQLite przejrzeć wszystkie rozmowy — przy liście
+     terminów liczone raz na każdą sprawę, przy każdym odświeżeniu. Tu obie drogi idą
      po indeksach (login bez wielkości liter, wątek, numer zamówienia,
      wskazanie ręczne), a konto sprawdza się na kilku trafieniach. Plus przed
      `c.channel_account_id` to wskazówka dla planisty: bez niego wybiera indeks

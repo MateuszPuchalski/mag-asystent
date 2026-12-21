@@ -13,7 +13,7 @@ import { Edytor as EdytorOdpowiedzi } from "../skrzynka/Edytor";
      podaje „Wyślij do klienta”;
    - sufit 20 000 znaków z `MessageRequest.text`, nie 2000 z Centrum
      Wiadomości, bo to inny zasób;
-   - brak notatki z wzmiankami: sprawa ma własną notatkę w kolumnie faktów;
+   - brak notatki zespołu: sprawa ma własną notatkę w kolumnie faktów;
    - szkic żyje w sesji przeglądarki, nie na serwerze, więc ani podpis nad
      dymkiem, ani podpowiedź nie mówią o zespole i nie ma „Zapisz szkic”;
    - zamknięty czat, przy którym pola nie ma wcale. */

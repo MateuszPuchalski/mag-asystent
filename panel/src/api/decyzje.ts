@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./klient";
-import type { DosylkaZalozona } from "./typy";
+import type { DosylkaZalozona, SprawaZTerminem } from "./typy";
 
 /* ── DO DECYZJI ────────────────────────────────────────────────────────────
    Kształt z `server/src/services/do-decyzji.ts` — tam stoi całe uzasadnienie:
@@ -46,6 +46,21 @@ export function useDoDecyzji() {
       "/api/biuro/do-decyzji"),
     /* Pół minuty, jak lista dostaw: to jest ekran, na którym biuro SIEDZI,
        i sprawa rozstrzygnięta przy innym biurku ma z niego zejść bez klikania. */
+    refetchInterval: 30_000,
+  });
+}
+
+/**
+ * Sprawy z terminem dziś albo po terminie — sekcja „Terminy” na ekranie startowym.
+ *
+ * Hak stoi przy liście decyzji, bo czyta go ten sam ekran i ten sam licznik
+ * zakładki. Odświeża się w tym samym rytmie: termin mija, gdy biuro siedzi
+ * na tym ekranie, i wiersz ma zmienić się bez klikania.
+ */
+export function useTerminy() {
+  return useQuery({
+    queryKey: ["terminy"],
+    queryFn: () => api<{ sprawy: SprawaZTerminem[] }>("/api/obsluga/terminy"),
     refetchInterval: 30_000,
   });
 }

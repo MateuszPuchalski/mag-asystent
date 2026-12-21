@@ -1,4 +1,4 @@
-import { before, beforeEach, test } from "node:test";
+import { before, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -21,7 +21,6 @@ process.env.LOG_LEVEL = "silent";
 let N: typeof import("./przeplyw-na-zywo.js");
 let K: typeof import("./przeplyw-kategorii.js");
 let W: typeof import("./wysylka.js");
-let R: typeof import("./conversation-realtime.js");
 let A: typeof import("../adapters/allegro.js");
 let migrate: typeof import("../db/db.js").migrate;
 
@@ -30,11 +29,8 @@ before(async () => {
   N = await import("./przeplyw-na-zywo.js");
   K = await import("./przeplyw-kategorii.js");
   W = await import("./wysylka.js");
-  R = await import("./conversation-realtime.js");
   A = await import("../adapters/allegro.js");
 });
-
-beforeEach(() => R._wyczyscObecnosc());
 
 const schema = fs.readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8");
 const TERAZ = new Date("2026-10-06T10:00:00.000Z");
@@ -237,7 +233,7 @@ test("późniejsza wysyłka człowieka nie daje werdyktu propozycji wysłanej pr
   assert.equal(propozycja(b.d, r.propozycja).werdykt, null, "werdykt da agent przy przeglądzie");
 });
 
-/* ── Siedem warunków, każdy jedynym powodem ─────────────────────────────── */
+/* ── Sześć warunków i warunek K, każdy jedynym powodem ──────────────────── */
 
 test("1. dopisek klienta po rozpoznaniu: decyzja nie jest już bieżąca", async () => {
   const b = baza();
@@ -326,14 +322,7 @@ test("5. rozmowę prowadzi człowiek", async () => {
   await pominietaZ(b, r, "przydzial");
 });
 
-test("6. ktoś siedzi przy rozmowie", async () => {
-  const b = baza();
-  const r = gotowa(b);
-  R.wejdzDoRozmowy(r.rozmowa, b.ala, "Ala");
-  await pominietaZ(b, r, "obecnosc");
-});
-
-test("7. sufit godzinowy liczy się z bazy, także wysyłki sprzed restartu", async () => {
+test("6. sufit godzinowy liczy się z bazy, także wysyłki sprzed restartu", async () => {
   const b = baza();
   const stara = gotowa(b);
   /* Wysyłka sprzed pół godziny, zapisana przez poprzedni proces. */
@@ -352,7 +341,7 @@ test("7. sufit godzinowy liczy się z bazy, także wysyłki sprzed restartu", as
   assert.equal((await biegnij(b, [r.rozmowa], { naGodzine: 1 }).wynik).wyslanych, 1);
 });
 
-test("7. sufit liczy też wysyłki z bieżącego przebiegu", async () => {
+test("6. sufit liczy też wysyłki z bieżącego przebiegu", async () => {
   const b = baza();
   const r1 = gotowa(b);
   const r2 = gotowa(b);
@@ -426,7 +415,7 @@ test("limit Allegro zatrzymuje przebieg, a propozycja zostaje bez błędu", asyn
   assert.equal(zdarzenia(b.d, "przeplyw_na_zywo_blad")[0]?.payload?.przerwane, true);
 });
 
-test("8. szkic, który sięgał do kartoteki, czeka na agenta z powodem przy propozycji", async () => {
+test("K. szkic, który sięgał do kartoteki, czeka na agenta z powodem przy propozycji", async () => {
   const b = baza();
   const r = gotowa(b);
   b.d.prepare(`UPDATE szkic_copilota SET narzedzia=? WHERE conversation_id=?`)
@@ -448,42 +437,3 @@ test("8. szkic, który sięgał do kartoteki, czeka na agenta z powodem przy pro
   assert.equal((await biegnij(b2, [r2.rozmowa]).wynik).wyslanych, 0);
 });
 
-test("9. agent dopytuje Copilota o szkic: wymiana nie starsza niż szkic wstrzymuje automat", async () => {
-  /* Nowa wersja żyje w polu agenta, a `szkic_copilota` zostaje stary. Automat
-     wysłałby klientowi tekst, który agent właśnie zmienia albo kwestionuje. */
-  const wymiana = (b: Baza, r: ReturnType<typeof gotowa>, at: string, przed: string | null, po: string | null) =>
-    b.d.prepare(`INSERT INTO copilot_pytanie(conversation_id,pytanie,odpowiedz,model,at,przez,szkic_przed,szkic_po)
-      VALUES (?,?,?,?,?,?,?,?)`).run(r.rozmowa, "Dodaj numer przesyłki", "Dodałem.", "m", at, "Ala", przed, po);
-
-  const b = baza();
-  const r = gotowa(b);
-  wymiana(b, r, "2026-10-06T09:55:00.000Z", SZKIC, `${SZKIC} Numer przesyłki jest w zakładce zamówienia.`);
-  await pominietaZ(b, r, "poprawka");
-
-  /* Ta sama sekunda co szkic, zapisana z milisekundami. Jako tekst stałaby
-     przed szkicem i automat by wysłał. */
-  const b1 = baza();
-  const r1 = gotowa(b1);
-  wymiana(b1, r1, "2026-10-06T09:52:00.000Z", SZKIC, "Inna wersja.");
-  await pominietaZ(b1, r1, "poprawka");
-
-  /* Poprawka odrzucona przez sita: szkic został stary, ale agent chciał go
-     zmienić. Automat wysłałby właśnie ten tekst. */
-  const c = baza();
-  const s = gotowa(c);
-  wymiana(c, s, "2026-10-06T09:55:00.000Z", SZKIC, null);
-  await pominietaZ(c, s, "poprawka");
-
-  /* Samo pytanie też wstrzymuje: polecenie, któremu model odmówił, zapisuje
-     się tak samo, a pytanie o szkic znaczy, że agent mu nie ufa. */
-  const c2 = baza();
-  const s2 = gotowa(c2);
-  wymiana(c2, s2, "2026-10-06T09:55:00.000Z", null, null);
-  await pominietaZ(c2, s2, "poprawka");
-
-  /* Wersja starsza niż szkic poprawiała poprzedni szkic, nie ten. */
-  const e = baza();
-  const t = gotowa(e);
-  wymiana(e, t, "2026-10-06T09:40:00.000Z", SZKIC, "Stara wersja.");
-  assert.equal((await biegnij(e, [t.rozmowa]).wynik).wyslanych, 1);
-});
