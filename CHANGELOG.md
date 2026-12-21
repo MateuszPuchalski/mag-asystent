@@ -10,6 +10,13 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.654.0 — 21 grudnia 2026
+
+**Automat podpowiada zamówienie rozmowy.** Gdy klient pisze bez numeru
+zamówienia, a jego zakup da się wskazać jednoznacznie, skrzynka pokazuje
+„Automat wiąże z: …”. Wiąże nadal człowiek jednym kliknięciem. Zgodność
+automatu z wyborem człowieka widać w Analizie.
+
 ## 0.653.0 — 21 grudnia 2026
 
 **Automat podpowiada następny krok sprawy klienta.** Patrzy na rozmowy,
