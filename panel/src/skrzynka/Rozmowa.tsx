@@ -296,6 +296,7 @@ export function Rozmowa(p: {
             Z przedrostkiem, bo edytor jest rodzeństwem z kluczem `rozmowa.id`,
             a dwa równe klucze obok siebie zostawiały po zmianie rozmowy dwa paski. */}
         <BrakZakupu key={`zakup-${rozmowa.id}`} kandydaci={p.dane.kandydaciZamowien} rozmowaId={rozmowa.id}
+          automat={p.dane.automatZamowienie ?? null}
           maZamowienie={p.dane.zamowienie !== null} szkic={p.szkic}
           onWstawDoSzkicu={(t) => p.onSzkic(p.szkic ? `${p.szkic}\n${t}` : t)} />
 

@@ -133,6 +133,12 @@ o tym samym zakupie byłyby gorsze od jednej spóźnionej. Rozmowa BEZ NUMERU
 zamówienia dostaje kandydatów po loginie (`services/zamowienia-kandydaci.ts`).
 Wiąże kliknięcie agenta, nie automat: ten sam login nie znaczy „ta paczka".
 
+Od @wydanie automat w trybie cienia podpowiada zamówienie, gdy wybór jest
+jednoznaczny (`services/wiazanie-automatu.ts`). Reguły są dwie: jedyny zakup
+z ofertą z rozmowy albo jedyny zakup loginu sprzed najwyżej 60 dni. Wiąże
+nadal kliknięcie, a propozycja z chwili kliknięcia trafia do dziennika.
+Zgodność widać w Analizie. Wiązanie na żywo przyjdzie dopiero po tych liczbach.
+
 ### S2. Historia klienta kompletna
 
 `services/klient-historia.ts` składa zakupy, rozmowy, zwroty, reklamacje

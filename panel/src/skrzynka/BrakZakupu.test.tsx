@@ -89,4 +89,17 @@ describe("brakujący zakup nad polem odpowiedzi", () => {
     expect(screen.getByText("ta oferta")).toBeInTheDocument();
     expect(screen.getByText(/Pozostałe w kolumnie kontekstu/)).toBeInTheDocument();
   });
+
+  /* Tryb cienia: propozycja automatu wskazuje zakup i mówi dlaczego, ale wiąże
+     dalej kliknięcie człowieka, bo na żywo wejdzie dopiero po liczbach. */
+  it("pokazuje zakup wskazany przez automat z powodem, a wiąże dopiero kliknięcie", async () => {
+    const drugi = kandydat({ externalId: "ord-z-oferta", pozycje: "Linka rozrusznika", maTeOferte: true });
+    pokaz({ kandydaci: [kandydat(), drugi],
+      automat: { wersja: "w1", externalId: "ord-z-oferta", powod: "ta_oferta" } });
+    expect(screen.getByText("Linka rozrusznika")).toBeInTheDocument();
+    expect(screen.getByText(/jedyny zakup z ofertą z tej rozmowy/)).toBeInTheDocument();
+    expect(wskaz).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /Powiąż ten zakup/ }));
+    expect(wskaz.mock.calls[0][0]).toEqual({ id: 42, externalId: "ord-z-oferta" });
+  });
 });
