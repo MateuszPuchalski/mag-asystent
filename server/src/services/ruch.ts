@@ -16,8 +16,3 @@ export function odnotujRuch(teraz: number = Date.now()): void {
 
 /** Epoka ms ostatniego zapisu z sesją; `null` = od startu nikt nic nie zapisał. */
 export const ostatniRuch = (): number | null => ostatni;
-
-/** Tylko do testów. */
-export function _wyczyscRuch(): void {
-  ostatni = null;
-}

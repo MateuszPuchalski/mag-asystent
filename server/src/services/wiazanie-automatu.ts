@@ -28,11 +28,6 @@ export const SWIEZY_ZAKUP_DNI = 60;
 
 export type PowodWiazania = "ta_oferta" | "jedyny_zakup";
 
-export const NAZWA_POWODU: Record<PowodWiazania, string> = {
-  ta_oferta: "jedyny zakup z ofertą z rozmowy",
-  jedyny_zakup: "jedyny świeży zakup klienta",
-};
-
 export interface PropozycjaWiazania {
   wersja: string;
   externalId: string;

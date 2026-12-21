@@ -3,7 +3,8 @@ import { db as defaultDb, transaction, type Db } from "../db/db.js";
 import {
   urlListySpraw, urlSprawy, urlWiadomosciSprawy, zapytajAllegro,
 } from "../adapters/allegro.http.js";
-import { BladLimituAllegro, BladOdpowiedziAllegro } from "../adapters/allegro.js";
+import { BladLimituAllegro, licznikAllegro, tablicaAllegro } from "../adapters/allegro.js";
+import { porazkaPrzebiegu, zapiszPorazkePrzebiegu } from "./allegro-inbox-sync-state.js";
 import { kontoKanalu } from "./kanal-konto.js";
 import { oczyscSurowy } from "./allegro-oczyszczanie.js";
 import { naGrosze } from "./allegro-zwroty-sync.js";
@@ -83,10 +84,6 @@ type Sprawa = {
   attachments?: Zalacznik[];
 };
 
-/** Kod bierze się z KLASY błędu, nie z jego zdania (wzorzec skrzynki). */
-const kodHttp = (error: unknown): number | null =>
-  error instanceof BladOdpowiedziAllegro ? error.status : null;
-
 /**
  * Ile stron wolno przejść w jednym przebiegu.
  *
@@ -136,26 +133,6 @@ export interface ReklamacjeSyncDeps {
   accountId?: string;
   /** Ile rozmów wolno dociągnąć; zero wyłącza dociąganie (testy tras). */
   czatow?: number;
-}
-
-function tablica<T>(value: unknown, pole: string): T[] {
-  if (!value || typeof value !== "object" || !Array.isArray((value as Record<string, unknown>)[pole])) {
-    throw new Error(`Odpowiedź Allegro nie ma tablicy ${pole} opisanej w docs/allegro-ksztalt.md`);
-  }
-  return (value as Record<string, unknown>)[pole] as T[];
-}
-
-/**
- * `count` z odpowiedzi listy.
- *
- * `PostPurchaseIssueListResponse` ma w schemacie WYŁĄCZNIE pole `issues` —
- * licznika tam nie ma. Czytamy go więc miękko: jeśli Allegro go dołoży, ogon
- * przebiegu będzie policzony; jeśli nie, zostaje `null`, czyli „nie wiem".
- * Zero kłamałoby, że nic nie zostało.
- */
-function liczba(value: unknown): number | null {
-  const n = (value as Record<string, unknown> | null)?.count;
-  return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 
 /**
@@ -213,8 +190,8 @@ export async function synchronizujAllegroReklamacje(
     let count: number | null = null;
     for (let strona = 0; strona < MAKS_STRON; strona++) {
       const body = await query(urlListySpraw(apiUrl, strona * NA_STRONE, statusy));
-      const partia = tablica<Sprawa>(body, "issues");
-      if (strona === 0) count = liczba(body);
+      const partia = tablicaAllegro<Sprawa>(body, "issues");
+      if (strona === 0) count = licznikAllegro(body);
       ile += partia.length;
       for (const sprawa of partia) {
         if (typeof sprawa?.id !== "string" || !czyReklamacja(sprawa)) continue;
@@ -270,16 +247,7 @@ export async function synchronizujAllegroReklamacje(
     });
     return { reklamacji: sprawy.size, czatow };
   } catch (error) {
-    const wait = error instanceof BladLimituAllegro
-      ? Math.max(interval, error.poIluMs ?? interval * 2)
-      : interval;
-    const next = new Date(now().getTime() + wait).toISOString();
-    const kod = error instanceof BladLimituAllegro ? 429 : kodHttp(error);
-    database.prepare(`INSERT INTO allegro_reklamacje_sync_state
-      (id,error_count,last_attempt_at,last_error_code,next_attempt_at)
-      VALUES(1,1,?,?,?) ON CONFLICT(id) DO UPDATE SET error_count=error_count+1,
-      last_attempt_at=excluded.last_attempt_at,last_error_code=excluded.last_error_code,
-      next_attempt_at=excluded.next_attempt_at`).run(now().toISOString(), kod, next);
+    zapiszPorazkePrzebiegu(database, "allegro_reklamacje_sync_state", porazkaPrzebiegu(error, now(), interval));
     throw error;
   }
 }
@@ -622,7 +590,7 @@ export async function odswiezSprawe(
   if (!wiersz) return false;
 
   const body = await query(urlSprawy(apiUrl, String(wiersz.external_id)));
-  /* Ładunek to POJEDYNCZA sprawa, nie tablica — `tablica()` z listy tu nie
+  /* Ładunek to POJEDYNCZA sprawa, nie tablica — `tablicaAllegro()` z listy tu nie
      pasuje, a brak `id` znaczy, że nie ma czego zapisać (ta sama zasada, co
      przy przebiegu: schemat `PostPurchaseIssue` nie ma listy `required`). */
   const sprawa = body as Sprawa | null;

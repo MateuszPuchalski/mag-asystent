@@ -5712,7 +5712,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Zdjęcia z rozmowy w szkicu (§14.6) | **działa** (od 0.330.0 do 0.484.5 każde pobranie padało 403 na zapisanym adresie) | `services/copilot-zdjecia.ts` (`kandydaciRozmowy`, `przygotujZdjeciaRozmowy`), kolumna `szkic_copilota.odczyt_zdjec`, blok `skrzynka/OdczytZdjec.tsx`; tylko `SAFE` i tylko przychodzące, sufit sztuk, źródło twierdzenia `zdjecie` z sufitem „prawdopodobne" |
 | Karta Copilota bez ścisku (§14.6) | **działa** | `skrzynka/Zwijka.tsx` jako jedno zwijanie dla trzech bloków; szkic bez własnego przewijania, trzy paski scalone w jeden, licznik znaków w nagłówku |
 | Dopytanie Copilota (§14.6) | **usunięte** (0.656.0): obsługę prowadzi agent, a człowiek zatwierdza | tabela `copilot_pytanie` zostaje w bazie |
-| Dopytanie poprawia szkic (§14.6) | **usunięte** (0.656.0): obsługę prowadzi agent, a człowiek zatwierdza | `sitaSzkicu` zostaje przy szkicu; `zamaskujOdwracalnie` bez wołającego |
+| Dopytanie poprawia szkic (§14.6) | **usunięte** (0.656.0): obsługę prowadzi agent, a człowiek zatwierdza | `sitaSzkicu` zostaje przy szkicu |
 | Link do naszej oferty w szkicu (§14.6) | **działa** | `services/allegro-oferty-po-sygnaturze.ts`, `urlOfertPoSygnaturze`: jedno żądanie `external.id` na komplet kandydatów, tylko `ACTIVE`; fakt `oferta_link`, reguły 7d i 7e instrukcji |
 | Ekran przegranego przejęcia (§6.2) | **usunięte** (0.656.0): obsługę prowadzi agent, a człowiek zatwierdza | — |
 | Wymuszone przekazanie z powodem | **działa** | `przekazRozmowe`, rola `admin` |

@@ -3,8 +3,8 @@ import { db as defaultDb, transaction, type Db } from "../db/db.js";
 import {
   AKCEPT_BETA, urlWatku, urlWatkow, urlWatkowBeta, urlWiadomosci, zapytajAllegro,
 } from "../adapters/allegro.http.js";
-import { stanSynchronizacji } from "./allegro-inbox-sync-state.js";
-import { BladLimituAllegro, BladOdpowiedziAllegro } from "../adapters/allegro.js";
+import { porazkaPrzebiegu, stanSynchronizacji } from "./allegro-inbox-sync-state.js";
+import { BladLimituAllegro, kodHttp, tablicaAllegro } from "../adapters/allegro.js";
 import { publishConversationEvent } from "./conversation-realtime.js";
 import { logEvent } from "./events.js";
 import { flagaAutoodpowiedzi, obudzPrzychodzaca } from "./conversations.js";
@@ -51,19 +51,6 @@ function flaga(wartosc: unknown, pole: string): boolean {
   if (wartosc === "true") return true;
   if (wartosc === "false") return false;
   throw new Error(`Pole ${pole} ma nieoczekiwaną postać: ${JSON.stringify(wartosc)}`);
-}
-
-/* Kod bierze się z KLASY błędu, nie z jego zdania: „Allegro odpowiedziało
-   503: …" nie ma kodu w nawiasie, a status synchronizacji ma nazywać
-   każdą odmowę. */
-const kodHttp = (error: unknown): number | null =>
-  error instanceof BladOdpowiedziAllegro ? error.status : null;
-
-function tablica<T>(value: unknown, pole: string): T[] {
-  if (!value || typeof value !== "object" || !Array.isArray((value as Record<string, unknown>)[pole])) {
-    throw new Error(`Odpowiedź Allegro nie ma tablicy ${pole} opisanej w docs/allegro-ksztalt.md`);
-  }
-  return (value as Record<string, unknown>)[pole] as T[];
 }
 
 /* ── Sufit stron w jednym przebiegu ──────────────────────────────────────────
@@ -398,7 +385,7 @@ export async function synchronizujAllegroInbox(deps: InboxSyncDeps = {}): Promis
     if (beta) {
       try {
         const odp = await query(urlWatkowBeta(apiUrl, stronaBety), { akcept: AKCEPT_BETA });
-        const surowe = tablica<Record<string, unknown>>(odp, "threads");
+        const surowe = tablicaAllegro<Record<string, unknown>>(odp, "threads");
         /* `nextPage` jest w `ThreadsListVBeta1` WYMAGANE (nullable). Jego brak
            znaczy odpowiedź w innym kształcie, nie koniec listy — po cichu
            czytalibyśmy wtedy jedną stronę i uznali ją za całą skrzynkę. */
@@ -417,7 +404,7 @@ export async function synchronizujAllegroInbox(deps: InboxSyncDeps = {}): Promis
         beta = false;
       }
     }
-    const page = tablica<Thread>(await query(urlWatkow(apiUrl, offset)), "threads");
+    const page = tablicaAllegro<Thread>(await query(urlWatkow(apiUrl, offset)), "threads");
     offset += page.length;
     return { watki: page, koniec: page.length < 20 };
   };
@@ -548,14 +535,7 @@ export async function synchronizujAllegroInbox(deps: InboxSyncDeps = {}): Promis
       }
     })();
   } catch (error) {
-    const wait = error instanceof BladLimituAllegro
-      ? Math.max(interval, error.poIluMs ?? interval * 2)
-      : interval;
-    const next = new Date(now().getTime() + wait).toISOString();
-    /* Kod porażki decyduje o statusie z §7: 401 i 403 to `authentication_error`
-       („zawołaj admina"), 429 to `rate_limited` („poczekaj"). Bez zapamiętania
-       kodu panel umiałby powiedzieć wyłącznie „nie udało się". */
-    const kod = error instanceof BladLimituAllegro ? 429 : kodHttp(error);
+    const { at, kod, next } = porazkaPrzebiegu(error, now(), interval);
     /* Zdanie, nie tylko kod. Komunikaty z `wazneBearer` i `zapytajAllegro` są
        pisane dla człowieka i niosą instrukcję, co kliknąć — przepisujemy je
        bez zmian, zamiast budować drugi słownik powodów. Obcięcie chroni
@@ -566,7 +546,7 @@ export async function synchronizujAllegroInbox(deps: InboxSyncDeps = {}): Promis
       VALUES(1,1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET error_count=error_count+1,
       last_attempt_at=excluded.last_attempt_at,last_error_code=excluded.last_error_code,
       last_error_text=excluded.last_error_text,
-      next_attempt_at=excluded.next_attempt_at`).run(now().toISOString(), kod, tekst, next);
+      next_attempt_at=excluded.next_attempt_at`).run(at, kod, tekst, next);
     throw error;
   }
 }
@@ -587,10 +567,10 @@ export async function synchronizujAllegroInbox(deps: InboxSyncDeps = {}): Promis
 async function czytajWiadomosci(query: InboxQuery, apiUrl: string, thread: Thread): Promise<Message[]> {
   const b = thread.beta;
   const lista = b?.struktura?.typ === PROBLEM_Z_ZAKUPEM
-    ? tablica<Record<string, unknown>>(
+    ? tablicaAllegro<Record<string, unknown>>(
       await query(urlWiadomosci(apiUrl, thread.id), { akcept: AKCEPT_BETA }), "messages")
       .map((m) => wiadomoscZBety(m, b.uczestnicy.find((u) => u.rola === "SELLER")?.login ?? null))
-    : tablica<Message>(await query(urlWiadomosci(apiUrl, thread.id)), "messages");
+    : tablicaAllegro<Message>(await query(urlWiadomosci(apiUrl, thread.id)), "messages");
   if (b) {
     const login = rozmowcaWatku(b.uczestnicy, lista);
     thread.interlocutor = login ? { login } : null;
@@ -767,7 +747,7 @@ async function dociagnijZalacznikiNew(
     try {
       /* Ta sama wersja co przy czytaniu wątku. Załącznik `beta.v1` ma te
          same pola, po które tu przychodzimy, plus `id`, którego nie czytamy. */
-      const wiadomosci = tablica<Message>(typ === PROBLEM_Z_ZAKUPEM
+      const wiadomosci = tablicaAllegro<Message>(typ === PROBLEM_Z_ZAKUPEM
         ? await query(urlWiadomosci(apiUrl, id), { akcept: AKCEPT_BETA })
         : await query(urlWiadomosci(apiUrl, id)), "messages");
       transaction(database, () => {

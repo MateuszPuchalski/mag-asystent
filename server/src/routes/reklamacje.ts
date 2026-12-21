@@ -20,6 +20,7 @@ import { stanReklamacjiHealth } from "../services/allegro-reklamacje-sync-state.
 import {
   dodajZalacznikSprawy, usunZalacznikSprawy, zalacznikiDoWyslania,
 } from "../services/reklamacje-zalaczniki.js";
+import { plikZBase64 } from "../services/zalaczniki-wysylki.js";
 import { odswiezSprawe, synchronizujAllegroReklamacje } from "../services/allegro-reklamacje-sync.js";
 import { odpowiedzWSprawie } from "../services/reklamacje-wysylka.js";
 import {
@@ -342,19 +343,11 @@ export async function reklamacjeRoutes(app: FastifyInstance) {
       if (nie) return nie;
       const s = sesjaZadania()!;
       try {
-        /* `Buffer.from(..., "base64")` MILCZY przy śmieciach — oddaje krótszy
-           bufor zamiast rzucić. Pusty wynik przy niepustym wejściu znaczy
-           więc „to nie jest base64", i tak trzeba to nazwać. */
-        const surowe = String(req.body?.dane ?? "");
-        const dane = Buffer.from(surowe, "base64");
-        if (surowe.length > 0 && dane.byteLength === 0) {
-          throw new Error("Treść pliku nie jest poprawnym base64");
-        }
         return await dodajZalacznikSprawy({
           reklamacjaId: Number(req.params.id),
           nazwa: String(req.body?.nazwa ?? ""),
           typ: String(req.body?.typ ?? ""),
-          dane,
+          dane: plikZBase64(req.body?.dane),
           autor: { id: s.user.userId, name: s.user.name },
         });
       } catch (e) { return blad(reply, e); }

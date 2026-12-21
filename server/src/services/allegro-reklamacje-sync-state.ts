@@ -1,9 +1,6 @@
 import { config } from "../config.js";
 import type { Db } from "../db/db.js";
-import {
-  PROG_ALARMU,
-  type StatusSynchronizacji,
-} from "./allegro-inbox-sync-state.js";
+import { healthPrzebiegu, przebiegZWiersza, type StanPrzebiegu } from "./allegro-inbox-sync-state.js";
 
 /* ── Stan synchronizatora reklamacji ─────────────────────────────────────────
    Osobny wiersz od zwrotów i od skrzynki, bo to osobna rodzina końcówek:
@@ -20,12 +17,7 @@ import {
    Kolumna `dyskusji` zostaje w schemacie, bo stare bazy ją mają, ale nikt jej
    już nie zapisuje ani nie czyta: dyskusje nie są pobierane.             */
 
-export interface AllegroReklamacjeSyncState {
-  lastSuccessAt: string | null;
-  lastAttemptAt: string | null;
-  lastErrorCode: number | null;
-  errorCount: number;
-  nextAttemptAt: string | null;
+export interface AllegroReklamacjeSyncState extends StanPrzebiegu {
   /**
    * Ile spraw Allegro miało jeszcze do oddania po ostatnim przebiegu.
    *
@@ -48,29 +40,9 @@ export function stanReklamacji(db: Db): AllegroReklamacjeSyncState {
     FROM allegro_reklamacje_sync_state WHERE id=1`).get() as Record<string, unknown> | undefined;
   if (!row) return PUSTY;
   return {
-    lastSuccessAt: (row.last_success_at as string) ?? null,
-    lastAttemptAt: (row.last_attempt_at as string) ?? null,
-    lastErrorCode: row.last_error_code == null ? null : Number(row.last_error_code),
-    errorCount: Number(row.error_count ?? 0),
-    nextAttemptAt: (row.next_attempt_at as string) ?? null,
+    ...przebiegZWiersza(row),
     pozostalo: row.pozostalo == null ? null : Number(row.pozostalo),
   };
-}
-
-/** Status z §7, liczony ze stanu — nigdy zapamiętany osobno. */
-export function statusReklamacji(
-  s: AllegroReklamacjeSyncState,
-  teraz = Date.now(),
-  interwalMs = config.allegro.reklamacjeSyncMs,
-): StatusSynchronizacji {
-  if (s.errorCount > 0) {
-    if (s.lastErrorCode === 401 || s.lastErrorCode === 403) return "authentication_error";
-    if (s.lastErrorCode === 429) return "rate_limited";
-    return s.errorCount >= PROG_ALARMU ? "failed" : "delayed";
-  }
-  if (!s.lastAttemptAt) return "current";
-  if (!s.lastSuccessAt) return "delayed";
-  return teraz - Date.parse(s.lastSuccessAt) > 2 * interwalMs ? "delayed" : "current";
 }
 
 /** Blok dla panelu — kształt lustrzany do zwrotów i do skrzynki. */
@@ -81,15 +53,7 @@ export function stanReklamacjiHealth(
 ) {
   const s = stanReklamacji(db);
   return {
-    status: statusReklamacji(s, teraz, interwalMs),
-    alarm: s.errorCount >= PROG_ALARMU,
-    ostatniaProba: s.lastAttemptAt,
-    ostatniaUdanaSynchronizacja: s.lastSuccessAt,
-    kodOstatniegoBledu: s.lastErrorCode,
-    liczbaBledow: s.errorCount,
-    opoznienieMs: s.lastSuccessAt ? Math.max(0, teraz - Date.parse(s.lastSuccessAt)) : null,
-    nastepnaProba: s.nextAttemptAt,
-    interwalMs,
+    ...healthPrzebiegu(s, teraz, interwalMs),
     pozostaloDoPobrania: s.pozostalo,
   };
 }

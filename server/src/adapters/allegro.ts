@@ -68,3 +68,32 @@ export function allegroTryb(): "dev" | "http" {
   return config.sgtMode === "mssql" ? "http" : "dev";
 }
 
+/**
+ * Kod HTTP odmowy Allegro; `null`, gdy porażka nie była odpowiedzią.
+ *
+ * Bierze się z KLASY błędu, nie z jego zdania: „Allegro odpowiedziało 503: …"
+ * nie ma kodu w nawiasie, a status synchronizacji ma nazywać każdą odmowę.
+ */
+export const kodHttp = (error: unknown): number | null =>
+  error instanceof BladOdpowiedziAllegro ? error.status : null;
+
+/** Tablica z odpowiedzi Allegro; brak pola to zmiana kształtu, nie pusta lista. */
+export function tablicaAllegro<T>(value: unknown, pole: string): T[] {
+  if (!value || typeof value !== "object" || !Array.isArray((value as Record<string, unknown>)[pole])) {
+    throw new Error(`Odpowiedź Allegro nie ma tablicy ${pole} opisanej w docs/allegro-ksztalt.md`);
+  }
+  return (value as Record<string, unknown>)[pole] as T[];
+}
+
+/**
+ * `count` z odpowiedzi listy; `null` znaczy „nie wiem".
+ *
+ * Czytany miękko, bo pobranie spraw jest ważniejsze od licznika: brak pola
+ * nie wywraca przebiegu, a zero kłamałoby, że nic nie zostało. Reklamacje
+ * trafiają tu zawsze na brak: `PostPurchaseIssueListResponse` ma w schemacie
+ * wyłącznie pole `issues`.
+ */
+export function licznikAllegro(value: unknown): number | null {
+  const n = (value as Record<string, unknown> | null)?.count;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+}

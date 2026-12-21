@@ -56,6 +56,7 @@ ALLOWED_MISSING = {
     "docs/projekt-widokow-jeden-front/",
     "docs/projekt-widokow-biuro/",
     # Makiety skrzynki sprzed uproszczenia panelu dla agenta.
+    "docs/projekt-widokow/",
     "docs/projekt-widokow/Main.dc.html",
     "docs/porownanie-asystent.md",
 }
