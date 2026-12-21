@@ -4,9 +4,9 @@ import {
   NA_STRONIE, poczatekSymbolu, rozpoznajSymbole, useBezWymiarow, useListaPilnych, useZapiszPilne, useZapiszPomiar,
   type PozycjaBezWymiarow, type Pomiar, type SortWymiarow,
 } from "../api/wymiary";
-import { Blad, EtykietaWartosci, Karta, Pole, Przycisk, Pusto, WierszKolejki, ile } from "../ui";
-import { klawiszZajety, useOkno } from "../nawigacja/fokus";
-import { nastepnyWolny, sasiad } from "./Zdjecia";
+import { Blad, Karta, Pole, Przycisk, Pusto, ile } from "../ui";
+import { useOkno } from "../nawigacja/fokus";
+import { BladListy, Filtr, StronyListy, WierszBraku, usePracaSeryjna } from "../towar/pracaSeryjna";
 
 /* ── WYMIARY: TOWARY BEZ WAGI ALBO WYMIARÓW ──────────────────────────────────
    Praca seryjna przy wadze i miarce: kartoteki Subiekta, którym brakuje wagi
@@ -58,31 +58,6 @@ export function braki(p: PozycjaBezWymiarow): string {
       : p.brutto === null ? "brutto" : p.netto === null ? "netto" : null,
     ...(wymiary.length === 3 ? ["wymiary"] : wymiary.map((k) => nazwy[k])),
   ].filter(Boolean).join(", ");
-}
-
-function Wiersz({ p, wybrany, wKolejce, onWybierz }: {
-  p: PozycjaBezWymiarow; wybrany: boolean; wKolejce: boolean; onWybierz: () => void;
-}) {
-  const tresc = <>
-    <span className="flex items-baseline justify-between gap-2">
-      <span className="truncate font-mono text-sm text-slate-800">{p.symbol}</span>
-      {wKolejce ? <EtykietaWartosci className="shrink-0">w kolejce</EtykietaWartosci>
-        : <span className="shrink-0 text-sm tabular-nums text-slate-600">
-            <span className={p.sprzedaz > 0 ? "font-semibold text-slate-800" : undefined}
-              title="Sztuki sprzedane w ostatnich 30 dniach">sprzedano {LICZBA.format(p.sprzedaz)}</span>
-            {" · "}stan {LICZBA.format(p.stan)}</span>}
-    </span>
-    <span className={`line-clamp-2 text-sm ${wKolejce ? "text-slate-500" : "text-slate-900"}`}>{p.nazwa}</span>
-    {!wKolejce && <span className="text-sm text-slate-600">
-      {p.lokalizacja && <span className="font-mono text-slate-800">{p.lokalizacja} · </span>}brak: {braki(p)}</span>}
-  </>;
-  if (!wKolejce) return <WierszKolejki aktywny={wybrany} onKlik={onWybierz}>{tresc}</WierszKolejki>;
-  return <li>
-    <button type="button" disabled title="Pomiar tego towaru czeka w kolejce do Subiekta"
-      className="flex w-full cursor-not-allowed flex-col border-l-[3px] border-l-transparent px-4 py-2 text-left">
-      {tresc}
-    </button>
-  </li>;
 }
 
 /**
@@ -216,35 +191,10 @@ export function Wymiary() {
     return () => clearTimeout(t);
   }, [frazaSymbolu]);
   const lista = useBezWymiarow(q, offset, sortuj, naStanie, sprzedane, symbolOd, pilne);
-  const [wybrany, setWybrany] = useState<PozycjaBezWymiarow | null>(null);
-  const [zrobione, setZrobione] = useState<ReadonlySet<number>>(() => new Set());
-  const [ostatni, setOstatni] = useState("");
-
   const pozycje = lista.data?.pozycje ?? [];
-  const wolny = (p: PozycjaBezWymiarow) => !p.oczekuje && !zrobione.has(p.twId);
-  /* Pierwszy wolny towar wybiera się sam — wybór nie jest zapisem.
-     Szukanie trafiające w jeden towar (skan kodu) przełącza na niego. */
-  const jedyny = q && pozycje.length === 1 && wolny(pozycje[0]) ? pozycje[0] : null;
-  useEffect(() => {
-    if (jedyny) { if (wybrany?.twId !== jedyny.twId) setWybrany(jedyny); return; }
-    if (wybrany) return;
-    const p = pozycje.find((x) => !x.oczekuje && !zrobione.has(x.twId));
-    if (p) setWybrany(p);
-  }, [jedyny, pozycje, wybrany, zrobione]);
-
-  /* j/k jak na ekranie zdjęć i w kolejkach obsługi. Słuchacz czyta ref, bo wstaje raz. */
-  const ruch = useRef<(e: KeyboardEvent) => void>(() => undefined);
-  ruch.current = (e) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || klawiszZajety(e.target)) return;
-    if (e.key !== "j" && e.key !== "k") return;
-    const p = sasiad(pozycje, wybrany?.twId ?? null, e.key === "j" ? 1 : -1, zrobione);
-    if (p) { e.preventDefault(); setWybrany(p); setOstatni(""); }
-  };
-  useEffect(() => {
-    const sluchaj = (e: KeyboardEvent) => ruch.current(e);
-    window.addEventListener("keydown", sluchaj);
-    return () => window.removeEventListener("keydown", sluchaj);
-  }, []);
+  /* Szukanie trafiające w jeden towar (skan kodu) przełącza na niego. */
+  const praca = usePracaSeryjna(pozycje, q !== "");
+  const { wybrany, ostatni } = praca;
 
   if (lista.data && !lista.data.wlaczone) {
     return <Karta className="flex lg:h-full">
@@ -252,41 +202,26 @@ export function Wymiary() {
     </Karta>;
   }
 
-  const zapisano = (biezacy: PozycjaBezWymiarow) => () => {
-    const nowe = new Set(zrobione).add(biezacy.twId);
-    setZrobione(nowe);
-    setOstatni(`Zapisano pomiar ${biezacy.symbol}. Do Subiekta trafi z kolejki za chwilę.`);
-    setWybrany(nastepnyWolny(pozycje, biezacy.twId, nowe));
-  };
-
-  /* „Pomiń” niczego nie zapisuje: towar zostaje na liście, a ekran idzie dalej. */
-  const pomin = (biezacy: PozycjaBezWymiarow) => {
-    const p = nastepnyWolny(pozycje, biezacy.twId, zrobione);
-    return p ? () => { setWybrany(p); setOstatni(""); } : undefined;
-  };
-
   const razem = lista.data?.razem;
   /* Filtr bez pilnych do zmierzenia nic by nie pokazał, więc chowa się.
      Zaznaczony zostaje widoczny, żeby dało się go odznaczyć. */
   const pilneRazem = lista.data?.pilneRazem ?? 0;
   const filtrPilnych = pilne || pilneRazem > 0;
-  /* Awaria bazy Subiekta (503) to nie wyłączona funkcja — mija sama, więc obok stoi ponowienie. */
-  const bladListy = lista.error && <div className="flex flex-col gap-2 p-2">
-    <Blad>{(lista.error as Error).message}</Blad>
-    <Przycisk onClick={() => void lista.refetch()} disabled={lista.isFetching}>
-      {lista.isFetching ? "Pytam jeszcze raz…" : "Spróbuj jeszcze raz"}</Przycisk>
-  </div>;
   const lewa = lista.isLoading ? <Pusto waga="lista">Wczytuję towary bez wymiarów…</Pusto>
     /* Błąd bez danych zamiast „wszystko zmierzone” — awaria to nie koniec pracy. */
-    : lista.error && !lista.data ? bladListy
+    : lista.error && !lista.data ? <BladListy lista={lista} />
     : pozycje.length === 0 ? <Pusto waga="lista">{q ? "Nic nie pasuje do szukania."
         : pilne ? "Wszystkie pilne towary mają wagę i wymiary."
         : symbolOd ? `Każdy towar z symbolem na „${symbolOd}” ma wagę i wymiary.`
         : sprzedane ? "Każdy towar sprzedany w 30 dni ma wagę i wymiary."
         : naStanie ? "Każdy towar na stanie ma wagę i wymiary." : "Każdy towar ma wagę i wymiary."}</Pusto>
     : <ul className="divide-y divide-slate-100">
-        {pozycje.map((p) => <Wiersz key={p.twId} p={p} wybrany={wybrany?.twId === p.twId}
-          wKolejce={!wolny(p)} onWybierz={() => { setWybrany(p); setOstatni(""); }} />)}
+        {pozycje.map((p) => <WierszBraku key={p.twId} p={p} wybrany={wybrany?.twId === p.twId}
+          wKolejce={praca.wKolejce(p)} czeka="Pomiar tego towaru czeka w kolejce do Subiekta"
+          onWybierz={() => praca.wybierz(p)}>
+          {!praca.wKolejce(p) && <span className="text-sm text-slate-600">
+            {p.lokalizacja && <span className="font-mono text-slate-800">{p.lokalizacja} · </span>}brak: {braki(p)}</span>}
+        </WierszBraku>)}
       </ul>;
 
   return <div className="grid gap-4 lg:h-full lg:min-h-0 lg:grid-cols-[23rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] 2xl:grid-cols-[25rem_minmax(0,1fr)]">
@@ -304,21 +239,10 @@ export function Wymiary() {
           </select>
         </label>
         <div className="mt-1 flex flex-wrap items-center gap-x-4">
-          <label className="flex min-h-10 items-center gap-1.5 text-sm text-slate-700">
-            <input type="checkbox" checked={sprzedane}
-              onChange={(e) => { setSprzedane(e.target.checked); setOffset(0); }} />
-            Sprzedane w 30 dni
-          </label>
-          <label className="flex min-h-10 items-center gap-1.5 text-sm text-slate-700">
-            <input type="checkbox" checked={naStanie}
-              onChange={(e) => { setNaStanie(e.target.checked); setOffset(0); }} />
-            Tylko na stanie
-          </label>
-          {filtrPilnych && <label className="flex min-h-10 items-center gap-1.5 text-sm text-slate-700">
-            <input type="checkbox" checked={pilne}
-              onChange={(e) => { setPilne(e.target.checked); setOffset(0); }} />
-            Tylko pilne ({LICZBA.format(pilneRazem)})
-          </label>}
+          <Filtr wlaczony={sprzedane} onZmien={(w) => { setSprzedane(w); setOffset(0); }}>Sprzedane w 30 dni</Filtr>
+          <Filtr wlaczony={naStanie} onZmien={(w) => { setNaStanie(w); setOffset(0); }}>Tylko na stanie</Filtr>
+          {filtrPilnych && <Filtr wlaczony={pilne} onZmien={(w) => { setPilne(w); setOffset(0); }}>
+            Tylko pilne ({LICZBA.format(pilneRazem)})</Filtr>}
           <Przycisk type="button" className="ml-auto" onClick={() => setOknoPilnych(true)}>Lista pilnych…</Przycisk>
         </div>
       </div>
@@ -328,19 +252,16 @@ export function Wymiary() {
             + (symbolOd ? ` · symbole na ${symbolOd}` : "")}</span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">{lewa}</div>
-      {lista.data && bladListy}
-      {razem !== undefined && razem > NA_STRONIE && <nav aria-label="Strony listy"
-        className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 p-2 text-sm text-slate-600">
-        <Przycisk disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - NA_STRONIE))}>Wstecz</Przycisk>
-        <span>{offset + 1}–{Math.min(offset + NA_STRONIE, razem)} z {razem}</span>
-        <Przycisk disabled={offset + NA_STRONIE >= razem} onClick={() => setOffset(offset + NA_STRONIE)}>Dalej</Przycisk>
-      </nav>}
+      {lista.data && <BladListy lista={lista} />}
+      <StronyListy offset={offset} naStronie={NA_STRONIE} razem={razem} onZmien={setOffset} />
     </Karta>
     <Karta className="flex min-h-0 flex-col overflow-y-auto">
       {ostatni && <p role="status" className="shrink-0 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-900">{ostatni}</p>}
       {wybrany
         /* Klucz po towarze: nowy towar to świeży formularz z pustymi polami. */
-        ? <Formularz key={wybrany.twId} towar={wybrany} onZapisano={zapisano(wybrany)} onPomin={pomin(wybrany)} />
+        ? <Formularz key={wybrany.twId} towar={wybrany} onPomin={praca.pomin(wybrany)}
+            onZapisano={() => praca.zapisano(wybrany,
+              `Zapisano pomiar ${wybrany.symbol}. Do Subiekta trafi z kolejki za chwilę.`)} />
         : <Pusto ikona={Ruler}>{pozycje.length ? "Wybierz towar z listy." : "Nie ma towaru do zmierzenia."}</Pusto>}
     </Karta>
     {oknoPilnych && <OknoPilnych onZamknij={() => setOknoPilnych(false)} />}
