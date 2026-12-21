@@ -219,7 +219,7 @@ którym cytują je komentarze w kodzie.
 
 ### Copilot: co wychodzi do dostawcy modelu
 
-**Dopytania Copilota już nie ma (@wydanie).** Obsługę prowadzi agent,
+**Dopytania Copilota już nie ma (0.656.0).** Obsługę prowadzi agent,
 a człowiek zatwierdza, więc rozmowa agenta z modelem przy szkicu zniknęła.
 Zasady niżej o dopytaniu opisują stare wiersze `copilot_wejscie`
 i `copilot_pytanie`, które zostają w bazie.
