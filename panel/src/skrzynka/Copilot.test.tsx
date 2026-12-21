@@ -13,7 +13,7 @@ const rozmowa = (n: Partial<Rozmowa> = {}): Rozmowa => ({
   id: 1, klient: "Kupujący 44300444", ostatniaWiadomosc: "Czy pasuje?",
   ostatniaWiadomoscAt: "2026-09-01T07:12:00.000Z", ostatniaOdKlienta: true,
   nieprzeczytana: false, wlascicielId: null, wlasciciel: null, wersja: 1,
-  status: "new", odlozoneDo: null, poTerminie: false, podziekowal: false, oglada: null,
+  status: "new", odlozoneDo: null, poTerminie: false, podziekowal: false,
   priorytet: "normalny", czekaOdMs: null, reklamacyjna: false, problemZakupu: null, nowychOdOdpowiedzi: 0,
   zadanieWToku: false, kopilot: null, ...n,
 });

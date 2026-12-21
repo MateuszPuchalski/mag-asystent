@@ -5,7 +5,6 @@ import fs from "node:fs";
 import { migrate } from "../db/db.js";
 import { ConversationConflict, przejmijRozmowe, zapiszSzkic } from "./conversations.js";
 import { kluczIdempotencji, LIMIT_ZNAKOW, wyslijOdpowiedz } from "./wysylka.js";
-import { _wyczyscObecnosc, wejdzDoRozmowy, wyjdzZRozmowy } from "./conversation-realtime.js";
 import type { WyslijDoAllegro } from "./allegro-wysylka.js";
 import { zapiszPropozycje } from "./przeplyw-kategorii.js";
 
@@ -111,14 +110,19 @@ test("nieudana wysyłka NIE przestawia statusu na czekanie", async () => {
     { status: string }).status, "open");
 });
 
-test("wysyła ten, kto prowadzi rozmowę", async () => {
+test("rozmowa przypisana komuś innemu nie odbija wysyłki", async () => {
+  /* Agent, który przyszedł pomóc, odpisuje od razu. Przydział zostaje przy
+     tym, kto prowadzi, bo odpowiedź przydziela tylko rozmowę niczyją. */
   const { d, ala, marek, rozmowa, pytanie } = stanowisko();
   przejmijRozmowe(rozmowa, ala, 1, d);
-  await assert.rejects(() => wyslijOdpowiedz({
+  const w = await wyslijOdpowiedz({
     conversationId: rozmowa, autor: { id: marek, name: "M. Wójcik" }, body: "Moja odpowiedź",
     expectedVersion: 2, expectedLastMessageId: pytanie, database: d, wyslij: udany(),
-  }), ConversationConflict);
-  assert.equal(outbox(d).length, 0, "cudza wysyłka nie zostawia śladu w kolejce");
+    oznaczPrzeczytany: async () => {},
+  });
+  assert.equal(w.status, "sent");
+  assert.equal((d.prepare("SELECT assigned_user_id FROM conversation WHERE id=?")
+    .get(rozmowa) as { assigned_user_id: number }).assigned_user_id, ala);
 });
 
 test("pusta treść i nieaktualna wersja rozmowy nie przechodzą", async () => {
@@ -303,13 +307,9 @@ test("każdy koniec wysyłki zostawia ślad w dzienniku, bez treści", async () 
   assert.ok(!payloady.includes(tajne), "treść odpowiedzi przeciekła do dziennika");
 });
 
-/* ── Uchwyt rozmowy i przydział przez odpowiedź ──────────────────────────────
-   Decyzja właściciela: wejście w pytanie trzyma je na czas siedzenia,
-   odpowiedź przydziela na stałe. Uchwyt żyje w PAMIĘCI, więc każdy test
-   zaczyna od czystego stanu — inaczej niósłby się między nimi. */
+/* ── Przydział przez odpowiedź ───────────────────────────────────────────── */
 
 test("odpowiedź na nieprzypisaną rozmowę przydziela ją na stałe", async () => {
-  _wyczyscObecnosc();
   const { d, ala, rozmowa, pytanie } = stanowisko();
   /* ANI JEDNEGO przejęcia po drodze: agent wszedł w pytanie i odpisał. */
   const w = await wyslijOdpowiedz({
@@ -326,64 +326,6 @@ test("odpowiedź na nieprzypisaną rozmowę przydziela ją na stałe", async () 
   assert.equal((d.prepare("SELECT count(*) n FROM conversation_assignment WHERE conversation_id=?")
     .get(rozmowa) as { n: number }).n, 1);
   assert.equal(zdarzenia(d, "rozmowa_przypisana_odpowiedzia").length, 1);
-});
-
-test("uchwyt kolegi zatrzymuje odpowiedź, dopóki nie padnie jawne „mimo to\"", async () => {
-  _wyczyscObecnosc();
-  const { d, ala, marek, rozmowa, pytanie } = stanowisko();
-  /* Ala weszła pierwsza i siedzi przy pytaniu. */
-  wejdzDoRozmowy(rozmowa, ala, "A. Lewandowska");
-
-  await assert.rejects(() => wyslijOdpowiedz({
-    conversationId: rozmowa, autor: { id: marek, name: "M. Wójcik" }, body: "Pasuje.",
-    expectedVersion: 1, expectedLastMessageId: pytanie, database: d, wyslij: udany(),
-  }), (e: unknown) => {
-    assert.ok(e instanceof ConversationConflict);
-    assert.match(e.message, /siedzi A. Lewandowska/);
-    assert.equal(e.details.trzymajacyUserId, ala);
-    return true;
-  });
-  assert.equal((d.prepare("SELECT count(*) n FROM message WHERE direction='outgoing'")
-    .get() as { n: number }).n, 0, "zablokowana odpowiedź nie idzie do klienta");
-
-  /* Blokada jest MIĘKKA: kolega mógł zostawić otwartą zakładkę i wyjść. */
-  const w = await wyslijOdpowiedz({
-    conversationId: rozmowa, autor: { id: marek, name: "M. Wójcik" }, body: "Pasuje.",
-    expectedVersion: 1, expectedLastMessageId: pytanie, database: d, wyslij: udany(),
-    mimoObecnosci: true,
-  });
-  assert.equal(w.status, "sent");
-  assert.equal((d.prepare("SELECT assigned_user_id FROM conversation WHERE id=?")
-    .get(rozmowa) as { assigned_user_id: number }).assigned_user_id, marek);
-});
-
-test("wyjście z pytania puszcza uchwyt i nie zostawia nic w bazie", async () => {
-  _wyczyscObecnosc();
-  const { d, ala, marek, rozmowa, pytanie } = stanowisko();
-  wejdzDoRozmowy(rozmowa, ala, "A. Lewandowska");
-  /* Wyjście BEZ odpowiedzi: rozmowa wraca do puli, a w bazie nie ma po tym
-     śladu — cały uchwyt żył w pamięci procesu (§6.3). */
-  wyjdzZRozmowy(rozmowa, ala);
-  assert.equal((d.prepare("SELECT assigned_user_id FROM conversation WHERE id=?")
-    .get(rozmowa) as { assigned_user_id: number | null }).assigned_user_id, null);
-  assert.equal(zdarzenia(d, "rozmowa_przypisana_odpowiedzia").length, 0);
-
-  const w = await wyslijOdpowiedz({
-    conversationId: rozmowa, autor: { id: marek, name: "M. Wójcik" }, body: "Pasuje.",
-    expectedVersion: 1, expectedLastMessageId: pytanie, database: d, wyslij: udany(),
-  });
-  assert.equal(w.status, "sent", "po wyjściu kolegi nikt już nie blokuje");
-});
-
-test("własny uchwyt nie blokuje własnej odpowiedzi", async () => {
-  _wyczyscObecnosc();
-  const { d, ala, rozmowa, pytanie } = stanowisko();
-  wejdzDoRozmowy(rozmowa, ala, "A. Lewandowska");
-  const w = await wyslijOdpowiedz({
-    conversationId: rozmowa, autor: autorAli(ala), body: "Pasuje.",
-    expectedVersion: 1, expectedLastMessageId: pytanie, database: d, wyslij: udany(),
-  });
-  assert.equal(w.status, "sent");
 });
 
 /* ── Wątek przeczytany po wysyłce ────────────────────────────────────────────

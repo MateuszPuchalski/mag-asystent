@@ -1121,14 +1121,14 @@ export const config = {
      */
     szkicPoRozpoznaniu: process.env.COPILOT_SZKIC_PO_ROZPOZNANIU !== "0",
     /**
-     * NARZĘDZIA KARTOTEKI PRZY SZKICU (decyzja właściciela). Szkic sięga do bazy tak jak dopytanie, bo klient pyta o towar
+     * NARZĘDZIA KARTOTEKI PRZY SZKICU (decyzja właściciela). Szkic sięga do bazy, bo klient pyta o towar
      * spoza faktów, a odpowiedź leży obok. Włączone domyślnie, bo to odczyt
      * lokalny bez nowych kosztów poza rundami modelu. `0` albo `false`
      * wyłącza, gdy rundy okażą się za drogie.
      */
     szkicNarzedzia: !["0", "false"].includes(String(process.env.COPILOT_SZKIC_NARZEDZIA ?? "").trim().toLowerCase()),
     /**
-     * ZAPIS WEJŚCIA SZKICU I DOPYTANIA na 90 dni (decyzja właściciela).
+     * ZAPIS WEJŚCIA SZKICU na 90 dni (decyzja właściciela).
      * Zamaskowane wejście i surowe wyjście modelu są zestawem testowym do
      * porównania instrukcji i modeli. Włączony domyślnie, bo bez niego
      * porównanie nie ma na czym stanąć. `0` albo `false` wyłącza zapis;

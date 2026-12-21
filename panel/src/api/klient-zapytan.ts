@@ -15,8 +15,10 @@ import { BrakSesji, zglosBrakPolaczenia, zglosBrakSesji } from "./klient";
    rozstrzygniętą. Te dwa klucze czyta pośrednio KAŻDY ekran (licznik
    w nagłówku, blok zwrotu przy rozmowie), więc dostają je wszystkie
    mutacje naraz. Ręczna lista przy każdym hooku zapominała o nowych.
-   Odświeża się tylko to, na co ktoś patrzy — zapytania aktywne. */
-export const WSPOLNE_KLUCZE = [["do-decyzji"], ["rozmowa"]] as const;
+   Odświeża się tylko to, na co ktoś patrzy — zapytania aktywne.
+   Terminy dołączają z tego samego powodu: licznik zakładki czyta je
+   z każdego ekranu, a nowy krok albo werdykt zdejmuje sprawę z listy. */
+export const WSPOLNE_KLUCZE = [["do-decyzji"], ["terminy"], ["rozmowa"]] as const;
 
 export function nowyKlientZapytan(): QueryClient {
   const klient: QueryClient = new QueryClient({

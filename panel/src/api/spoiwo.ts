@@ -163,9 +163,8 @@ export function useCofnijNotatkeKlienta(login: string) {
 export type OdpowiedzSprawy = { sprawa: SprawaKlienta };
 
 /**
- * Po każdym zapisie sprawy — udanym czy nie — trzy odczyty czytają się od nowa.
- * Profil, bo tam stoi karta. „Moje", bo sprawa w toku i obudzona stoi na
- * liście prowadzącego. Historie przy źródłach, bo niosą linijkę sprawy.
+ * Po każdym zapisie sprawy — udanym czy nie — odczyty sprawy czytają się od nowa.
+ * Profil, bo tam stoi karta. Historie przy źródłach, bo niosą linijkę sprawy.
  * Historie idą PREFIKSEM: która rozmowa czy zwrot są otwarte obok, tego stąd
  * nie widać, a nieaktywne zapytanie tylko się unieważnia, bez sieci.
  *
@@ -181,7 +180,6 @@ export type OdpowiedzSprawy = { sprawa: SprawaKlienta };
 export function poZapisieSprawy(qc: QueryClient, login: string) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: kluczProfilu(login) }),
-    qc.invalidateQueries({ queryKey: klucze.moje }),
     qc.invalidateQueries({ queryKey: klucze.historiaKlienta(0).slice(0, 1) }),
     qc.invalidateQueries({ queryKey: [HISTORIA_SPRAWY] }),
   ]);
@@ -284,16 +282,15 @@ export function useNumerDosylki(login: string) {
 /**
  * Dosyłka, o której mówi JEDNA linijka sprawy przy historii kolejek.
  *
- * Kolejność jest kolejnością serwera przy `MojaSprawa.dosylka`
+ * Kolejność jest kolejnością serwera
  * (`najwazniejszaDosylka` w `dosylka-opis.ts`): kłopot u przewoźnika, potem
  * brak numeru, potem paczka w drodze, na końcu doręczona. Pierwsze dwa każą
  * coś zrobić, trzecie każe czekać, czwarte mówi, że czekanie się skończyło.
  * Przy remisie wygrywa najnowsza, bo tak serwer układa listę. Linijka
  * pokazuje jedno zdanie, więc pokazuje najpilniejsze, nie najświeższe.
  *
- * Jedna różnica: „Moje” pomija doręczoną sprzed ostatniego ruchu człowieka,
- * bo tam zdanie dosyłki ZASTĘPUJE „czeka do”. Tutaj termin kroku stoi
- * zawsze, a sprawa nie niesie chwili ostatniego ruchu — doręczona zostaje.
+ * Termin kroku stoi tu zawsze, a sprawa nie niesie chwili ostatniego
+ * ruchu, więc doręczona zostaje.
  *
  * „BEZ NUMERU” CZYTA SIĘ Z `zrodlo`, NIE Z `waybill`. Historie kolejek
  * dostają `waybill: null` — numer potrzebny jest tylko karcie na profilu —

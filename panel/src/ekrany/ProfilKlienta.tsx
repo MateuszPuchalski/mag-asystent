@@ -366,8 +366,7 @@ function KartaSprawy({ d }: { d: Profil }) {
             <Przycisk data-otwiera-krok disabled={pracuje} onClick={() => setForma(true)}>Ustaw krok</Przycisk>
             {/* Obudzona, a nic nie zostało do zrobienia („Zwrot dotarł" po
                 zwrocie pieniędzy): jedno kliknięcie gasi obudzenie. Bez niego
-                trzeba było wymyślić krok na jutro i zakończyć sprawę drugi raz,
-                a wiersz stał do tego czasu na samej górze „Moje". */}
+                trzeba było wymyślić krok na jutro i zakończyć sprawę drugi raz. */}
             {s.nowe.length > 0 && <Przycisk wariant={automatKonczy ? "glowny" : "drugi"} disabled={pracuje}
               onClick={() => zakonczSprawe(s)}>
               Zakończ sprawę</Przycisk>}
@@ -403,7 +402,7 @@ const ZRODLO_NUMERU: Record<ZrodloNumeruDosylki, string> = {
 const krotkoZamowienie = (id: string) => id.slice(0, 8);
 
 /* JEDNA DOSYŁKA, JEDNA LINIJKA. Zdanie składa serwer, to samo co
-   na liście „Moje” i przy historii kolejek. Numer stoi obok z kopiowaniem, bo
+   przy historii kolejek. Numer stoi obok z kopiowaniem, bo
    przepisany z ekranu bywa przekręcony.
 
    ZAMÓWIENIE I ZWROT W LINIJCE. Dosyłek w sprawie bywa kilka, a zdanie
@@ -516,7 +515,7 @@ function FormularzNumeru({ dosylka: x, przewoznicy, pracuje, onZapisz, onAnuluj 
 }
 
 /* Powód przebudzenia słowami panelu, z odnośnikiem do źródła. Zdanie składa
-   serwer, żeby „Klient napisał" znaczyło to samo w profilu i na liście „Moje". */
+   serwer, żeby „Klient napisał" znaczyło to samo wszędzie, gdzie stoi. */
 function NoweOdKlienta({ nowe }: { nowe: NoweZdarzenie[] }) {
   if (nowe.length === 0) return null;
   const klasa = "inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900";

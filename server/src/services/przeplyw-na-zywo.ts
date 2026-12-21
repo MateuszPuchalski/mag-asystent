@@ -3,7 +3,7 @@ import { config } from "../config.js";
 import { db as defaultDb, transaction } from "../db/db.js";
 import { allegroTryb, BladLimituAllegro, BladOdpowiedziAllegro } from "../adapters/allegro.js";
 import { logEvent } from "./events.js";
-import { publishConversationEvent, trzymajacy } from "./conversation-realtime.js";
+import { publishConversationEvent } from "./conversation-realtime.js";
 import { ConversationConflict } from "./conversations.js";
 import { niejednoznaczny } from "./idempotencja.js";
 import {
@@ -23,16 +23,15 @@ import { biezacaDecyzja, kategorieNaZywo } from "./przeplyw-kategorii.js";
    Kategoria z pliku przechodzi przez `NA_ZYWO_MOZLIWE`, czyli listę
    przejrzaną w kodzie.
 
-   SIEDEM WARUNKÓW, w kolejności z kontraktu. Niespełniony warunek to ciche
-   pominięcie bez zapisu: kandydat zostaje i agent obsłuży go ręcznie.
-   Zbiorczy wpis dziennika na koniec przebiegu mówi, ile i dlaczego.
+   SZEŚĆ WARUNKÓW, numerowanych 1–6 jak w kontrakcie (`docs/panel-obslugi-
+   klienta.md` §14.6f). Niespełniony to ciche pominięcie bez zapisu: kandydat
+   zostaje i agent obsłuży go ręcznie. Zbiorczy wpis dziennika na koniec
+   przebiegu mówi, ile i dlaczego.
 
-   ÓSMY WARUNEK, szkic bez narzędzi, jest jedynym z powodem przy propozycji.
+   WARUNEK K, szkic bez narzędzi kartoteki (§14.6g), stoi zaraz po 3, bo czyta
+   ten sam wiersz szkicu. Jako jedyny zostawia powód przy propozycji.
    Ten stan nie mija sam, więc propozycja wypada z kandydatów od razu,
    a karta mówi agentowi, dlaczego automat jej nie wysłał.
-
-   DZIEWIĄTY WARUNEK, szkic bez dopytania, to ciche pominięcie jak pierwsze
-   siedem. Mija sam, gdy ktoś ułoży szkic od nowa.
 
    BŁĄD NIE JEST PONAWIANY. Wysyłka, która padła, zapisuje powód przy
    propozycji i wypada z kandydatów. Ponowienie co takt szłoby na koszt
@@ -82,8 +81,8 @@ export interface WynikNaZywo {
 }
 
 /** Powody pominięcia, w kolejności warunków. Klucze idą do dziennika. */
-type Powod = "decyzja" | "odpisano" | "szkic" | "narzedzia" | "poprawka" | "agentPisze" | "przydzial"
-  | "obecnosc" | "konflikt";
+type Powod = "decyzja" | "odpisano" | "szkic" | "narzedzia" | "agentPisze" | "przydzial"
+  | "konflikt";
 
 /** Powód przy propozycji, gdy szkic sięgał do bazy. Karta pokazuje go po „Automat nie wysłał:”. */
 export const POWOD_NARZEDZIA = "szkic sięgał do kartoteki, sprawdź ceny i linki przed wysłaniem";
@@ -168,7 +167,7 @@ export async function wyslijNaZywo(rozmowyId: number[], deps: NaZywoDeps = {}): 
       || szkic.ocena !== null || !bezZastrzezen(szkic.zastrzezenia)
       || !String(szkic.tresc ?? "").trim()) { pomin("szkic"); continue; }
 
-    /* 8. Szkic, który sięgał do kartoteki, czeka na człowieka. Ceny i linki
+    /* K. Szkic, który sięgał do kartoteki, czeka na człowieka. Ceny i linki
           wzięte przez model z bazy nie wychodzą do klienta bez spojrzenia
           agenta, dopóki właściciel nie zdecyduje inaczej. Sprawdzenie stoi
           przy szkicu, bo czyta ten sam wiersz. */
@@ -177,22 +176,6 @@ export async function wyslijNaZywo(rozmowyId: number[], deps: NaZywoDeps = {}): 
       oznaczNarzedzia(database, p);
       continue;
     }
-
-    /* 9. Agent dopytuje Copilota o ten szkic. Liczy się KAŻDA wymiana, nie
-          tylko przyjęta wersja: odrzucona poprawka i polecenie, któremu
-          model odmówił, wyglądają w bazie jak pytanie, a każde z nich znaczy,
-          że agent szkicowi nie ufa albo go zmienia. Nowa wersja żyje w polu
-          agenta, a `szkic_copilota` zostaje stary, więc automat wysłałby
-          klientowi tekst, który agent właśnie kwestionuje. Liczy się wymiana
-          nie starsza niż szkic: szkic ułożony od nowa zaczyna sprawę od
-          początku. Porównanie przez `julianday`, bo
-          znacznik bywa z milisekundami albo bez, a jako tekst „…00.000Z"
-          stoi przed „…00Z" z tej samej sekundy. */
-    const poprawiany = database.prepare(`SELECT 1 FROM copilot_pytanie p
-        JOIN szkic_copilota s ON s.conversation_id = p.conversation_id
-       WHERE p.conversation_id = ? AND julianday(p.at) >= julianday(s.at)
-       LIMIT 1`).get(rozmowa);
-    if (poprawiany) { pomin("poprawka"); continue; }
 
     /* 4. Agent coś pisze albo dołożył plik. Wysyłka zabrałaby jego załącznik
           do odpowiedzi automatu i skasowała mu szkic. */
@@ -208,10 +191,7 @@ export async function wyslijNaZywo(rozmowyId: number[], deps: NaZywoDeps = {}): 
       .get(rozmowa) as { assigned_user_id: number | null; version: number };
     if (c.assigned_user_id !== null) { pomin("przydzial"); continue; }
 
-    /* 6. Ktoś siedzi przy rozmowie. Uchwyt żyje w pamięci procesu. */
-    if (trzymajacy(rozmowa) !== null) { pomin("obecnosc"); continue; }
-
-    /* 7. Sufit godzinowy. Liczony przed każdą wysyłką, bo poprzednia go zjada. */
+    /* 6. Sufit godzinowy. Liczony przed każdą wysyłką, bo poprzednia go zjada. */
     const teraz = now();
     if (wyslaneWGodzinie(database, teraz) >= naGodzine) {
       w.przerwane = "sufit godzinowy wyczerpany";

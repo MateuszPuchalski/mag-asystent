@@ -150,7 +150,7 @@ zatrzyma się na punkcie 1, bo to worker Sfery wystawia dokumenty.
 paragon z magazynu głównego zamiast outletowego, stan outletu nigdy nie zejdzie.
 Aplikacja nie wystawia sprzedaży i nie ma jak temu zapobiec. Wykrycie jest
 tańsze niż zapobieganie: outlet to jeden regał, więc inwentaryzacja całości
-zajmuje kwadrans (`server/src/inwentarz-run.ts`).
+zajmuje kwadrans.
 
 **Rekoncyliacja stanów buforowych.** Twierdzenie „nikt nie klika w Subiekcie"
 wolno postawić dopiero wtedy, gdy coś je sprawdza. Porównanie stanu magazynów

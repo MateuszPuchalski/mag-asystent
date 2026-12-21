@@ -36,7 +36,7 @@ const dane = (kategoria: Kategoria): OsRozmowy => ({
   rozmowa: {
     id: 51, klient: "k", ostatniaWiadomosc: "", ostatniaWiadomoscAt: "", ostatniaOdKlienta: true,
     nieprzeczytana: false, wlascicielId: null, wlasciciel: null, wersja: 1, status: "open", odlozoneDo: null,
-    poTerminie: false, podziekowal: false, oglada: null, priorytet: "normalny", czekaOdMs: null,
+    poTerminie: false, podziekowal: false, priorytet: "normalny", czekaOdMs: null,
     reklamacyjna: false, nowychOdOdpowiedzi: 0, zadanieWToku: false,
     kopilot: { kategoria, dodatkowe: [], zrodlo: "MODEL", status: "SUCCESS", nieaktualna: false,
       kategoriaCzlowieka: null } as never,

@@ -4,13 +4,13 @@ import { logEvent } from "./events.js";
 import { chwilaUtc, czasLokalny, dataLokalna } from "../czas.js";
 import { kontaLoginu, rozmowyPoLoginie } from "./klient-historia.js";
 import { podziekowanieKlienta } from "./conversations.js";
-import { mojeSprawy, ROZMOWA_ZAMOWIENIA, type MojaSprawa } from "./droga-klienta.js";
+import { reklamacjeZTerminem, type SprawaZTerminem } from "./droga-klienta.js";
 import { glosAllegroPoZamknieciu } from "./glos-allegro.js";
 import {
-  DOSYLKI_SQL, dzienMiesiac, naDosylkeSprawy, najwazniejszaDosylka, OKNO_SLEDZENIA_MS, pilnaDosylka,
+  DOSYLKI_SQL, dzienMiesiac, naDosylkeSprawy, OKNO_SLEDZENIA_MS,
   type DosylkaSprawy,
 } from "./dosylka-opis.js";
-import { automatDoDziennika, krokAutomatu, type KrokAutomatu } from "./krok-automatu.js";
+import { automatDoDziennika } from "./krok-automatu.js";
 
 /* ── Sprawa klienta: kto prowadzi, następny krok, zakończenie ───────────────
    S6 `docs/obsluga-klienta-calosc.md`, decyzja właściciela. Kolejki mówią, co
@@ -26,13 +26,13 @@ import { automatDoDziennika, krokAutomatu, type KrokAutomatu } from "./krok-auto
    NOWE LICZY SIĘ PRZY ODCZYCIE, nie tickerem. W wierszu leży ODCISK faktów
    po stronie klienta z chwili ostatniego ruchu człowieka (`znane_json`),
    a „nowe” to różnica między nim a odciskiem teraz. Zakończona sprawa
-   z nowym zdarzeniem wraca na „Moje” prowadzącego sama — ticker, który raz
-   nie wstanie, zostawiłby ją zakończoną na zawsze.
+   z nowym zdarzeniem budzi się na profilu i przy źródle sama — ticker,
+   który raz nie wstanie, zostawiłby ją zakończoną na zawsze.
 
    OKNO OBUDZENIA: TRZYDZIEŚCI DNI OD ZAKOŃCZENIA (decyzja właściciela, S6).
-   „Moje” liczy odcisk prowadzonych spraw przy każdym
-   odświeżeniu, co 30 sekund, synchronicznie na pętli serwera. Bez granicy
-   ten koszt rósłby z każdą sprawą zakończoną kiedykolwiek. Miesiąc mieści
+   Odcisk liczy się przy każdym odczycie sprawy, synchronicznie na pętli
+   serwera, a „nowe” bez granicy rosłoby z każdą sprawą zakończoną
+   kiedykolwiek. Miesiąc mieści
    ustawowe 14 dni na odstąpienie i drogę paczki z powrotem. Później nowa
    wiadomość to nowa sprawa: pokazuje ją skrzynka, a agent zaczyna od kroku.
 
@@ -97,7 +97,7 @@ export interface SprawaKlienta {
   dosylki: DosylkaSprawy[];
 }
 
-/** Krok to jedno zdanie na wiersz „Moje”, nie akta sprawy. */
+/** Krok to jedno zdanie na wiersz listy spraw, nie akta sprawy. */
 export const LIMIT_KROKU = 200;
 /* Dostawca potrafi czekać tygodniami, więc krok „czekamy na dostawcę” musi
    się zmieścić. Dalej niż dwa miesiące to już nie jest następny krok, tylko
@@ -178,7 +178,7 @@ interface WiadomoscKlienta { rozmowa: number; wstawiono: string; napisano: strin
  *
  * Podziękowanie sprawdza się LENIWIE, rozmowa po rozmowie, od najnowszej
  * wiadomości: zwykle wystarcza jedno pytanie, a pełny przegląd wszystkich
- * rozmów przy każdym wierszu „Moje” kosztowałby na każdym odświeżeniu.
+ * rozmów przy każdym wierszu listy spraw kosztowałby na każdym odczycie.
  */
 function ostatniaWiadomoscKlienta(database: DatabaseSync, login: string): WiadomoscKlienta | null {
   const rozmowy = new Set<number>();
@@ -216,9 +216,9 @@ type Licznik = keyof Omit<Odcisk, "m">;
 
 /**
  * Siedem liczników odcisku jako wyrażenia SQL po loginie `l` — parametrze
- * albo kolumnie. JEDNA definicja dla odcisku i dla sita „Moje” (`wierszeMoich`):
- * sito z drugiej, ręcznie przepisanej kopii mogłoby odrzucić sprawę, którą
- * odcisk budzi, a takie obudzenie przepadłoby bez śladu.
+ * albo kolumnie. JEDNA definicja: druga, ręcznie przepisana kopia
+ * w zapytaniu mogłaby odrzucić sprawę, którą odcisk budzi, a takie
+ * obudzenie przepadłoby bez śladu.
  *
  * Po loginie na wszystkich kontach naraz — tak samo jak liczby profilu.
  * SZTUKI, nie daty: kasowanie zwrotów rozliczonych (ręczne i rzadkie) może
@@ -296,7 +296,7 @@ function noweZdarzenia(
 ): NoweZdarzenie[] {
   const nowe: NoweZdarzenie[] = [];
   /* `chwilaUtc`, nie `Date.parse`: `created_at` bez strefy SQL czyta jako
-     UTC, a `Date.parse` jako czas maszyny — próg i sito „Moje” (`julianday`)
+     UTC, a `Date.parse` jako czas maszyny — próg i zapytania (`julianday`)
      mówiłyby wtedy o dwóch różnych chwilach. */
   const granica = Math.max(
     znane.m ? chwilaUtc(znane.m) : Number.NEGATIVE_INFINITY, chwilaUtc(zmienionoAt));
@@ -435,8 +435,8 @@ function zbudujSprawe(database: DatabaseSync, w: Wiersz, teraz: Date): SprawaKli
     prowadzi: tekst(w.prowadzi),
     prowadziId: w.prowadzi_user_id == null ? null : Number(w.prowadzi_user_id),
     zakonczonoAt: tekst(w.zakonczono_at), zakonczyl: tekst(w.zakonczyl),
-    /* Poza oknem zakończona sprawa nie ma „nowego” W OGÓLE, nie tylko na
-       „Moje”: profil, linijka przy źródle i lista mówią jedno. Odcisk liczy
+    /* Poza oknem zakończona sprawa nie ma „nowego” W OGÓLE: profil
+       i linijka przy źródle mówią jedno. Odcisk liczy
        się dalej, bo krok od nowa i tak sprawdza świeżość ekranu. */
     nowe: stan === "w_toku" || wOknieObudzenia(w.zakonczono_at, teraz)
       ? noweZdarzenia(database, login, znane, odcisk, wiadomosc, String(w.zmieniono_at))
@@ -573,7 +573,7 @@ export function zapiszKrokSprawy(
     /* WZNOWIENIE ZAKOŃCZONEJ ZACZYNA NOWY EPIZOD. Jej SKOŃCZONE dosyłki idą
        do historii, każdą drogą — „Ustaw krok”, odmowa ze zwrotu, propozycja
        z profilu. Bez tego dosyłka sprzed miesięcy stanęłaby na karcie
-       i w „Moje” nowej sprawy z „brakiem numeru od 60 dni”. Ślad w dzienniku
+       i na liście nowej sprawy z „brakiem numeru od 60 dni”. Ślad w dzienniku
        niesie `klient_sprawa_krok` niżej: to jeden ruch, nie dwa.
 
        Skończona to doręczona, zawrócona albo spoza okna śledzenia. Dosyłka
@@ -702,7 +702,7 @@ export function wyrownajZnane(database: DatabaseSync, id: number, login: string)
  * ZAKOŃCZONĄ OBUDZONĄ kończy się znów tym samym zapisem. Inaczej jedynym
  * zapisem, który gasi obudzenie, był krok wymyślony na jutro i drugie
  * zakończenie — trzy ruchy i fałszywy wpis `klient_sprawa_krok`, a wiersz
- * stał do tego czasu na samej górze „Moje”. Zakończona BEZ „nowego” dalej
+ * stał do tego czasu na samej górze listy. Zakończona BEZ „nowego” dalej
  * dostaje 409: dwa razy tego samego się nie kończy. Wpis dziennika niesie
  * `ponownie: true`, bo z niego liczy się miara z S6 (obudzenie zgaszone
  * w ciągu dziesięciu minut).
@@ -815,178 +815,54 @@ export function przejmijSprawe(
   })();
   return sprawaKlienta(l, teraz, database)!;
 }
-
-/* ── „Moje” ─────────────────────────────────────────────────────────────── */
-
-/**
- * Dosyłka, która woła o ruch dziś: kłopot u przewoźnika albo brak numeru za
- * długo. Taka sprawa staje na piętrze „na dziś” niezależnie od terminu kroku
- * — termin trzech dni roboczych jeszcze nie minął, a numer trzeba wpisać już.
- */
-const pilna = (s: SprawaKlienta): boolean => s.dosylki.some(pilnaDosylka);
-
-const naWierszMoich = (s: SprawaKlienta, at: string, czeka: boolean, krok: KrokAutomatu | null): MojaSprawa => ({
-  kolejka: "klient", id: s.id,
-  opis: `${s.login}: ${s.krok}`,
-  at,
-  /* Zakończona sprawa nie ma biegnącego kroku — jej termin jest tylko
-     zapasem dla cofnięcia i na liście udawałby zegar, którego nie ma. */
-  terminDo: s.stan === "w_toku" ? s.krokDo : null,
-  cel: s.nowe[0]?.cel ?? `/obsluga/klient/${encodeURIComponent(s.login)}`,
-  login: s.login, czeka, dzis: s.dzis || pilna(s), poTerminie: s.poTerminie,
-  nowe: s.nowe[0]?.tekst ?? null,
-  /* Osobne pole, nie dopisek do `opis`: opis ucina się na szerokości wiersza,
-     a stan dosyłki zastępuje w panelu „czeka do …” (`StanKroku`). `at` to
-     ostatni ruch człowieka — doręczenie sprzed niego nie zasłania kroku. */
-  dosylka: najwazniejszaDosylka(s.dosylki, at)?.opis ?? null,
-  /* Klucz tylko z wartością: wiersz bez propozycji wygląda jak dotąd. */
-  ...(krok ? { krokAutomatu: krok } : {}),
-});
+/* ── Lista terminów biura ────────────────────────────────────────────────
+   Obsługę prowadzi agent, a człowiek zatwierdza, więc listy „moich spraw”
+   nie ma. Jest JEDNA lista dla całego biura na ekranie startowym: wszystko,
+   czego termin wypada dziś albo już minął, bez względu na prowadzącego.
+   Sprawa po terminie u kogoś, kto jest na urlopie, ma być widać tak samo
+   jak własną.                                                               */
 
 /**
- * Następny krok automatu dla wiersza „Moje” (tryb cienia). Błąd odczytu to
- * wiersz bez propozycji, nie wywrócona lista całej osoby.
- */
-function krokWiersza(database: DatabaseSync, s: SprawaKlienta, zmienionoAt: string, teraz: Date): KrokAutomatu | null {
-  try {
-    return krokAutomatu(database, s.login, teraz, { sprawa: s, zmienionoAt });
-  } catch {
-    return null;
-  }
-}
-
-const rosnaco = (a: number, b: number): number => (a === b ? 0 : a < b ? -1 : 1);
-
-/**
- * Scala dwie listy już ułożone po terminie, nie sortując żadnej od nowa —
- * kolejność wierszy z kolejek zostaje co do joty taka, jaką dał im
- * `mojeSprawy`. Przy równym terminie wygrywa kolejka: jej termin stawia
- * Allegro albo ustawa, a krok sprawy klienta stawiamy sobie sami.
- */
-function scal(kolejki: MojaSprawa[], sprawy: MojaSprawa[]): MojaSprawa[] {
-  const wynik: MojaSprawa[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < kolejki.length && j < sprawy.length) {
-    const a = chwila(kolejki[i].terminDo, Number.POSITIVE_INFINITY);
-    const b = chwila(sprawy[j].terminDo, Number.POSITIVE_INFINITY);
-    wynik.push(a <= b ? kolejki[i++] : sprawy[j++]);
-  }
-  return [...wynik, ...kolejki.slice(i), ...sprawy.slice(j)];
-}
-
-/**
- * Wiersze spraw tej osoby, które MOGĄ stanąć na „Moje”: w toku zawsze,
- * zakończone tylko w oknie obudzenia i tylko te, przy których po stronie
- * klienta coś się ruszyło od ostatniego ruchu człowieka.
- *
- * SITO, NIE WYROK. Warunek jest NADZBIOREM obudzenia: któryś licznik większy
- * niż w zapamiętanym odcisku albo wiadomość przychodząca wstawiona po
- * `zmieniono_at` w dowolnej rozmowie loginu. Rozmowy bierze bez konta, więc
- * to nadzbiór `rozmowyPoLoginie` na kontach z `kontaLoginu`. Obudzenie wymaga
- * jednego z dwóch, bo granica wiadomości to co najmniej `zmieniono_at`.
- * Rozstrzyga dalej `zbudujSprawe`: podziękowanie i rozmowa dowiązana wstecz
- * przechodzą przez sito, ale nie budzą.
- *
- * Bez sita odcisk liczył się przy KAŻDYM odświeżeniu dla każdej zakończonej
- * sprawy, choć prawie żadna nie jest obudzona. Pomiar na 5000 rozmowach:
- * 300 zakończonych to 133 ms synchronicznie na pętli serwera, co 30 sekund
- * z każdego otwartego panelu — a ta sama pętla obsługuje kolektory.
- */
-function wierszeMoich(database: DatabaseSync, userId: number, teraz: Date): Wiersz[] {
-  const urosl = Object.entries(LICZNIKI("p.login"))
-    .map(([k, sql]) => `${sql} > json_extract(p.znane_json, '$.${k}')`).join("\n OR ");
-  /* `CASE`, nie `AND`: SQLite nie obiecuje kolejności warunków, a
-     `json_extract` na uszkodzonym JSON-ie wywraca całe zapytanie. Uszkodzony
-     odcisk nie budzi licznikiem — tak samo jak w `noweZdarzenia`. */
-  const wiersze = database.prepare(`
-    SELECT p.*, CASE WHEN p.zakonczono_at IS NULL THEN 1
-                     WHEN json_valid(p.znane_json) THEN (${urosl})
-                     ELSE 0 END AS sito
-      FROM klient_prowadzenie p
-     WHERE p.prowadzi_user_id = ?
-       AND (p.zakonczono_at IS NULL OR julianday(p.zakonczono_at) >= julianday(?))`)
-    .all(userId, new Date(teraz.getTime() - OKNO_OBUDZENIA_DNI * DZIEN).toISOString()) as Wiersz[];
-  return wiersze.filter((w) => Number(w.sito) === 1
-    || wiadomoscPoRuchu(database, String(w.login), String(w.zmieniono_at)));
-}
-
-/**
- * Czy klient napisał cokolwiek wstawionego u nas po `zmienionoAt` — druga
- * połowa sita `wierszeMoich`. Osobnym zapytaniem, nie podzapytaniem sita:
- * numer zamówienia skorelowany z wierszem sprawy nie schodzi do
- * `ROZMOWA_ZAMOWIENIA` i SQLite przeglądał wtedy wszystkie wiadomości
- * z numerem, raz na każdą sprawę. Numery podane wprost idą po indeksach,
- * tak jak w `rozmowyPoLoginie`.
- */
-function wiadomoscPoRuchu(database: DatabaseSync, login: string, zmienionoAt: string): boolean {
-  const numery = (database.prepare(
-    "SELECT external_id FROM zamowienie_klienta WHERE kupujacy_login = ? COLLATE NOCASE",
-  ).all(login) as Wiersz[]).map((z) => String(z.external_id));
-  /* `IN ()` z pustą listą to błąd składni SQLite. */
-  const warunek = numery.length ? numery : [""];
-  return database.prepare(`
-    SELECT 1 FROM message m
-     WHERE m.direction = 'incoming'
-       AND julianday(m.created_at) > julianday(?)
-       AND m.conversation_id IN (
-             SELECT c.id FROM allegro_inbox_thread t
-               JOIN conversation c ON c.external_conversation_id = t.id
-              WHERE t.interlocutor_login = ? COLLATE NOCASE
-             UNION
-             SELECT rz.conversation_id FROM ${ROZMOWA_ZAMOWIENIA} rz
-              WHERE rz.numer IN (${warunek.map(() => "?").join(",")}))
-     LIMIT 1`).get(zmienionoAt, login, ...warunek) !== undefined;
-}
-
-/**
- * „Moje” razem ze sprawami klientów, które prowadzi ta osoba (S4 i S6).
+ * Sprawy klienta w toku z terminem kroku dziś albo po nim, razem
+ * z reklamacjami z terminem (`reklamacjeZTerminem`), po terminie rosnąco.
  *
  * `droga-klienta.ts` nie zna tego pliku i poznać nie może (cykl importów),
- * więc scalenie stoi tutaj, a trasa woła tylko tę funkcję. Sprawy wchodzą
- * te w toku oraz zakończone, w których klient zrobił coś nowego — to jest
- * „obudzenie”, bez tickera i bez zapisu. Zakończone przechodzą najpierw
- * przez sito `wierszeMoich`, a odcisk liczy się tylko tym, które przeszły.
+ * więc scalenie stoi tutaj.
  *
- * PIĘTRA, od góry:
- *   1. sprawy z NOWYM zdarzeniem — najdłużej czekające pierwsze, bo klient
- *      ruszył się sam i czeka na nas;
- *   2. terminy: kolejki z terminem i kroki na dziś albo po terminie, a także
- *      sprawy z dosyłką bez numeru za długo albo z kłopotem u przewoźnika;
- *   3. reszta kolejek, wedle ostatniego ruchu — jak w `mojeSprawy`;
- *   4. kroki na przyszłość, oznaczone `czeka` — są na liście, żeby prowadzący
- *      widział swoje sprawy w całości, ale nie wołają o ruch dziś.
+ * DOBA LOKALNA magazynu, ta sama co `dzis` i `poTerminie` sprawy: krok „na
+ * jutro” ustawiony wieczorem nie wskakuje na listę o północy Greenwich.
+ * Najpierw tanie sito na samej dacie kroku, dopiero potem `zbudujSprawe`:
+ * ta liczy odcisk, a sprawa z krokiem za tydzień nie potrzebuje go tutaj.
  *
- * Tożsamość bierze trasa z SESJI; tu przychodzi już numer konta.
+ * Zakończonej tu nie ma, także obudzonej: nie ma biegnącego kroku, więc nie
+ * ma terminu. Obudzenie pokazuje profil i linijka przy źródle.
+ *
+ * Przy równym terminie wygrywa reklamacja: jej termin stawia Allegro albo
+ * ustawa, a krok sprawy klienta stawiamy sobie sami.
+ *
+ * CZYSTY ODCZYT: zero zapisu i zero dziennika, bo to patrzenie.
  */
-export function mojaLista(
-  database: DatabaseSync = defaultDb(), userId: number, teraz = new Date(),
-  /* Trasa, która oddaje obok samą listę kolejek, podaje ją tu gotową —
-     inaczej te same dwa zapytania szłyby dwa razy na jedno odświeżenie. */
-  kolejki: MojaSprawa[] = mojeSprawy(database, userId),
-): MojaSprawa[] {
-  const sprawy: Array<{ s: SprawaKlienta; at: string }> = [];
-  for (const w of wierszeMoich(database, userId, teraz)) {
+export function sprawyZTerminem(
+  database: DatabaseSync = defaultDb(), teraz = new Date(),
+): SprawaZTerminem[] {
+  const dzis = dataLokalna(teraz.toISOString());
+  const klienci: SprawaZTerminem[] = [];
+  for (const w of database.prepare("SELECT * FROM klient_prowadzenie WHERE zakonczono_at IS NULL")
+    .all() as Wiersz[]) {
+    if (dataLokalna(String(w.krok_do)) > dzis) continue;
     const s = zbudujSprawe(database, w, teraz);
-    if (s.stan === "w_toku" || s.nowe.length > 0) sprawy.push({ s, at: String(w.zmieniono_at) });
+    if (!s.dzis && !s.poTerminie) continue;
+    klienci.push({
+      kolejka: "klient", id: s.id,
+      opis: `${s.login}: ${s.krok}`,
+      terminDo: s.krokDo,
+      poTerminie: s.poTerminie,
+      prowadzi: s.prowadzi,
+      cel: s.nowe[0]?.cel ?? `/obsluga/klient/${encodeURIComponent(s.login)}`,
+    });
   }
-  const najstarszeNowe = (s: SprawaKlienta) =>
-    Math.min(...s.nowe.map((n) => chwila(n.at, Number.POSITIVE_INFINITY)));
-  const poKroku = (a: { s: SprawaKlienta }, b: { s: SprawaKlienta }) =>
-    rosnaco(chwila(a.s.krokDo, Number.POSITIVE_INFINITY), chwila(b.s.krokDo, Number.POSITIVE_INFINITY));
-
-  const zNowymi = sprawy.filter((x) => x.s.nowe.length > 0)
-    .sort((a, b) => rosnaco(najstarszeNowe(a.s), najstarszeNowe(b.s)));
-  const bezNowych = sprawy.filter((x) => x.s.nowe.length === 0);
-  const naDzis = bezNowych.filter((x) => x.s.dzis || x.s.poTerminie || pilna(x.s)).sort(poKroku);
-  const czekaja = bezNowych.filter((x) => !x.s.dzis && !x.s.poTerminie && !pilna(x.s)).sort(poKroku);
-
-  const wiersz = (x: { s: SprawaKlienta; at: string }, czeka: boolean) =>
-    naWierszMoich(x.s, x.at, czeka, krokWiersza(database, x.s, x.at, teraz));
-  return [
-    ...zNowymi.map((x) => wiersz(x, false)),
-    ...scal(kolejki.filter((k) => k.terminDo !== null), naDzis.map((x) => wiersz(x, false))),
-    ...kolejki.filter((k) => k.terminDo === null),
-    ...czekaja.map((x) => wiersz(x, true)),
-  ];
+  const kolejnosc = { reklamacja: 0, klient: 1 } as const;
+  return [...reklamacjeZTerminem(database, teraz), ...klienci].sort((a, b) =>
+    chwila(a.terminDo, Number.POSITIVE_INFINITY) - chwila(b.terminDo, Number.POSITIVE_INFINITY)
+    || kolejnosc[a.kolejka] - kolejnosc[b.kolejka]);
 }

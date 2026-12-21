@@ -22,20 +22,12 @@ process.env.SGT_MODE = "seeded";
 let app: FastifyInstance;
 let db: typeof import("../db/db.js").db;
 let createUser: typeof import("../services/users.js").createUser;
-/* Obecność żyje w PAMIĘCI procesu (§6.3), więc test stawia uchwyt wprost.
-   Import dynamiczny jak reszta: `DB_PATH` musi stanąć przed pierwszym
-   dotknięciem modułów serwera. */
-let wejdzDoRozmowy: typeof import("../services/conversation-realtime.js").wejdzDoRozmowy;
-let wyjdzZRozmowy: typeof import("../services/conversation-realtime.js").wyjdzZRozmowy;
-let _wyczyscObecnosc: typeof import("../services/conversation-realtime.js")._wyczyscObecnosc;
 let rozmowa = 0;
 let pytanie = 0;
 
 before(async () => {
   ({ db } = await import("../db/db.js"));
   ({ createUser } = await import("../services/users.js"));
-  ({ wejdzDoRozmowy, wyjdzZRozmowy, _wyczyscObecnosc } =
-    await import("../services/conversation-realtime.js"));
   app = await (await import("../index.js")).buildApp();
 });
 
@@ -88,7 +80,6 @@ const TRASY = () => [
   { method: "PUT" as const, url: `/api/conversations/${rozmowa}/draft`,
     payload: { body: "Szkic", expectedLastMessageId: null, expectedVersion: null } },
   { method: "POST" as const, url: `/api/conversations/${rozmowa}/comments`, payload: { body: "Uwaga" } },
-  { method: "POST" as const, url: `/api/conversations/${rozmowa}/presence`, payload: { typing: true } },
   { method: "GET" as const, url: "/api/conversations/events" },
   { method: "POST" as const, url: "/api/obsluga/synchronizuj" },
   { method: "POST" as const, url: `/api/conversations/${rozmowa}/assign`,
@@ -126,11 +117,6 @@ const TRASY = () => [
      priorytet, więc ta sama bramka co reszta zapisów skrzynki. */
   { method: "POST" as const, url: `/api/obsluga/rozmowy/${rozmowa}/przeplyw/1`,
     payload: { werdykt: "zgoda" } },
-  { method: "GET" as const, url: "/api/obsluga/wzmianki" },
-  /* Jedno „Moje" ponad kolejkami (S4 spoiwa) — ta sama bramka, bo lista
-     niesie tematy rozmów i spraw klientów. */
-  { method: "GET" as const, url: "/api/obsluga/moje" },
-  { method: "POST" as const, url: "/api/obsluga/wzmianki/1/odhacz" },
   /* Historia klienta niesie CUDZE ZAKUPY — bramka roli jest tu ostrzejszym
      wymogiem niż przy reszcie skrzynki, nie luźniejszym. */
   { method: "GET" as const, url: `/api/obsluga/rozmowy/${rozmowa}/klient` },
@@ -329,10 +315,10 @@ test("ręczna synchronizacja bez sparowanego konta mówi wprost, czego brakuje",
    odpadają, zanim cokolwiek poleci do Allegro. Udaną wysyłkę pokrywa
    `services/wysylka.test.ts` z podstawionym adapterem — testy tras nie
    strzelają do Allegro. */
-test("nie wyśle ten, kto nie prowadzi rozmowy", async () => {
-  /* Rozmowa NIEPRZYPISANA idzie do wysyłki bez osobnego przejęcia:
-     przydziela ją sama odpowiedź. Blokadą zostaje trwały właściciel — gdy
-     rozmowę prowadzi kto inny, odpowiedź nie wychodzi. */
+test("rozmowa prowadzona przez kogoś innego nie odbija wysyłki", async () => {
+  /* Każdy agent może odpisać, także w rozmowie przypisanej koledze. Dalej
+     żądanie zatrzyma brak konta Allegro i to jest w porządku: pilnujemy
+     tego, że bramki „prowadzi ktoś inny" już nie ma. */
   const ala = login("biuro", "A. Lewandowska");
   const marek = login("biuro", "M. Wójcik");
   const wersja = () => (db().prepare("SELECT version FROM conversation WHERE id=?")
@@ -344,19 +330,8 @@ test("nie wyśle ten, kto nie prowadzi rozmowy", async () => {
   const r = await app.inject({ method: "POST", url: `/api/conversations/${rozmowa}/send`,
     headers: marek.naglowki,
     payload: { body: "Pasuje.", expectedVersion: wersja(), expectedLastMessageId: pytanie } });
-  assert.equal(r.statusCode, 409);
-  /* ZDANIE MÓWI, CO DA SIĘ ZROBIĆ. Przycisku „PRZEJMIJ ROZMOWĘ" na ekranie
-     nie ma, więc rada „przejmij" odsyłałaby w próżnię. */
-  assert.match(r.json().error, /poproś o przekazanie/);
-  assert.doesNotMatch(r.json().error, /przejmij/);
-
-  /* IMIĘ I CZAS W ŁADUNKU, bo to ten konflikt — a nie przegrany
-     wyścig o przycisk — karmi jedyny dialog przekazania w panelu. Bez nich
-     agent widzi, że nie wyszło, i nie wie, u kogo prosić. */
-  const sz = r.json();
-  assert.equal(sz.assignedUserName, "A. Lewandowska");
-  assert.ok(sz.assignedAt, "czas prowadzenia musi przyjechać z historii przypisań");
-  assert.equal(typeof sz.version, "number");
+  assert.notEqual(r.statusCode, 409, r.body);
+  assert.doesNotMatch(String(r.json<{ error?: string }>().error ?? ""), /prowadzi|przekazanie/);
 });
 
 test("dopisek klienta zatrzymuje wysyłkę i oddaje panelowi wszystko, czego trzeba", async () => {
@@ -617,68 +592,6 @@ test("ręcznego statusu nie ma — trasa milczy, a rozmowa stoi", async () => {
   assert.equal(stan.status, "new", "żądanie do nieistniejącej trasy nie ma prawa ruszyć rozmowy");
 });
 
-test("skrzynka wzmianek pokazuje swoje, nie cudze, i odhacza jawnym kliknięciem", async () => {
-  /* Trzy granice naraz, bo wszystkie trzy żyją na styku sesji z serwisem:
-     adresat bierze się z SESJI, odczyt niczego nie zapisuje, a odhaczenie
-     cudzej wzmianki nie przechodzi nawet z ważną sesją biura. */
-  const { dodajKomentarz } = await import("../services/conversations.js");
-  const ala = login("biuro", "A. Lewandowska");
-  const bogdan = login("biuro", "B. Nowak");
-  const k = dodajKomentarz(rozmowa, ala.userId, "@Bogdan zerkniesz?", [bogdan.userId]);
-
-  const przed = liczbaZdarzen();
-  const moje = await app.inject({ method: "GET", url: "/api/obsluga/wzmianki",
-    headers: bogdan.naglowki });
-  assert.equal(moje.statusCode, 200, moje.body);
-  assert.equal(moje.json().nowe, 1);
-  assert.equal(moje.json().wzmianki[0].autor, "A. Lewandowska");
-  assert.equal(liczbaZdarzen(), przed, "odczyt wzmianek dopisał zdarzenie");
-
-  const cudze = await app.inject({ method: "GET", url: "/api/obsluga/wzmianki",
-    headers: ala.naglowki });
-  assert.deepEqual(cudze.json().wzmianki, [], "autorka nie wzmiankowała siebie");
-
-  const nieswoja = await app.inject({ method: "POST",
-    url: `/api/obsluga/wzmianki/${k.id}/odhacz`, headers: ala.naglowki });
-  assert.equal(nieswoja.statusCode, 400);
-  assert.match(nieswoja.json().error, /Nie znaleziono wzmianki/);
-
-  const swoja = await app.inject({ method: "POST",
-    url: `/api/obsluga/wzmianki/${k.id}/odhacz`, headers: bogdan.naglowki });
-  assert.equal(swoja.statusCode, 200, swoja.body);
-
-  const po = await app.inject({ method: "GET", url: "/api/obsluga/wzmianki",
-    headers: bogdan.naglowki });
-  assert.equal(po.json().nowe, 0);
-  assert.equal(po.json().wzmianki[0].odhaczona, true, "odhaczona zostaje na liście jako dowód");
-});
-
-test("wejście w rozmowę trzyma ją, ale nie zapisuje ani jednego wiersza", async () => {
-  /* Sedno decyzji właściciela: wejście przydziela rozmowę NA CZAS SIEDZENIA.
-     Cały uchwyt żyje w pamięci procesu (§6.3), więc mimo trasy `POST` do bazy
-     nie idzie nic — „zero zapisu przy patrzeniu" zostaje nienaruszone. */
-  const ala = login("biuro", "A. Lewandowska");
-  const przed = liczbaZdarzen();
-
-  let r = await app.inject({ method: "POST", url: `/api/conversations/${rozmowa}/presence`,
-    headers: ala.naglowki, payload: {} });
-  assert.equal(r.statusCode, 200, r.body);
-  assert.equal(r.json().trzyma.userId, ala.userId);
-
-  assert.equal(liczbaZdarzen(), przed, "wejście w rozmowę dopisało zdarzenie do dziennika");
-
-  /* Widać go w kolejce — inaczej kolega nie miałby skąd wiedzieć, że ktoś
-     już przy tym pytaniu siedzi. */
-  r = await app.inject({ method: "GET", url: "/api/obsluga/rozmowy", headers: ala.naglowki });
-  const wiersz = r.json().rozmowy.find((x: { id: number }) => x.id === rozmowa);
-  assert.equal(wiersz.oglada.name, "A. Lewandowska");
-
-  /* Wyjście puszcza uchwyt natychmiast, nie po czasie. */
-  r = await app.inject({ method: "POST", url: `/api/conversations/${rozmowa}/presence`,
-    headers: ala.naglowki, payload: { obecny: false } });
-  assert.equal(r.json().trzyma, null);
-});
-
 /* ── Strażnik adresów panelu ──────────────────────────────────────
    `TRASY()` wyżej pilnuje tras, które ISTNIEJĄ. Nie pilnuje tego, że panel
    woła te same adresy — i dokładnie tędy przeszło 404 komentarza: od 0.157.0
@@ -715,7 +628,7 @@ test("każdy adres wołany z panel/src/api/rozmowy.ts ma trasę na serwerze", as
 test("komentarz wewnętrzny ze skrzynki zapisuje się pod adresem, który panel woła", async () => {
   const b = await login("biuro", "Biuro");
   const r = await app.inject({ method: "POST", url: `/api/conversations/${rozmowa}/comments`,
-    headers: b.naglowki, payload: { body: "to ten sam klient co wczoraj", mentionedUserIds: [] } });
+    headers: b.naglowki, payload: { body: "to ten sam klient co wczoraj" } });
   assert.equal(r.statusCode, 200, r.body);
   /* Stary adres NIE istnieje — nikt nie ma „naprawić" tego dublując trasę. */
   assert.equal(app.hasRoute({ method: "POST", url: "/api/obsluga/rozmowy/1/komentarz" }), false);
@@ -736,25 +649,18 @@ test("trasy doboru zniknęły, a rozmowa nie niesie stanu doboru", async () => {
   assert.equal("dobor" in os.json<{ rozmowa: Record<string, unknown> }>().rozmowa, false);
 });
 
-/* ── Flagi jawnej zgody jadą CIAŁEM, więc trasa musi je wymienić ───
-   Blizna znaleziona przy rozpoznaniu do 0.224.0. `mimoObecnosci` istniał
-   w serwisie od 0.159.0 razem z testem, panel wysyłał go od 0.190.0 — a trasa
-   ani nie deklarowała pola w typie `Body`, ani nie podawała go niżej. Pole
-   nieopisane w `Body` znika po cichu: miękka blokada obecności zachowywała się
-   przez to jak twarda przez pełne TTL uchwytu.
-
-   Przeszło niezauważone, bo test serwisu woła `wyslijOdpowiedz()` z pominięciem
-   HTTP, a strażnik adresów niżej pilnuje ADRESÓW, nie pól ciała. Dlatego dowód
-   idzie tu przez ZACHOWANIE na trasie, tak samo jak przy odpowiedzi
-   w reklamacji (`routes/reklamacje.test.ts`).                               */
-test("trasa wysyłki PRZEKAZUJE „mimo to” — inaczej jawna zgoda nie działa", async () => {
-  _wyczyscObecnosc();
-  const ala = login("biuro", "A. Lewandowska");
-  const marek = login("biuro", "M. Wójcik");
-  /* Ala weszła pierwsza i siedzi przy pytaniu — uchwyt żyje w pamięci procesu,
-     nie w bazie, więc stawiamy go wprost. */
-  wejdzDoRozmowy(rozmowa, ala.userId, "A. Lewandowska");
-
+/* ── Flaga jawnej zgody jedzie CIAŁEM, więc trasa musi ją wymienić ───
+   Pole nieopisane w `Body` znika po cichu, a test serwisu woła
+   `wyslijOdpowiedz()` z pominięciem HTTP. Strażnik adresów pilnuje ADRESÓW,
+   nie pól ciała. Dlatego dowód idzie tu przez ZACHOWANIE na trasie, tak samo
+   jak przy odpowiedzi w reklamacji (`routes/reklamacje.test.ts`).          */
+test("trasa wysyłki PRZEKAZUJE „wyślij mimo to” — inaczej jawna zgoda nie działa", async () => {
+  const b = login("biuro", "Anna");
+  const konto = (db().prepare("SELECT channel_account_id k FROM conversation WHERE id=?")
+    .get(rozmowa) as { k: number }).k;
+  db().prepare(`INSERT INTO message(conversation_id,channel_account_id,external_message_id,
+    direction,body,sent_at) VALUES (?,?,'m-88904','incoming','Dopisek',?)`)
+    .run(rozmowa, konto, "2026-09-01T09:38:00.000Z");
   const wersja = Number((db().prepare("SELECT version FROM conversation WHERE id=?")
     .get(rozmowa) as { version: number }).version);
   const cialo = (extra: Record<string, unknown>) => ({
@@ -762,48 +668,18 @@ test("trasa wysyłki PRZEKAZUJE „mimo to” — inaczej jawna zgoda nie dział
   });
 
   const bez = await app.inject({ method: "POST", url: `/api/conversations/${rozmowa}/send`,
-    headers: marek.naglowki, payload: cialo({}) });
+    headers: b.naglowki, payload: cialo({}) });
   assert.equal(bez.statusCode, 409, bez.body);
-  /* Ładunek jedzie PŁASKO obok `error` — panel czyta z niego nazwisko. */
-  assert.equal(bez.json<{ trzymajacyName: string }>().trzymajacyName, "A. Lewandowska");
 
-  /* Z flagą bramka obecności ma przepuścić. Dalej zatrzyma żądanie brak konta
-     Allegro i to jest w porządku — pilnujemy tego, że zgoda dojechała. */
+  /* Z flagą kontrola świeżości ma przepuścić. Dalej zatrzyma żądanie brak
+     konta Allegro i to jest w porządku: pilnujemy tego, że zgoda dojechała. */
   const zFlaga = await app.inject({ method: "POST", url: `/api/conversations/${rozmowa}/send`,
-    headers: marek.naglowki, payload: cialo({ mimoObecnosci: true }) });
-  assert.doesNotMatch(String(zFlaga.json<{ error?: string }>().error ?? ""), /siedzi/,
+    headers: b.naglowki, payload: cialo({ mimoNowejWiadomosci: true }) });
+  assert.doesNotMatch(String(zFlaga.json<{ error?: string }>().error ?? ""), /dopisał/,
     "flaga z ciała musi dojechać do serwisu — inaczej jawna zgoda jest ścianą");
-
-  wyjdzZRozmowy(rozmowa, ala.userId);
 });
 
-test("moje sprawy: tożsamość z sesji, nie z zapytania — cudzej listy nie ma jak poprosić", async () => {
-  /* `?userId=` byłby monitoringiem pracowniczym pod inną nazwą: każdy z biura
-     mógłby przejrzeć listę pracy kolegi. Trasa bierze tożsamość z sesji
-     i parametru nie czyta wcale, więc podstawienie cudzego numeru nic nie robi. */
-  const ala = login("biuro", "A. Lewandowska");
-  const bob = login("biuro", "B. Nowak");
-  const d = db();
-  d.prepare("UPDATE conversation SET assigned_user_id=?, status='open' WHERE id=?")
-    .run(ala.userId, rozmowa);
-
-  const przed = liczbaZdarzen();
-  const moja = await app.inject({ method: "GET", url: "/api/obsluga/moje", headers: ala.naglowki });
-  assert.equal(moja.statusCode, 200, moja.body);
-  assert.equal(moja.json<{ sprawy: unknown[] }>().sprawy.length, 1);
-
-  const cudza = await app.inject({
-    method: "GET", url: `/api/obsluga/moje?userId=${ala.userId}`, headers: bob.naglowki,
-  });
-  assert.equal(cudza.statusCode, 200, cudza.body);
-  assert.deepEqual(cudza.json<{ sprawy: unknown[] }>().sprawy, [],
-    "parametr z cudzym numerem nie ma prawa niczego pokazać");
-  assert.equal(liczbaZdarzen(), przed, "odczyt listy pracy niczego nie mutuje");
-});
-
-test("sprawa klienta na „Moje” i w historii rozmowy: tylko prowadzącego, bez zapisu przy patrzeniu", async () => {
-  /* Bliźniak testu wyżej dla sprawy klienta. Scalenie stoi
-     w serwisie, ale tożsamość bierze TRASA — i tu się jej pilnuje. */
+test("sprawa klienta w historii rozmowy, bez zapisu przy patrzeniu", async () => {
   const ala = login("biuro", "A. Lewandowska");
   const bob = login("biuro", "B. Nowak");
   const d = db();
@@ -818,29 +694,11 @@ test("sprawa klienta na „Moje” i w historii rozmowy: tylko prowadzącego, be
 
   const przed = liczbaZdarzen();
   const zmiany = (d.prepare("SELECT total_changes() AS n").get() as { n: number }).n;
-  const moja = await app.inject({ method: "GET", url: "/api/obsluga/moje", headers: ala.naglowki });
-  assert.equal(moja.statusCode, 200, moja.body);
-  type Wiersz = { kolejka: string; id: number; czeka?: boolean; cel?: string };
-  const odpowiedz = moja.json<{ sprawy: Wiersz[]; lista: Wiersz[] }>();
-  const wiersz = odpowiedz.lista.find((s) => s.kolejka === "klient");
-  assert.equal(wiersz?.id, id);
-  assert.equal(wiersz?.czeka, true, "krok na pojutrze czeka");
-  assert.equal(wiersz?.cel, "/obsluga/klient/kupujacy44");
-  /* `sprawy` zostaje samymi kolejkami: karta panelu sprzed tego wydania
-     wywraca się na wierszu, którego rodzaju nie zna. */
-  assert.deepEqual(odpowiedz.sprawy.filter((s) => s.kolejka === "klient"), []);
-
-  const cudza = await app.inject({
-    method: "GET", url: `/api/obsluga/moje?userId=${ala.userId}`, headers: bob.naglowki,
-  });
-  assert.equal(cudza.statusCode, 200, cudza.body);
-  assert.deepEqual(cudza.json<{ sprawy: unknown[]; lista: unknown[] }>().lista, [],
-    "cudzej sprawy klienta nie ma jak poprosić");
-
   const h = await app.inject({ method: "GET", url: `/api/obsluga/rozmowy/${rozmowa}/klient`, headers: bob.naglowki });
   assert.equal(h.statusCode, 200, h.body);
-  assert.equal(h.json<{ sprawa: { id: number; krok: string } | null }>().sprawa?.krok, "dosłać nóż",
-    "z rozmowy widać sprawę klienta — wiązanie w drugą stronę");
+  const sprawa = h.json<{ sprawa: { id: number; krok: string } | null }>().sprawa;
+  assert.equal(sprawa?.id, id);
+  assert.equal(sprawa?.krok, "dosłać nóż", "z rozmowy widać sprawę klienta — wiązanie w drugą stronę");
   assert.equal(liczbaZdarzen(), przed);
   assert.equal((d.prepare("SELECT total_changes() AS n").get() as { n: number }).n, zmiany);
 });

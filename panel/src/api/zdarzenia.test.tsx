@@ -7,14 +7,8 @@ import type { Rozmowa } from "./typy";
 import zrodloSzyny from "../../../server/src/services/conversation-realtime.ts?raw";
 
 /* ── Szyna zdarzeń a kolejka ─────────────────────────────────────────────────
-   Zdarzenie OBECNOŚCI (wejście, wyjście, „pisze") zmienia w kolejce jedną
-   rzecz: znacznik „ktoś tu siedzi". `listaRozmow()` nie ma `LIMIT`-u (2688 kB
-   przy pięciu tysiącach rozmów), a „pisze" leci co 5 s — więc bez pobierania
-   listy.
-
-   Te testy pilnują obu połów umowy naraz: obecność NIE pobiera listy,
-   a znacznik i tak się zmienia. Sama pierwsza połowa dałaby się spełnić
-   przez skasowanie obsługi, a to jest regres, nie oszczędność.             */
+   Każde zdarzenie szyny odświeża kolejkę, a alarm „Klient dopisał" zapala
+   wyłącznie wiadomość klienta.                                             */
 
 const rozmowa = (n: Partial<Rozmowa> = {}): Rozmowa => ({
   id: 1, klient: "Kupujący 44300444", ostatniaWiadomosc: "Czy pasuje?",
@@ -22,15 +16,15 @@ const rozmowa = (n: Partial<Rozmowa> = {}): Rozmowa => ({
   nieprzeczytana: false, wlascicielId: null, wlasciciel: null, wersja: 1,
   status: "open", priorytet: "normalny", czekaOdMs: null, reklamacyjna: false, problemZakupu: null, nowychOdOdpowiedzi: 0,
   zadanieWToku: false, odlozoneDo: null, poTerminie: false, podziekowal: false,
-  kopilot: null, oglada: null, ...n,
+  kopilot: null, ...n,
 });
 
 /**
  * Szyna, która oddaje ramki DOPIERO na żądanie testu.
  *
- * Kolejność ma znaczenie: `setQueryData` na pustym cache'u nie ma czego łatać,
- * a w pracy lista jest wczytana na długo przed pierwszym zdarzeniem obecności.
- * Test wysyłający ramkę przed pierwszym pobraniem mierzyłby wyścig, nie regułę.
+ * Kolejność ma znaczenie: w pracy lista jest wczytana na długo przed pierwszym
+ * zdarzeniem. Test wysyłający ramkę przed pierwszym pobraniem mierzyłby
+ * wyścig, nie regułę.
  *
  * Odpowiedź jest RĘCZNA, nie `new Response(ReadableStream)`: w środowisku
  * testowym `Response.body.getReader()` bywa niedostępne, a wtedy `polacz()`
@@ -68,7 +62,7 @@ function stanowisko(lista: Rozmowa[]) {
       queryKey: klucze.rozmowy,
       queryFn: async () => { pobran.ile += 1; return { rozmowy: lista, stan: {} }; },
     });
-    return <span data-testid="oglada">{q.data?.rozmowy[0]?.oglada?.name ?? "nikt"}</span>;
+    return <span>{q.data?.rozmowy.length ?? 0}</span>;
   }
 
   const widok = render(<QueryClientProvider client={qc}><Ekran /></QueryClientProvider>);
@@ -85,57 +79,8 @@ function stanowisko(lista: Rozmowa[]) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Szyna zdarzeń a kolejka rozmów", () => {
-  it("obecność NIE ściąga listy rozmów", async () => {
-    const { pobran, widok, wyslij } = stanowisko([rozmowa()]);
-    await wyslij([{ id: 1, type: "presence", conversationId: 1,
-      data: { obecni: [{ userId: 9, name: "M. Wójcik", typing: true }] } }]);
-
-    await waitFor(() => expect(widok.getByTestId("oglada").textContent).toBe("M. Wójcik"));
-    /* Jedno pobranie to pierwsze wejście na ekran — zdarzenie nie dołożyło drugiego. */
-    expect(pobran.ile).toBe(1);
-  });
-
-  it("…ale znacznik obecności i tak się zmienia", async () => {
-    const { widok, wyslij } = stanowisko([rozmowa({ oglada: null })]);
-    await wyslij([{ id: 1, type: "presence", conversationId: 1,
-      data: { obecni: [{ userId: 9, name: "M. Wójcik", typing: false }] } }]);
-
-    await waitFor(() => expect(widok.getByTestId("oglada").textContent).toBe("M. Wójcik"));
-  });
-
-  it("wyjście ostatniego zdejmuje znacznik", async () => {
-    /* Pusta lista obecnych to `null`, nie „zostaw jak było" — inaczej znacznik
-       wisiałby po kimś, kto dawno wyszedł. */
-    const { widok, wyslij } = stanowisko([rozmowa({ oglada: { userId: 9, name: "M. Wójcik" } })]);
-    await wyslij([{ id: 1, type: "presence", conversationId: 1, data: { obecni: [] } }]);
-
-    await waitFor(() => expect(widok.getByTestId("oglada").textContent).toBe("nikt"));
-  });
-
-  it("trzyma PIERWSZY, który wszedł — porządek bierzemy z serwera", async () => {
-    /* `uchwyty()` na serwerze bierze najwcześniejsze wejście, a `przyRozmowie`
-       oddaje listę już posortowaną po czasie. Klient bierze pierwszy element
-       zamiast wyprowadzać tę regułę drugi raz. */
-    const { widok, wyslij } = stanowisko([rozmowa()]);
-    await wyslij([{ id: 1, type: "presence", conversationId: 1, data: { obecni: [
-      { userId: 9, name: "M. Wójcik", typing: false },
-      { userId: 4, name: "A. Lewandowska", typing: true },
-    ] } }]);
-
-    await waitFor(() => expect(widok.getByTestId("oglada").textContent).toBe("M. Wójcik"));
-  });
-
-  it("obecność przy INNEJ rozmowie nie rusza tego wiersza", async () => {
-    const { widok, wyslij } = stanowisko([rozmowa({ id: 1, oglada: null })]);
-    await wyslij([{ id: 1, type: "presence", conversationId: 77,
-      data: { obecni: [{ userId: 9, name: "M. Wójcik", typing: true }] } }]);
-
-    await waitFor(() => expect(widok.getByTestId("oglada").textContent).toBe("nikt"));
-  });
-
-  it("nowa wiadomość DALEJ ściąga listę — zmienia kolejność i treść wiersza", async () => {
-    /* Oszczędność dotyczy obecności, nie wszystkiego. Zdarzenia rzadkie mają
-       odświeżać natychmiast, bo od nich zależy, za co agent się bierze. */
+  it("nowa wiadomość ściąga listę — zmienia kolejność i treść wiersza", async () => {
+    /* Od zdarzenia zależy, za co agent się bierze, więc odświeża od razu. */
     const { pobran, wyslij } = stanowisko([rozmowa()]);
     await wyslij([{ id: 1, type: "message.created", conversationId: 1, data: { odKlienta: true } }]);
 

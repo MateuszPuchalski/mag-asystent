@@ -4,9 +4,9 @@ import type { Towar } from "../wyszukiwarka";
 import { Konflikt } from "../api/klient";
 import { naBase64 } from "../api/plik";
 import {
-  zglosCofnietaWysylke, useAgenci, useDodajKomentarz, useJa, useOdloz, usePrzygotujRozmowe,
-  useHistoriaKlienta, usePrzekaz, useRozmowa, useUstawReklamacyjna, useZakoncz, useOtworz,
-  usePisze, useRozmowy, useSynchronizuj, useUchwytRozmowy, useUstawPriorytet, useWskazOferte, useWyslij,
+  zglosCofnietaWysylke, useDodajKomentarz, useJa, useOdloz, usePrzygotujRozmowe,
+  useHistoriaKlienta, useRozmowa, useUstawReklamacyjna, useZakoncz, useOtworz,
+  useRozmowy, useSynchronizuj, useUstawPriorytet, useWskazOferte, useWyslij,
   useZapiszSzkic, useZdrowie, useZlecPomiar,
   useDodajZalacznik, useUsunZalacznik, useZalaczniki,
 } from "../api/rozmowy";
@@ -14,15 +14,13 @@ import { useSzynaZdarzen } from "../api/zdarzenia";
 import { Blad, SIATKA_SKRZYNKI } from "../ui";
 import { Kolejka } from "../skrzynka/Kolejka";
 import {
-  LIMIT_PYTANIA, useCopilot, useKlasyfikuj, usePoprawKlasyfikacje, useOcenSzkic, useUlozSzkic,
-  useWymianyCopilota, useZadajPytanie, zdjeciaPytania,
+  useCopilot, useKlasyfikuj, usePoprawKlasyfikacje, useOcenSzkic, useUlozSzkic,
 } from "../api/copilot";
 import { Rozmowa } from "../skrzynka/Rozmowa";
 import { Kontekst } from "../skrzynka/Kontekst";
-import { ostatniaKupujacego, szkicNaStartRozmowy } from "../skrzynka/SzkicCopilota";
-import { wersjaWPolu, wersjeSzkicu } from "../skrzynka/wersjeSzkicu";
+import { ostatniaKupujacego, szkicNaStartRozmowy, szkicNietkniety } from "../skrzynka/SzkicCopilota";
 import { AlarmSynchronizacji } from "../skrzynka/AlarmSynchronizacji";
-import type { SzczegolyKonfliktu, SzczegolyWysylki, ZdjeciePytania } from "../api/typy";
+import type { SzczegolyWysylki } from "../api/typy";
 import { DialogKonfliktu } from "../skrzynka/DialogKonfliktu";
 import { OKNO_COFNIECIA_MS, Odlozone, nastepnaRozmowa, type Odlozona } from "../skrzynka/Odlozone";
 import { Cofniecie, type DoCofniecia } from "../skrzynka/Cofniecie";
@@ -50,10 +48,8 @@ interface Wpis extends Odlozona {
    zdania, bo to one mówią agentowi, CO zastanie po powrocie do rozmowy. */
 function opisBledu(e: unknown): string {
   if (e instanceof Konflikt) {
-    const s = e.szczegoly as SzczegolyWysylki & SzczegolyKonfliktu;
+    const s = e.szczegoly as SzczegolyWysylki;
     if (s?.nowaWiadomosc !== undefined) return "klient dopisał w międzyczasie";
-    if (s?.trzymajacyName) return `przy rozmowie siedzi ${s.trzymajacyName}`;
-    if (s?.assignedUserId != null) return "rozmowę prowadzi ktoś inny";
   }
   return e instanceof Error ? e.message : String(e);
 }
@@ -79,15 +75,8 @@ export function Skrzynka() {
   const ulozSzkic = useUlozSzkic();
   const ocenSzkic = useOcenSzkic();
   const [bladSzkicu, setBladSzkicu] = useState("");
-  /* Dopytanie. Limit znaków stoi TU jako stała panelu, a serwer ma
-     swoją — ta jest po to, żeby przycisk gasł przed żądaniem, tamta po to,
-     żeby żądanie odpadło przed siecią. Dwie granice, jedna liczba. */
-  const wymiany = useWymianyCopilota(wybranaId ?? 0);
-  const zadajPytanie = useZadajPytanie();
-  const [bladPytania, setBladPytania] = useState<string | null>(null);
   const klasyfikuj = useKlasyfikuj();
   const poprawKategorie = usePoprawKlasyfikacje();
-  const przekaz = usePrzekaz();
   const oferta = useWskazOferte();
   const zdrowie = useZdrowie();
   const synchronizuj = useSynchronizuj();
@@ -97,7 +86,7 @@ export function Skrzynka() {
      dziesięciu sekundach wychodzi odpowiedź do POPRZEDNIEJ: „Wysyłam…" na
      przycisku, którego agent nie kliknął, i Ctrl+Enter połknięty bez słowa.
      Stan odłożonych niesie `odlozone` — tu liczy się tylko wysyłka tej
-     rozmowy, „mimo to". */
+     rozmowy po jawnej zgodzie z dialogu konfliktu. */
   const wyslijWTle = useWyslij();
   const zapisz = useZapiszSzkic();
   const zlec = useZlecPomiar();
@@ -111,16 +100,12 @@ export function Skrzynka() {
   const otworz = useOtworz();
   const odloz = useOdloz();
   const przygotuj = usePrzygotujRozmowe();
-  const agenci = useAgenci();
   const dodajKomentarz = useDodajKomentarz();
 
   const [szkic, setSzkic] = useState("");
   /* Czy pole trzyma szkic Copilota — nad polem stoi wtedy zdanie
      „Szkic Copilota w polu", a pod nim to, na czym szkic stoi. */
   const [zCopilota, setZCopilota] = useState(false);
-  /* Ostatnia wersja z dopytania i tekst pola sprzed niej. Pole podświetla
-     poprawkę, dopóki agent jej nie ruszy (`PoprawkaWPolu.tsx`). */
-  const [poprawka, setPoprawka] = useState<{ przed: string; po: string } | null>(null);
   /* Pasek „Cofnij" po czynności jednym kliknięciem — powód w `Cofniecie.tsx`. */
   const [doCofniecia, setDoCofniecia] = useState<DoCofniecia | null>(null);
   /* Szkice, które już raz weszły do pola: `rozmowa:czas szkicu`. Ref, nie
@@ -130,24 +115,17 @@ export function Skrzynka() {
      „klient bywa trudny" zostawałaby w szkicu po przełączeniu trybu i czekała
      na kliknięcie WYŚLIJ (§6.4). */
   const [komentarz, setKomentarz] = useState("");
-  const [wzmianki, setWzmianki] = useState<number[]>([]);
-  /* Licznik, nie flaga: każde „Poproś o przekazanie" ma przełączyć edytor
-     na notatkę, także drugie z rzędu. */
-  const [doNotatki, setDoNotatki] = useState(0);
   const [zrodlo, setZrodlo] = useState<number | null>(null);
   const [wskazowka, setWskazowka] = useState("");
   const [towar, setTowar] = useState<Towar | null>(null);
   const [nowa, setNowa] = useState(false);
   const [blad, setBlad] = useState("");
-  const [konflikt, setKonflikt] = useState<SzczegolyKonfliktu | null>(null);
-  const [bladKonfliktu, setBladKonfliktu] = useState("");
   const [bladOferty, setBladOferty] = useState("");
   const [bladSynchronizacji, setBladSynchronizacji] = useState("");
   const [konfliktWysylki, setKonfliktWysylki] = useState<SzczegolyWysylki | null>(null);
   const [bladWysylki, setBladWysylki] = useState("");
   const [bladZalacznika, setBladZalacznika] = useState("");
   const [bladStatusu, setBladStatusu] = useState("");
-  const [przyRozmowie, setPrzyRozmowie] = useState<string | null>(null);
 
   /* ── ODŁOŻONE WYSYŁKI I NASTĘPNA ROZMOWA ────────────────────────────────
      Patrz `skrzynka/Odlozone.tsx`. Kolejka podaje listę WIDOCZNYCH rozmów
@@ -158,16 +136,9 @@ export function Skrzynka() {
   const widoczne = useRef<number[]>([]);
   const przywroc = useRef<{ rozmowaId: number; body: string; blad?: unknown } | null>(null);
 
-  const { obecnosc } = useSzynaZdarzen(wybranaId, () => setNowa(true));
+  useSzynaZdarzen(wybranaId, () => setNowa(true));
   /* Licznik w tytule karty i powiadomienia systemowe — `skrzynka/Sygnaly.ts`. */
   const sygnaly = useSygnaly(lista.data?.rozmowy, (x) => nawiguj(`/obsluga/skrzynka/${x}`));
-  /* Samo wejście w pytanie trzyma je dla tego agenta — do wyjścia albo do
-     odpowiedzi, która przydziela je na stałe (decyzja właściciela). */
-  useUchwytRozmowy(wybranaId);
-  /* Znak „pisze" powstaje TU, przy polu tekstowym, a nie w hooku obecności:
-     obecność znaczy „mam to otwarte", pisanie znaczy „zaraz odpowiem". Zlanie
-     ich w jedno kazałoby ekranowi kłamać o drugim. */
-  const zglosPisanie = usePisze(wybranaId);
 
   /* Szkic wchodzi do pola przy zmianie ROZMOWY, nie przy każdym odczycie:
      nadpisywanie go w trakcie pisania kasowałoby pracę agenta. */
@@ -183,8 +154,6 @@ export function Skrzynka() {
        reguła „zero zapisu przy patrzeniu" dotyczy serwera. */
     const zapamietany = wybranaId === null ? null : pamietanySzkic(PAMIEC_ODPOWIEDZI, wybranaId);
     setKomentarz(wybranaId === null ? "" : pamietanySzkic(PAMIEC_NOTATKI, wybranaId) ?? "");
-    setWzmianki([]);
-    setPoprawka(null);
     /* SZKIC COPILOTA DO PUSTEGO POLA — reguła i jej granice przy
        `szkicNaStart`. To stan ekranu, nie zapis: otwarcie niczego nie mutuje.
        Klucz z czasu szkicu pamięta, że ten szkic już raz wszedł — agent, który
@@ -207,9 +176,9 @@ export function Skrzynka() {
       setZCopilota(false);
     }
     setZrodlo(null); setWskazowka(""); setTowar(null); setNowa(false); setBlad("");
-    setKonflikt(null); setBladKonfliktu(""); setBladOferty("");
-    setKonfliktWysylki(null); setBladWysylki(""); setBladStatusu(""); setPrzyRozmowie(null);
-    setBladSzkicu(""); setBladPytania(null);
+    setBladOferty("");
+    setKonfliktWysylki(null); setBladWysylki(""); setBladStatusu("");
+    setBladSzkicu("");
     /* Powrót po „Cofnij" albo po odmowie odłożonej wysyłki: treść wraca do
        pola, a konflikt — do swojego dialogu. Dopiero gdy rozmowa się wczytała,
        inaczej szkic z serwera nadpisałby przywróconą treść chwilę później. */
@@ -219,10 +188,8 @@ export function Skrzynka() {
       setSzkic(p.body);
       setZCopilota(false);
       if (p.blad instanceof Konflikt) {
-        const sz = p.blad.szczegoly as SzczegolyWysylki & SzczegolyKonfliktu;
+        const sz = p.blad.szczegoly as SzczegolyWysylki;
         if (sz?.nowaWiadomosc !== undefined) setKonfliktWysylki(sz);
-        else if (sz?.trzymajacyName) setPrzyRozmowie(sz.trzymajacyName);
-        else if (sz?.assignedUserId != null) setKonflikt(sz);
       }
     }
   }, [wybranaId, rozmowa.data?.rozmowa.id]);
@@ -410,30 +377,23 @@ export function Skrzynka() {
     if (nast !== null) nawiguj(`/obsluga/skrzynka/${nast}`);
   }
 
-  function wyslijOdpowiedz(mimoNowejWiadomosci = false, mimoObecnosci = false, zakonczPo = false) {
+  function wyslijOdpowiedz(mimoNowejWiadomosci = false, zakonczPo = false) {
     if (!rozmowa.data) return;
     /* ── KONFLIKT PRZY KLIKNIĘCIU, NIE DZIESIĘĆ SEKUND PÓŹNIEJ ─────────────
-       Dwie rzeczy, które zatrzymają wysyłkę na serwerze, ekran zna już teraz:
-       klient dopisał (szyna zdarzeń, `nowa`) i kolega trzyma rozmowę
-       (`oglada` w wierszu kolejki). Błąd z kolejki cofnięć przyszedłby, gdy
-       agent jest dwie rozmowy dalej, a powrót kosztuje wątek myślowy. Tu
-       pytamy od razu, tym samym paskiem i tym samym dialogiem. */
+       Dopisek klienta zatrzyma wysyłkę na serwerze, a ekran zna go już teraz
+       (szyna zdarzeń, `nowa`). Błąd z kolejki cofnięć przyszedłby, gdy agent
+       jest dwie rozmowy dalej, a powrót kosztuje wątek myślowy. */
     if (!mimoNowejWiadomosci && nowa) {
       setNowa(false);
       void rozmowa.refetch();
       setBlad("Klient dopisał wiadomość — przeczytaj ją; odpowiedź czeka w polu.");
       return;
     }
-    const trzyma = lista.data?.rozmowy.find((r) => r.id === rozmowa.data?.rozmowa.id)?.oglada ?? null;
-    if (!mimoObecnosci && trzyma && trzyma.userId !== (ja.data?.user.userId ?? null)) {
-      setPrzyRozmowie(trzyma.name);
-      return;
-    }
     /* Zwykłe „Wyślij" idzie przez dziesięć sekund na cofnięcie i od razu
        prowadzi do następnej rozmowy. Wysyłka PO JAWNEJ ZGODZIE z dialogu
-       konfliktu („odpowiedz mimo to") idzie wprost: agent właśnie tę decyzję
+       konfliktu („wyślij mimo to") idzie wprost: agent właśnie tę decyzję
        podjął przy tej rozmowie i czeka na jej wynik tutaj. */
-    if (!mimoNowejWiadomosci && !mimoObecnosci) {
+    if (!mimoNowejWiadomosci) {
       const w: Wpis = {
         klucz: Date.now() + Math.random(), rozmowaId: rozmowa.data.rozmowa.id,
         klient: rozmowa.data.rozmowa.klient, body: szkic,
@@ -455,11 +415,10 @@ export function Skrzynka() {
     wyslij.mutate({
       id: rozmowa.data.rozmowa.id, body: szkic,
       expectedVersion: rozmowa.data.rozmowa.wersja,
-      expectedLastMessageId: ostatniaKlienta, mimoNowejWiadomosci, mimoObecnosci, zakoncz: zakonczPo,
+      expectedLastMessageId: ostatniaKlienta, mimoNowejWiadomosci, zakoncz: zakonczPo,
     }, {
       onSuccess: (w) => {
         setKonfliktWysylki(null);
-        setPrzyRozmowie(null);
         if (w.status === "sent") ustawSzkic("");
         else setBlad("Wysyłka nie dała jednoznacznej odpowiedzi — zsynchronizuj wątek.");
       },
@@ -468,18 +427,6 @@ export function Skrzynka() {
            postawić dialog i poprosić o jawną zgodę. */
         if (e instanceof Konflikt && (e.szczegoly as SzczegolyWysylki).nowaWiadomosc !== undefined) {
           setKonfliktWysylki(e.szczegoly as SzczegolyWysylki);
-        /* Drugi rodzaj konfliktu: przy rozmowie siedzi kto inny. Pytanie do
-           agenta jest inne niż przy dopisku klienta, więc i pasek jest inny —
-           a zgoda musi być jawna, tak samo jak tam. */
-        } else if (e instanceof Konflikt && (e.szczegoly as SzczegolyWysylki).trzymajacyName) {
-          setPrzyRozmowie((e.szczegoly as SzczegolyWysylki).trzymajacyName ?? "");
-        /* Trzeci rodzaj: rozmowę prowadzi KTO INNY na stałe. To jedyne
-           wejście do dialogu przekazania. Jedno zdanie w pasku byłoby tu
-           stratą: agent musi zobaczyć, KTO prowadzi i mieć drogę poproszenia
-           go o przekazanie. */
-        } else if (e instanceof Konflikt
-          && (e.szczegoly as SzczegolyKonfliktu).assignedUserId != null) {
-          setKonflikt(e.szczegoly as SzczegolyKonfliktu);
         } else if (konfliktWysylki) setBladWysylki((e as Error).message);
         else zglos(e);
       },
@@ -504,41 +451,11 @@ export function Skrzynka() {
     ocenSzkic.mutate({ rozmowaId: rozmowa.data.rozmowa.id, ocena: "odrzucony" });
     /* Odrzucony szkic schodzi też z pola — ale tylko NIETKNIĘTY. Tekst, który
        agent zaczął poprawiać, jest już jego pracą i odrzucenie propozycji
-       nie ma prawa go skasować. Nietknięta jest każda wersja Copilota, także
-       poprawka z dopytania: odrzuca się szkic razem z jego historią. */
-    if (zCopilota && wersjaWPolu(wersjeSzkicu(rozmowa.data.szkicCopilota, wymiany.data ?? []), szkic)) {
+       nie ma prawa go skasować. */
+    if (zCopilota && szkicNietkniety(rozmowa.data.szkicCopilota, szkic)) {
       ustawSzkic("");
     }
     setZCopilota(false);
-  }
-
-  /* ── WERSJA COPILOTA DO POLA, Z COFNIĘCIEM ──────────────────────────────
-     Poprawka z dopytania wchodzi do pola sama, bo agent właśnie o nią
-     poprosił. Ten sam kształt co „Wstaw do odpowiedzi” przy szkicu: stan
-     ekranu, nie zapis. Pasek „Cofnij” oddaje tekst sprzed wstawienia.
-
-     Cofnięcie działa tylko w tej samej rozmowie i przy nietkniętym polu.
-     W innej rozmowie wpisałoby stary tekst w cudzy wątek, a po dalszym
-     pisaniu skasowałoby to, co agent dopisał. `id` przychodzi z chwili
-     kliknięcia, bo odpowiedź modelu wraca po kilku sekundach. */
-  const zCopilotaTeraz = useRef(zCopilota);
-  zCopilotaTeraz.current = zCopilota;
-  function wstawWersje(tresc: string, id: number, opis: string) {
-    const poprzedni = szkicTeraz.current;
-    const poprzedniZCopilota = zCopilotaTeraz.current;
-    const ustaw = (v: string) => { setSzkic(v); zapamietajSzkic(PAMIEC_ODPOWIEDZI, id, v); };
-    ustaw(tresc);
-    setZCopilota(true);
-    /* Ta sama podstawa dla wstawienia samego i z przycisku wersji: tekst,
-       który agent miał w polu chwilę wcześniej. Różnica mówi wtedy, co
-       zmieniło się w JEGO polu, a nie względem tekstu wysłanego do modelu. */
-    setPoprawka({ przed: poprzedni, po: tresc });
-    setDoCofniecia({ klucz: Date.now(), opis, cofnij: () => {
-      if (wybranaIdTeraz.current !== id || szkicTeraz.current !== tresc) return;
-      ustaw(poprzedni);
-      setZCopilota(poprzedniZCopilota);
-      setPoprawka(null);
-    } });
   }
 
   /* ── E I R PRZY KARCIE SZKICU ───────────────────────────────────────────
@@ -554,9 +471,7 @@ export function Skrzynka() {
      (`Edytor`, `zamkniete`), więc E i R milkną tym samym warunkiem. */
   const kartaWidoczna = Boolean(rozmowa.data?.szkicCopilota && rozmowa.data.szkicCopilota.ocena === null)
     && !(zCopilota && szkic !== "")
-    && !rozmowa.data?.rozmowa.problemZakupu?.zamkniety
-    && !(rozmowa.data?.rozmowa.wlascicielId != null
-      && rozmowa.data.rozmowa.wlascicielId !== (ja.data?.user.userId ?? null));
+    && !rozmowa.data?.rozmowa.problemZakupu?.zamkniety;
   const skrot = useRef({ popraw: poprawSzkicem, odrzuc: odrzucSzkic, widoczna: kartaWidoczna });
   skrot.current = { popraw: poprawSzkicem, odrzuc: odrzucSzkic, widoczna: kartaWidoczna };
   useEffect(() => {
@@ -603,7 +518,6 @@ export function Skrzynka() {
     });
   }
 
-  const jestemAdminem = ja.data?.user.role === "admin";
   const alarm = Boolean(zdrowie.data?.allegroInbox.alarm);
 
   /* Ekran trzyma się okna, a przewijają się kolumny — ten sam nawyk
@@ -650,25 +564,11 @@ export function Skrzynka() {
       onWybierz={(x) => nawiguj(`/obsluga/skrzynka/${x}`)} />
 
     <div className="flex min-h-0 flex-col gap-4">
-    {/* Uchwyt kolegi zatrzymuje wysyłkę, ale nigdy po cichu: zgoda jest jawna,
-        tak samo jak przy dopisku klienta. */}
-    {przyRozmowie && <div className="card flex shrink-0 flex-wrap items-center gap-3 border-violet-300 bg-violet-50 p-3 text-sm">
-      <span><b>{przyRozmowie}</b> siedzi teraz przy tej rozmowie.</span>
-      <span className="text-slate-600">Dwie odpowiedzi na jedno pytanie to dwie różne prawdy u klienta.</span>
-      <div className="ml-auto flex gap-2">
-        <button type="button" className="btn-secondary text-sm"
-          onClick={() => setPrzyRozmowie(null)}>Zostaw koledze</button>
-        <button type="button" className="btn-primary text-sm" disabled={wyslij.isPending}
-          onClick={() => wyslijOdpowiedz(false, true)}>Odpowiedz mimo to</button>
-      </div>
-    </div>}
-
     <Rozmowa
       dane={rozmowa.data}
       historiaKlienta={historiaKlienta.data}
       laduje={wybranaId !== null && rozmowa.isLoading}
       mojeId={ja.data?.user.userId ?? null}
-      obecni={obecnosc}
       nowaWiadomosc={nowa}
       szkic={szkic}
       zapisuje={zapisz.isPending}
@@ -680,19 +580,13 @@ export function Skrzynka() {
       onPoprawKategorie={(kategoria) => rozmowa.data && poprawKategorie.mutate(
         { rozmowaId: rozmowa.data.rozmowa.id, kategoria })}
       komentarz={komentarz}
-      onKomentarz={(v) => { ustawKomentarz(v); zglosPisanie(); }}
-      doNotatki={doNotatki}
+      onKomentarz={ustawKomentarz}
       komentuje={dodajKomentarz.isPending}
       /* Komentowanie NIE wymaga prowadzenia rozmowy: notatka zespołu to nie
          odpowiedź do klienta. */
       onDodajKomentarz={() => rozmowa.data && dodajKomentarz.mutate(
-        { rozmowaId: rozmowa.data.rozmowa.id, body: komentarz, mentionedUserIds: wzmianki },
-        { onSuccess: () => { oznaczDzialanie(); ustawKomentarz(""); setWzmianki([]); } })}
-      agenci={(agenci.data?.users ?? [])
-        .filter((u) => u.userId !== ja.data?.user.userId)
-        .map((u) => ({ userId: u.userId, name: u.name }))}
-      wzmianki={wzmianki}
-      onWzmianki={setWzmianki}
+        { rozmowaId: rozmowa.data.rozmowa.id, body: komentarz },
+        { onSuccess: () => { oznaczDzialanie(); ustawKomentarz(""); } })}
       copilot={{
         stan: copilot.data,
         szkic: rozmowa.data?.szkicCopilota ?? null,
@@ -707,10 +601,9 @@ export function Skrzynka() {
         blad: bladSzkicu,
         maSzkicAgenta: szkic.trim() !== "",
         wPolu: zCopilota,
-        poprawka,
-        /* Cudza rozmowa = cudzy szkic: ten sam warunek, którym edytor blokuje pole. */
-        wylaczony: rozmowa.data?.rozmowa.wlascicielId != null
-          && rozmowa.data.rozmowa.wlascicielId !== (ja.data?.user.userId ?? null),
+        /* Każdy agent może odpowiedzieć w każdej rozmowie, więc szkic nie jest
+           niczyj na wyłączność. */
+        wylaczony: false,
         /* ZAMÓWIONY SZKIC WCHODZI DO PUSTEGO POLA. Reguła „nic nie wchodzi
            do pola, gdy agent patrzy" chroni przed szkicem z TŁA. Ten agent
            właśnie kliknął „Ułóż odpowiedź" i czekał — kazać mu jeszcze
@@ -738,47 +631,6 @@ export function Skrzynka() {
            liczy już wysyłka (`szkic_los`), nie to kliknięcie. */
         onPopraw: poprawSzkicem,
         onOdrzuc: odrzucSzkic,
-        /* ── DOPYTANIE: POLECENIE POPRAWIA TEKST Z POLA ─────────────────────
-           Do modelu idzie pole w chwili kliknięcia, z ręcznymi zmianami
-           agenta. Nowa wersja wchodzi do pola tylko wtedy, gdy agent jest
-           w tej samej rozmowie i nie pisał w trakcie. Pisanie w trakcie to
-           nowsza decyzja niż polecenie sprzed kilku sekund, więc pole
-           zostaje, a wersja czeka w wymianie z „Wstaw do odpowiedzi”. */
-        dopytanie: {
-          wymiany: wymiany.data ?? [],
-          blad: bladPytania,
-          /* Ta sama zasada co przy „Ułóż”: pytanie dotyczy jednej rozmowy. */
-          pracuje: zadajPytanie.isPending && zadajPytanie.variables?.rozmowaId === rozmowa.data?.rozmowa.id,
-          limitZnakow: LIMIT_PYTANIA,
-          pole: szkic,
-          onWstaw: (t: string) => {
-            if (rozmowa.data) wstawWersje(t, rozmowa.data.rozmowa.id, "Wstawiono wersję Copilota");
-          },
-          onPytaj: (pytanie: string, pliki: File[]) => {
-            if (!rozmowa.data) return;
-            const id = rozmowa.data.rozmowa.id;
-            const wyslany = szkicTeraz.current;
-            const zadaj = (zdjecia?: ZdjeciePytania[]) =>
-            zadajPytanie.mutate({ rozmowaId: id, pytanie, szkic: wyslany, zdjecia }, {
-              onError: (e) => { if (wybranaIdTeraz.current === id) setBladPytania((e as Error).message); },
-              onSuccess: (r) => {
-                if (wybranaIdTeraz.current === id) setBladPytania(null);
-                const po = r.wymiana.szkicPo;
-                if (po && wybranaIdTeraz.current === id && szkicTeraz.current === wyslany) {
-                  wstawWersje(po, id, "Copilot poprawił szkic");
-                }
-              },
-            });
-            /* Zdjęcia czytamy TU, jak załączniki: katalog `skrzynka/` jest
-               czysty, a base64 to sprawa klienta HTTP. Bez zdjęć ciało jest
-               takie jak dotąd, bo `undefined` nie trafia do JSON-a. */
-            if (!pliki.length) { zadaj(); return; }
-            void zdjeciaPytania(pliki).then(zadaj,
-              (e) => {
-                if (wybranaIdTeraz.current === id) setBladPytania(`Nie udało się odczytać zdjęcia: ${(e as Error).message}`);
-              });
-          },
-        },
       }}
       zalaczniki={zalaczniki.data?.zalaczniki ?? []}
       dodajeZalacznik={dodajZalacznik.isPending}
@@ -797,9 +649,8 @@ export function Skrzynka() {
       onUsunZalacznik={(id) => wybranaId && usunZalacznik.mutate(
         { id: wybranaId, zalacznikId: id },
         { onError: (e) => setBladZalacznika(e instanceof Error ? e.message : String(e)) })}
-      /* Zmiana od agenta zdejmuje podświetlenie poprawki na stałe: tekst jest
-         już jego, także gdy wpisze z powrotem to samo słowo. */
-      onSzkic={(v) => { ustawSzkic(v); setPoprawka(null); if (v === "") setZCopilota(false); zglosPisanie(); }}
+      /* Puste pole nie trzyma już szkicu Copilota. */
+      onSzkic={(v) => { ustawSzkic(v); if (v === "") setZCopilota(false); }}
       onZapiszSzkic={() => {
         if (!rozmowa.data) return;
         const ostatnia = [...rozmowa.data.os].reverse().find((w) => w.messageId)?.messageId ?? null;
@@ -820,32 +671,8 @@ export function Skrzynka() {
           instrukcja: wskazowka, twId: towar ? towar.id : null,
         }, { onError: zglos, onSuccess: () => { setZrodlo(null); setWskazowka(""); setTowar(null); } });
       }}
-      konflikt={konflikt}
-      mozeWymusic={jestemAdminem}
-      wymusza={przekaz.isPending}
-      bladKonfliktu={bladKonfliktu}
       zapisujeOferte={oferta.isPending}
       bladOferty={bladOferty}
-      onZamknijKonflikt={() => setKonflikt(null)}
-      onPoprosOPrzekazanie={() => {
-        /* Prośba o przekazanie to komentarz wewnętrzny, nie osobny mechanizm:
-           właściciel czyta go w rozmowie, przy której siedzi. */
-        /* Prośba idzie do notatki, nie do pola odpowiedzi do klienta, a
-           edytor przełącza się na nią, żeby agent widział, gdzie pisze. */
-        if (!rozmowa.data) return;
-        ustawKomentarz(`@${konflikt?.assignedUserName ?? ""} — przejmiesz tę rozmowę?`);
-        setDoNotatki((n) => n + 1);
-        setKonflikt(null);
-      }}
-      onWymus={(powod) => {
-        if (!rozmowa.data) return;
-        setBladKonfliktu("");
-        przekaz.mutate({
-          id: rozmowa.data.rozmowa.id, doUserId: ja.data?.user.userId ?? null,
-          powod, expectedVersion: konflikt?.version ?? rozmowa.data.rozmowa.wersja,
-        }, { onSuccess: () => setKonflikt(null),
-             onError: (e) => setBladKonfliktu((e as Error).message) });
-      }}
       onWskazOferte={(ofertaId) => {
         if (!rozmowa.data) return;
         setBladOferty("");
@@ -899,7 +726,7 @@ export function Skrzynka() {
         otworz.mutate({ id: rozmowa.data.rozmowa.id },
           { onError: (e) => setBladStatusu((e as Error).message) });
       }}
-      onWyslijIZakoncz={() => wyslijOdpowiedz(false, false, true)}
+      onWyslijIZakoncz={() => wyslijOdpowiedz(false, true)}
       onOdloz={odlozDo}
       onWrocZOdlozenia={() => rozmowa.data && odloz.mutate({ id: rozmowa.data.rozmowa.id, doKiedy: null },
         { onError: (e) => setBladStatusu((e as Error).message) })}

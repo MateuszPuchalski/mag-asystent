@@ -13,7 +13,6 @@ import {
 } from "../services/klasyfikacja-slownik.js";
 import type { NadawcaSzkicu, OdpowiedzSzkicu } from "../services/copilot-szkic.js";
 import type { Tokeny } from "../services/copilot-koszt.js";
-import type { NadawcaPytania, OdpowiedzNaPytanie } from "../services/copilot-pytania.js";
 import type { NadawcaOceny, OdpowiedzSedziego } from "../services/copilot-sedzia.js";
 import { FAKTY_OCENY, OKAZJE_OCENY, TONY_OCENY } from "../services/copilot-sedzia.js";
 import type { AutoParseableOutputFormat } from "@anthropic-ai/sdk/lib/parser";
@@ -266,9 +265,7 @@ const Szkic = z.object({
 /* Szkic na kliknięcie i z taktu mówi dodatkowo, CZEGO POTRZEBUJE, żeby być
    pewnym odpowiedzi. Właściciel: „niech agent też pisze, czego potrzebuje do
    bycia pewnym odpowiedzi”. Osobno od `zastrzezenia`: tamte mówią, czego
-   zabrakło, a ta lista mówi, co by lukę zamknęło i kto to ma. Poprawka
-   z dopytania ma to samo pole, bo czyta tę samą instrukcję, ale ekran go
-   nie pokazuje: tam agent sam rozmawia z modelem. */
+   zabrakło, a ta lista mówi, co by lukę zamknęło i kto to ma. */
 const SzkicZPotrzebami = Szkic.extend({ potrzebne: z.array(z.string()) });
 
 /* Instrukcja stoi PIERWSZA i jest STAŁA — na tym stoi cache (patrz wyżej).
@@ -371,8 +368,8 @@ const SzkicZPotrzebami = Szkic.extend({ potrzebne: z.array(z.string()) });
    Allegro. Etykietę stawia `zamaskujWatekZeSladem`, regułę — `glos-allegro.ts`.
 
    ── AKAPIT NARZĘDZIA ───────────────────────────────────────────────────────
-   Decyzja właściciela z 19 października 2026: szkic sięga do bazy jak
-   dopytanie. Klient pyta o towar spoza faktów, a szkic bez narzędzi
+   Decyzja właściciela z 19 października 2026: szkic sięga do bazy.
+   Klient pyta o towar spoza faktów, a szkic bez narzędzi
    odpowiadał z wiedzy modelu, choć odpowiedź leżała w kartotece obok.
    Numer N# ma ten sam kształt co F#, bo serwis sprawdza go tymi samymi
    sitami: odwołanie spoza wyników wywraca szkic. „Nie ma w bazie" to brak
@@ -598,7 +595,7 @@ export const INSTRUKCJA_SZKICU = [
  */
 export const PROMPT_SZKICU = "s3";
 
-/* Ile rund narzędzi na jeden szkic. Mniej niż przy dopytaniu, bo szkic
+/* Ile rund narzędzi na jeden szkic. Niewiele, bo szkic
    ma już fakty, a sięga po bazę tylko o towar spoza nich: znajdź symbol,
    otwórz kartę albo oferty. Szkic układa też takt, więc każda runda to
    pełne żądanie płacone bez kliknięcia człowieka. */
@@ -806,163 +803,6 @@ export const nadawcaOcenySzkicuZ = (wariant: { model?: string } = {}): NadawcaOc
   }
 };
 
-/* ── Dopytanie Copilota ──────────────────────────────────────────────────────
-   Jedno wywołanie, dwa teksty. `odpowiedz` jest dla AGENTA, nie dla klienta,
-   i instrukcja mówi to w pierwszym zdaniu. Cała reszta z niej wynika: bez
-   form grzecznościowych, bez zakazu półpauzy, bez limitu znaków wiadomości,
-   za to z prawem powiedzenia wprost „fakty tego nie rozstrzygają". Ta notka
-   NIE przechodzi przez sita szkicu i to jest zamierzone (patrz nagłówek
-   `services/copilot-pytania.ts`): model wolno tu nazwać numer, którego nie
-   mamy w kartotece, bo właśnie po to agent pyta.
-
-   `szkic` to cała nowa wersja tekstu z pola, gdy agent prosi o zmianę. Ten
-   tekst idzie do klienta, więc serwis przepuszcza go przez wszystkie sita
-   szkicu. Kształt jest ten sam co przy szkicu na kliknięcie, bo te same sita
-   czytają te same pola. `nullable`, bo czyste pytanie wersji nie ma, a wyjście
-   strukturalne wymaga wszystkich kluczy.                                    */
-
-const OdpowiedzPytania = z.object({
-  odpowiedz: z.string(),
-  twierdzenia: z.array(Twierdzenie),
-  /* Ten sam kształt co szkic, bo dopytanie czyta tę samą instrukcję szkicu. */
-  szkic: SzkicZPotrzebami.nullable(),
-});
-
-/* ── POWODY REGUŁ POPRAWIANIA ────────────────────────────────────────────────
-   Decyzja właściciela: dopytanie ma POPRAWIAĆ szkic, a nie mówić, co poprawić.
-   Model przepisuje szkic sam, bo rada „zamień to na tamto" każe agentowi
-   przepisywać ręcznie tekst, który model umie napisać. Rozpoznanie pytania
-   i polecenia zostaje przy modelu, bo agent pisze jedno pole i nie ma
-   wybierać trybu.
-
-   Reguła 6, „resztę słowo w słowo": tekst w polu niesie ręczne zmiany agenta
-   i są one celowe. Panel pokazuje różnicę między wersjami, a przepisany przy
-   okazji akapit zasłoniłby w niej jedyną zmianę, o którą agent prosił.
-
-   Reguła 7: łamanie formy w nietkniętym tekście należy do agenta. Poprawione
-   po cichu poszerzałoby różnicę i nadpisywało jego decyzję, więc model tylko
-   o nim mówi.
-
-   Reguła 8: znaczniki to zamaskowane dane klienta z pola. Serwis podmienia
-   z powrotem wyłącznie te, które sam wydał, a znacznik spoza listy odrzuca
-   całą wersję, bo jego wartości model nie widział.
-
-   Reguła 9: zmiana, której nie dźwigają fakty ani narzędzia, wywróciłaby się
-   na sitach. Szkic bez zmian z jednym zdaniem „czego brakuje" jest wart
-   więcej niż wersja odrzucona po zapłaconym wywołaniu.
-
-   Reguła 10: sita czytają deklaracje numerów z `szkic.twierdzenia`, a panel
-   pokazuje je obok wersji. Twierdzenia notki wylądowałyby przy pytaniu,
-   nie przy tekście dla klienta.
-
-   Zakaz półpauzy dotyczy tekstu dla klienta i stoi w instrukcji szkicu.
-   Zdania tej instrukcji też go nie mają, bo model czyta rejestr instrukcji
-   jako wzorzec (patrz uwaga przy `INSTRUKCJA_SZKICU`).
-
-   Akapit o ZDJĘCIACH OD AGENTA: agent dołącza do pytania własne obrazy,
-   numerowane po zdjęciach rozmowy. Instrukcja szkicu (wchodzi bajt w bajt)
-   zna tylko zdjęcia od klienta, więc bez tego akapitu model pisałby
-   klientowi „na przesłanym zdjęciu widać”, gdy zdjęcie zrobił agent.
-   Zdanie o poprzednich dopytaniach stoi, bo historia niesie sam tekst,
-   a w nim stare numery: Z9 sprzed trzech pytań nie jest obrazem w tym
-   żądaniu, a sita odrzucą wersję, która się na niego powoła.            */
-const INSTRUKCJA_PYTANIA = [
-  "Odpowiadasz AGENTOWI biura obsługi, nie klientowi. Agent pracuje nad szkicem",
-  "odpowiedzi dla klienta i albo o coś pyta, albo prosi o zmianę tego szkicu.",
-  "",
-  "Pole `odpowiedz` czyta tylko agent. Z tego wynika jego forma: bez zwrotów",
-  "grzecznościowych, bez wstępu, bez podsumowania na koniec. Jedno konkretne",
-  "zdanie bije akapit ogólników. Agent zna towar i skróty branżowe, więc nie",
-  "tłumacz podstaw.",
-  "",
-  "Dostajesz FAKTY z naszej bazy, ROZMOWĘ Z KLIENTEM, czasem ZDJĘCIA od klienta",
-  "albo od agenta, SZKIC W POLU AGENTA (tekst, który agent ma teraz w polu",
-  "odpowiedzi, razem z jego własnymi zmianami), poprzednie dopytania i PYTANIE",
-  "AGENTA.",
-  "",
-  "ZDJĘCIA OD AGENTA. Spis zdjęć mówi przy numerze „od agenta”. Agent dołączył",
-  "je do tego pytania, klient ich nie przysłał. Cytujesz je numerem jak każde",
-  "zdjęcie, ale w szkicu nie pisz, że przysłał je klient. Zdjęcia z poprzednich",
-  "dopytań nie wracają: cytuj tylko numery, które stoją w spisie teraz.",
-  "",
-  "PYTANIE CZY POLECENIE. Sam rozpoznaj, czego agent chce.",
-  "- Gdy agent prosi o zmianę szkicu (dodaj, zamień, usuń, skróć, przeredaguj),",
-  "  wpisz do `szkic` CAŁĄ nową wersję. W `odpowiedz` napisz jednym lub dwoma",
-  "  zdaniami, co zmieniłeś, a po nich uwagi, jeśli są.",
-  "- Gdy agent tylko pyta, `szkic` = null, a odpowiedź idzie do `odpowiedz`.",
-  "",
-  "ZASADY:",
-  "1. ODPOWIEDZ NA ZADANE PYTANIE. Agent pyta o jedną rzecz i chce jednej",
-  "   odpowiedzi. Nie streszczaj przy okazji całej sprawy.",
-  "2. „FAKTY TEGO NIE ROZSTRZYGAJĄ” JEST PEŁNOPRAWNĄ ODPOWIEDZIĄ i często",
-  "   najcenniejszą. Powiedz to wprost i dopowiedz, CO by to rozstrzygnęło:",
-  "   pomiar, zdjęcie tabliczki, numer z części, pytanie do klienta.",
-  "3. KAŻDE TWIERDZENIE TECHNICZNE Z `odpowiedz` WPISZ DO `twierdzenia` ze",
-  "   źródłem, tak samo jak przy szkicu. `fakty` to nasza baza, `oferta` to opis",
-  "   naszej aukcji, `zdjecie` to zdjęcie ze spisu (od klienta albo od agenta),",
-  "   `model` to Twoja własna wiedza. Pewność przyznaje serwer, więc nie zawyżaj",
-  "   jej dla efektu.",
-  "4. W `odpowiedz` WOLNO CI NAZWAĆ NUMER, KTÓREGO NIE MA W FAKTACH. Agent pyta",
-  "   właśnie o takie rzeczy. Podpisz go źródłem `model` i powiedz, że u nas",
-  "   tego nie ma. W `szkic` obowiązuje reguła 2 szkicu.",
-  "5. Gdy pytanie dotyczy zdjęcia, opisuj TO, CO WIDAĆ, i cytuj numer zdjęcia.",
-  "   Nieczytelnego nie zgaduj.",
-  "",
-  "POPRAWIANIE SZKICU:",
-  "6. ZMIENIAJ WYŁĄCZNIE TO, O CO PROSI AGENT. Resztę przepisz słowo w słowo,",
-  "   z tymi samymi akapitami.",
-  "7. Reguły szkicu (niżej) obowiązują w tym, co dopisujesz albo zmieniasz.",
-  "   Gdy nietknięty tekst agenta łamie regułę formy, powiedz o tym",
-  "   w `odpowiedz` i nie przepisuj go.",
-  "8. Znaczniki w rodzaju [telefon 1], [adres 1] i [login] przepisz bez zmian",
-  "   i nie dodawaj nowych.",
-  "9. Gdy fakty ani narzędzia nie dźwigają zmiany, daj `szkic` = null",
-  "   i powiedz w `odpowiedz`, czego brakuje.",
-  "10. Przy nowej wersji jej twierdzenia idą do `szkic.twierdzenia`, a zewnętrzne",
-  "   `twierdzenia` zostaw puste.",
-  "",
-  "NARZĘDZIA. Masz narzędzia, które czytają naszą bazę: kartotekę i treść",
-  "naszych ofert. Gdy FAKTY nie rozstrzygają pytania, sprawdź w bazie, zanim",
-  "odpowiesz z własnej wiedzy.",
-  "- Wynik narzędzia zaczyna się od numeru w nawiasie, np. [N2]. To baza sklepu:",
-  "  źródło `fakty`, a numer N2 wpisz do `odwolanie`.",
-  "- Wynik „nie ma w bazie” znaczy „nie wiemy”, a nie „nie pasuje”.",
-  "",
-  "Pola odpowiedzi: `odpowiedz` (odpowiedź albo notka dla agenta), `twierdzenia`",
-  "(skąd wiesz to, co piszesz w `odpowiedz`) i `szkic` (cała nowa wersja",
-  "szkicu albo null).",
-].join("\n");
-
-/* Instrukcja szkicu wchodzi BAJT W BAJT, bez przeróbek pod dopytanie. Reguły
-   tekstu dla klienta stoją wtedy w jednym miejscu i poprawka szkicu dostaje
-   je razem z każdą przyszłą zmianą. Akapit łączący mówi tylko, gdzie
-   obowiązują i że opis pól na jej końcu dotyczy obiektu `szkic`.
-
-   Całość jest STAŁA, jak każda instrukcja tu: prefiks stały to cache. */
-export const INSTRUKCJA_DOPYTANIA = [
-  INSTRUKCJA_PYTANIA,
-  "",
-  "REGUŁY SZKICU. Niżej stoi instrukcja, według której powstaje szkic. Obowiązuje",
-  "w obiekcie `szkic`, w tym, co dopisujesz albo zmieniasz. Jej ROZMOWA to sekcja",
-  "ROZMOWA Z KLIENTEM, a opis pól na jej końcu dotyczy pól obiektu `szkic`.",
-  "W `szkic.tresc` stoi cała nowa wersja tekstu z pola.",
-  "",
-  INSTRUKCJA_SZKICU,
-].join("\n");
-
-/**
- * Wersja instrukcji dopytania razem z opisami narzędzi. Zmiana instrukcji
- * szkicu zmienia też tę, bo wchodzi do niej bajt w bajt, więc podnosisz
- * oba numery. Powód i strażnik jak przy `PROMPT_SZKICU`.
- */
-export const PROMPT_DOPYTANIA = "d3";
-
-/* Ile rund narzędzi na jedno dopytanie. Pytanie o towar to zwykle dwie:
-   znajdź symbol, otwórz kartę. Sufit zatrzymuje pętlę, w której model
-   krąży po bazie; ostatnia runda idzie z `tool_choice: none`, więc model
-   musi odpowiedzieć tym, co już zebrał. Każda runda to pełne żądanie. */
-export const SUFIT_RUND_NARZEDZI = 5;
-
 /** Wynik wspólnej pętli: sparsowana odpowiedź i rachunek wszystkich rund. */
 interface WynikRozmowy<T> {
   wynik: T;
@@ -976,7 +816,7 @@ interface WynikRozmowy<T> {
 }
 
 /**
- * Rozmowa z narzędziami: jedna pętla dla szkicu i dopytania. Pętla stoi
+ * Rozmowa z narzędziami dla szkicu. Pętla stoi
  * TUTAJ, bo tylko ten plik rozmawia z dostawcą; serwis podaje zestaw
  * i dostaje ślad wywołań.
  *
@@ -1000,9 +840,9 @@ async function rozmowaZNarzedziami<T>(o: {
   coNieOddal: string;
   /**
    * Czy wynik narzędzia wraca do modelu z przedrostkiem `[N#]`. Szkic
-   * i dopytanie cytują wyniki numerem, a serwis sprawdza te odwołania sitami
-   * szkicu: bez numeru model nie ma czego wpisać do `uzyteFakty`, a sito
-   * faktów odrzuciłoby poprawkę opartą na kartotece.
+   * cytuje wyniki numerem, a serwis sprawdza te odwołania sitami: bez numeru
+   * model nie ma czego wpisać do `uzyteFakty`, a sito faktów odrzuciłoby
+   * szkic oparty na kartotece.
    */
   numerujWyniki: boolean;
   /** Wersja instrukcji `system`. Wraca też z błędem, bo porażkę księga liczy pod tą samą wersją. */
@@ -1102,80 +942,6 @@ async function rozmowaZNarzedziami<T>(o: {
     throw blad;
   }
 }
-
-/** Dopytanie z narzędziami — przez wspólną pętlę. */
-export const nadawcaPytaniaAnthropic: NadawcaPytania = async (k): Promise<OdpowiedzNaPytanie> => {
-  const start = Date.now();
-  /* Historia niesie sam tekst, bez obrazów. Wymiana ze zdjęciami agenta mówi
-     o nich wprost, inaczej model wziąłby stary numer Z9 za obraz z tego
-     żądania (powód przy `INSTRUKCJA_PYTANIA`). */
-  const historia = k.historia
-    .map((h, i) => {
-      const zdjecia = h.zdjecAgenta > 0
-        ? ` (dołączył zdjęcia: ${h.zdjecAgenta}, w tym pytaniu ich nie ma)` : "";
-      return `[D${i + 1}] AGENT${zdjecia}: ${h.pytanie}\n[D${i + 1}] TY: ${h.odpowiedz}`;
-    })
-    .join("\n");
-  /* Sekcja mówi, że TO jest tekst do poprawiania: model poprawia pole agenta
-     z jego ręcznymi zmianami, a nie swój dawny szkic. */
-  const tekst = [
-    `FAKTY:\n${String(k.fakty)}`,
-    `ROZMOWA Z KLIENTEM:\n${String(k.watek)}`,
-    k.szkic ? `SZKIC W POLU AGENTA (to poprawiasz):\n${String(k.szkic)}`
-      : "SZKIC W POLU AGENTA (to poprawiasz): (jeszcze go nie ma)",
-    historia ? `POPRZEDNIE DOPYTANIA:\n${historia}` : "",
-    `PYTANIE AGENTA:\n${k.pytanie}`,
-  ].filter(Boolean).join("\n\n");
-
-  const r = await rozmowaZNarzedziami({
-    system: INSTRUKCJA_DOPYTANIA,
-    format: zodOutputFormat(OdpowiedzPytania),
-    narzedzia: k.narzedzia,
-    sufitRund: SUFIT_RUND_NARZEDZI,
-    /* Wyjście niesie notkę, jej twierdzenia i CAŁY szkic z rachunkiem źródeł,
-       czyli więcej niż szkic na kliknięcie (4500), a myślenie liczy się do
-       tego samego sufitu. Ucięty JSON to zapłacone wywołanie bez odpowiedzi,
-       a sufit nic nie kosztuje. Liczy się NA RUNDĘ.
-       Zdjęć bywa tu `SUFIT_SZTUK_DOPYTANIA`, dwa razy tyle co przy szkicu,
-       a `odczytZeZdjec` w szkicu ma wpis na każde. Szkic dostał na cztery
-       zdjęcia 1500 tokenów zapasu, więc dopytanie dostaje drugie tyle. */
-    maxTokens: 10000,
-    /* Średni wysiłek: to jest rozstrzyganie wątpliwości, nie etykieta. */
-    wysilek: "medium",
-    coNieOddal: "odpowiedzi",
-    wersja: PROMPT_DOPYTANIA,
-    numerujWyniki: true,
-    wiadomosci: [{
-      role: "user",
-      content: k.zdjecia.length === 0 ? tekst : [
-        ...k.zdjecia.map((z) => ({
-          type: "image" as const,
-          source: { type: "base64" as const, media_type: z.typ, data: z.base64 },
-        })),
-        { type: "text" as const, text: tekst },
-      ],
-    }],
-  });
-  const s = r.wynik.szkic;
-  return {
-    tresc: r.wynik.odpowiedz,
-    twierdzenia: r.wynik.twierdzenia,
-    szkic: s ? {
-      tresc: s.tresc, uzyteFakty: s.uzyteFakty, zastrzezenia: s.zastrzezenia, twierdzenia: s.twierdzenia,
-      /* Ten sam odsiew kształtu co przy szkicu na kliknięcie. */
-      odczytZeZdjec: s.odczytZeZdjec
-        .map((o) => ({ zdjecie: o.zdjecie.trim(), tekst: o.tekst.trim() }))
-        .filter((o) => o.zdjecie && o.tekst),
-    } : null,
-    model: r.model,
-    zuzycie: r.zuzycie,
-    ms: Date.now() - start,
-    narzedzia: r.uzyte,
-    wynikiNarzedzi: r.wyniki,
-    rund: r.rund,
-    wersjaInstrukcji: PROMPT_DOPYTANIA,
-  };
-};
 
 /**
  * Błąd SDK na nasze klasy — od najbardziej szczegółowej.
