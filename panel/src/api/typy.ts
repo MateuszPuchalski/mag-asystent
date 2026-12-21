@@ -1744,6 +1744,8 @@ export interface KolejkaReklamacji {
   stan: StanReklamacji;
   /** Opcjonalne, bo starszy serwer go nie niesie, a brak ma znaczyć „nie wiemy". */
   statystyki?: StatystykiReklamacji;
+  /** Zgodność werdyktu automatu z biurem z 30 dni; brak = starszy serwer. */
+  automat?: ZgodnoscAutomatu[];
 }
 
 export interface SzczegolReklamacji {
@@ -1766,6 +1768,28 @@ export interface SzczegolReklamacji {
      „dokumentu nie ma". Brak dokumentu niesie `paragon.brak`. */
   /** Paragony i faktury zamówienia z Subiekta, ze wskazaniem reklamowanej pozycji. */
   paragon?: ParagonReklamacji;
+  /** Co orzekłby automat (tryb cienia); brak = starszy serwer. */
+  automat?: PropozycjaAutomatu;
+}
+
+/** Werdykt automatu w trybie cienia. `werdykt: null` = do człowieka. */
+export interface PropozycjaAutomatu {
+  werdykt: Werdykt | null;
+  kryterium: KryteriumAutomatu | null;
+  kwotaGrosze: number | null;
+  powod: string;
+  wersja: string;
+}
+
+export type KryteriumAutomatu = "pomylka" | "transport" | "niska_kwota" | "znana_wada";
+
+/** Zgodność automatu z biurem dla jednego kryterium; `kryterium: null` = do człowieka. */
+export interface ZgodnoscAutomatu {
+  kryterium: KryteriumAutomatu | null;
+  spraw: number;
+  zgodnych: number;
+  uznanychInaczej: number;
+  odrzuconych: number;
 }
 
 /**

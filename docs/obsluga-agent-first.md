@@ -30,8 +30,10 @@ agenta (§25b.8a).
 | E1 | stan zamówienia, pytanie o towar, dostępność i zwrot mogą iść na żywo | 0.649.0 |
 | E2 | agent sam dopytuje o zdjęcie, model i numer, sam zleca weryfikację hali | plan |
 | E3 | skrzynka jako lista wyjątków, bezpiecznik zdejmujący kategorię do cienia | plan |
-| E4 | agent czyta reklamację, prosi o dowody i przygotowuje werdykt; werdykt wysyła człowiek | plan |
+| E4a | automat proponuje uznanie reklamacji w cieniu, pomiar zgodności w Analizie | @wydanie |
+| E4b | agent prowadzi reklamację do końca: dowody, paczka klienta, serwis, termin 14 dni | plan |
 | E5 | agent kończy sprawę klienta, gdy reguła z tabeli S6 jest spełniona | plan |
+| E6 | agent prowadzi sprawę klienta przez wszystkie kolejki i sam stawia następny krok | plan |
 
 ## Bezpieczniki
 
@@ -43,7 +45,8 @@ właściciela, bo agent go nie dotyka.
 
 Werdykt reklamacji przygotowuje agent, a wysyła człowiek jednym kliknięciem
 (21 grudnia 2026). Powód: uznanie i odmowa to pieniądze i ślad w Allegro,
-których nie da się cofnąć. Próg kwoty dla uznań wraca po tygodniu zgodności.
+których nie da się cofnąć. Jasne uznania automat ma kiedyś wysyłać sam, ale
+najpierw liczy je w cieniu (E4a). Odmowa zostaje przy człowieku.
 
 ## Otwarte decyzje właściciela
 

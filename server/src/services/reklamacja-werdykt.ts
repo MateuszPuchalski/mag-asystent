@@ -5,7 +5,7 @@ import { BladOdpowiedziAllegro } from "../adapters/allegro.js";
 import { logEvent } from "./events.js";
 import { niejednoznaczny } from "./idempotencja.js";
 import {
-  BladReklamacji, NAZWA_WERDYKTU, ReklamacjaConflict, type StatusWerdyktu,
+  BladReklamacji, NAZWA_WERDYKTU, ReklamacjaConflict, szczegolReklamacji, type StatusWerdyktu,
 } from "./reklamacje.js";
 import {
   LIMIT_ZNAKOW, odpowiedzWSprawie, type StatusWysylki, type WynikOdpowiedzi, type WyslijWiadomosc,
@@ -17,7 +17,9 @@ import {
    NIEODWRACALNY wobec kupującego.
 
    DOKTRYNA, w kolejności ważności:
-   1. Werdykt wydaje CZŁOWIEK z biura. Automat nigdy — nawet gdyby umiał.
+   1. Werdykt wysyła CZŁOWIEK z biura. Automat liczy w cieniu, co by uznał
+      (`werdykt-automatu.ts`), i nie wysyła nic. Na żywo wejdzie dopiero
+      po liczbach zgodności, osobną decyzją właściciela.
    2. Potwierdzenie zamiast cofnięcia: Allegro drugiego werdyktu w tej samej
       sprawie nie przyjmie, więc panel pyta PRZED, a serwer strzela RAZ.
       Strażnik dubletu stoi na wierszu (`werdykt_status`), nie w outboxie —
@@ -181,6 +183,15 @@ export async function wydajWerdykt(
     }
   }
 
+  /* Propozycja automatu z chwili decyzji, zamrożona w dzienniku obok werdyktu
+     człowieka. Pomiar cienia porównuje jedno z drugim. Błąd składania
+     szczegółu nie blokuje werdyktu, bo cień nie ma prawa zatrzymać pracy. */
+  let automat: { werdykt: string | null; kryterium: string | null; wersja: string } | null = null;
+  try {
+    const a = szczegolReklamacji(database, id).automat;
+    automat = { werdykt: a.werdykt, kryterium: a.kryterium, wersja: a.wersja };
+  } catch { /* brak propozycji to brak pomiaru, nie błąd werdyktu */ }
+
   const teraz = new Date().toISOString();
   transaction(database, () => {
     /* Sprawdzone W TRANSAKCJI, nie przed nią: dwa kliknięcia w dwóch
@@ -206,7 +217,7 @@ export async function wydajWerdykt(
       WHERE id=?`).run(werdykt, wiadomosc, czesciowy ? kwota : null, teraz,
       kto.name, kto.id, kto.name, teraz, id);
     logEvent("reklamacja_werdykt_proba", kto.name, null,
-      { id, werdykt, znakow: wiadomosc.length, kwotaGrosze: czesciowy ? kwota : null },
+      { id, werdykt, znakow: wiadomosc.length, kwotaGrosze: czesciowy ? kwota : null, automat },
       undefined, database);
   })();
 

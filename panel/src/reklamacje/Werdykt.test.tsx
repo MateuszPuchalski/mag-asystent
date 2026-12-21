@@ -427,3 +427,30 @@ describe("Po terminie decyzji", () => {
     expect(przycisk("Odrzuć reklamację…")).toBeInTheDocument();
   });
 });
+
+/* ── Automat w cieniu ────────────────────────────────────────────────────────
+   Automat podpowiada uznanie, a werdykt wysyła człowiek: propozycja otwiera
+   formularz z wybranym werdyktem i kwotą, ale bez zgody i bez wiadomości. */
+describe("propozycja automatu", () => {
+  const automat = {
+    werdykt: "ACCEPTED_PARTIAL_REFUND" as const, kryterium: "niska_kwota" as const,
+    kwotaGrosze: 5000, powod: "Uznanie: niska kwota.", wersja: "r1",
+  };
+
+  it("mówi, co uznałby automat, i otwiera formularz z tym werdyktem bez zgody", async () => {
+    const { onWerdykt } = pokaz({}, { automat });
+    expect(screen.getByText(/Automat uznałby: częściowy zwrot pieniędzy/)).toBeInTheDocument();
+    await userEvent.click(przycisk("Uznaj — częściowy zwrot pieniędzy…"));
+    expect(radio("Częściowy zwrot pieniędzy")).toBeChecked();
+    expect(screen.getByDisplayValue("50,00")).toBeInTheDocument();
+    expect(onWerdykt).not.toHaveBeenCalled();
+  });
+
+  it("bez kryterium mówi „do człowieka” i zostawia zwykłe przyciski", () => {
+    pokaz({}, { automat: { ...automat, werdykt: null, kryterium: null, kwotaGrosze: null,
+      powod: "Żadne kryterium automatu nie pasuje." } });
+    expect(screen.getByText(/Automat: do człowieka/)).toBeInTheDocument();
+    expect(przycisk("Uznaj reklamację…")).toBeInTheDocument();
+    expect(przycisk("Odrzuć reklamację…")).toBeInTheDocument();
+  });
+});
