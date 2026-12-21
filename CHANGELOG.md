@@ -10,6 +10,12 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.651.0 — 21 grudnia 2026
+
+**Reklamacja śledzi paczkę od klienta.** Gdy klient ma odesłać towar do nas,
+do serwisu albo do producenta, automat szuka numeru nadania w jego
+wiadomościach i sam śledzi paczkę. Kolejka mówi, kto jeszcze nie nadał.
+
 ## 0.650.0 — 21 grudnia 2026
 
 **Automat czyta reklamację i zapisuje, jaki werdykt by wydał.** Nic nie

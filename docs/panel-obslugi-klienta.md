@@ -5008,7 +5008,7 @@ formularz z tym werdyktem. Zgodę i wiadomość daje dalej człowiek. Propozycja
 z chwili decyzji idzie do dziennika przy werdykcie, a Analiza pokazuje
 zgodność z 30 dni dla każdego kryterium.
 
-**Paczka od klienta (@wydanie).** Właściciel chce wiedzieć, czy klient w ogóle
+**Paczka od klienta (0.651.0).** Właściciel chce wiedzieć, czy klient w ogóle
 nadał towar. Sprawa pamięta, dokąd towar wraca: do nas, do serwisu albo do
 producenta. Decyzja „towar do odesłania” zakłada paczkę do nas sama. Takt
 szuka numeru nadania w wiadomościach kupującego i śledzi paczkę w Allegro.

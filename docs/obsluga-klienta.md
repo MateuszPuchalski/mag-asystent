@@ -614,7 +614,7 @@ Drugi przyrost S6 dokłada tabelę `klient_dosylka` z numerem przesyłki.
 
 ## Polityka danych paczki klienta w reklamacji
 
-Tabela `reklamacja_paczka` (@wydanie) śledzi paczkę, którą klient odsyła.
+Tabela `reklamacja_paczka` (0.651.0) śledzi paczkę, którą klient odsyła.
 
 - **Zapisujemy** adresata (do nas, serwis, producent), autora i chwilę
   uzgodnienia, numer przesyłki z przewoźnikiem, ostatni kod statusu,
