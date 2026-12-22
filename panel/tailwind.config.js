@@ -81,6 +81,10 @@ export default {
         tytul: ["24px", "30px"],
       },
 
+      /* Cień karty ledwo odrywa ją od tła. Mocniejszy, powtórzony na każdej
+         karcie ekranu, rysował drugą ramkę obok tej, która już jest. */
+      boxShadow: { karta: "0 1px 2px rgb(15 23 42 / 0.04)" },
+
       fontFamily: { sans: ["Barlow", "sans-serif"] },
 
       /* ── RUCH SKRZYNKI: DWA KRÓTKIE, JEDNORAZOWE ─────────────────────────────

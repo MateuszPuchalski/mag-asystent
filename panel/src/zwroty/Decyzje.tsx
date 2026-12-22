@@ -62,7 +62,7 @@ export function Decyzje({ zwrot, onWerdykt, onKorekta, onCofnijKorekte, onCofnij
   const klient = useContext(QueryClientContext);
   const pudla = klient?.getQueryData<{ kosze: KoszZwrotow[] }>(kluczeZwrotow.kosz)?.kosze ?? [];
 
-  const ramka = "border-b border-slate-200 bg-slate-50 p-4";
+  const ramka = "border-b border-slate-200 p-4";
 
   if (zwrot.kubelek === "decyzja") {
     /* JEDEN GŁÓWNY PRZYCISK NA WIDOK (§26d). Nad paskiem stoi

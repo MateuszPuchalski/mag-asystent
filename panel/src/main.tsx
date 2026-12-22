@@ -21,7 +21,7 @@ import { useLicznikPomylek } from "./api/pomylki";
 import { useZdjeciaWylaczone } from "./api/zdjecia";
 import { SzukajIKlawisze } from "./nawigacja/Klawisze";
 import { WskaznikSynchronizacji } from "./nawigacja/Synchronizacja";
-import { ukrytePaska } from "./nawigacja/wierszPaska";
+import { ZAKLADKA_AKTYWNA, ukrytePaska } from "./nawigacja/wierszPaska";
 import { PasekPolaczenia } from "./nawigacja/Polaczenie";
 import { USTAWIENIA, Wiecej } from "./nawigacja/Wiecej";
 import { ZGLOSZENIA } from "./nawigacja/Wiecej";
@@ -155,7 +155,7 @@ function PasekBoczny({ wyloguj }: { wyloguj: () => void }) {
         tła z księgi znaku nie potrzebuje tabliczki. W wąskim pasku logo nie ma
         gdzie się zmieścić, więc ustępuje miejsca zakładkom. */}
     <img src={logoBiale} alt="WERTIS — sklep z częściami"
-      className={`mx-auto block h-12 w-auto ${ukrytePaska(zwiniety)}`} />
+      className={`mx-auto my-1 block h-11 w-auto ${ukrytePaska(zwiniety)}`} />
     {/* Nazwa „Praca" odróżnia ten blok od menu „Więcej" dla czytnika ekranu. */}
     <nav id="pasek-zakladki" aria-label="Praca" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
       {ZAKLADKI.filter((z) => !(zdjeciaWylaczone && z.do === "/obsluga/zdjecia")).map((z) => {
@@ -163,15 +163,12 @@ function PasekBoczny({ wyloguj }: { wyloguj: () => void }) {
         return <React.Fragment key={z.do}>
           {z.kreska && <span aria-hidden="true" className="mx-1 my-1 h-px bg-white/15" />}
           <Link to={z.do}
-            /* Zaznaczenie zakładki jest barwą marki: na ciemnym pasku nie ma
-               ostrzeżeń, z którymi bursztyn mógłby się pomylić.
-
-               bursztyn: zakładka na ciemnym tle jest marką */
+            /* Wygląd zaznaczenia i jego powód stoją przy `ZAKLADKA_AKTYWNA`. */
             aria-current={aktywna ? "page" : undefined} title={z.etykieta}
-            className={`flex min-h-10 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${
+            className={`relative flex min-h-10 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm ${
               zwiniety ? "flex-wrap justify-center px-1.5"
                 : "max-[1279px]:flex-wrap max-[1279px]:justify-center max-[1279px]:px-1.5"} ${
-              aktywna ? "bg-wertis-amber text-wertis-ink" : "text-slate-300 hover:bg-white/10"}`}>
+              aktywna ? ZAKLADKA_AKTYWNA : "font-medium text-slate-300 hover:bg-white/5 hover:text-white"}`}>
             {z.ikona}<span className={zwiniety ? "sr-only" : "max-[1279px]:sr-only"}>{z.etykieta}</span>
             {z.do === "/obsluga/" && <LicznikDoZrobienia />}
             {z.do === "/obsluga/pomylki" && <LicznikPomylek />}</Link>
@@ -195,7 +192,7 @@ function PasekBoczny({ wyloguj }: { wyloguj: () => void }) {
           podpisane wiersze mieszczą się jeden pod drugim, a w zwiniętym pasku
           80 px i tak wypadałaby jedna ikona na wiersz. Dolny blok nie ma
           `overflow`, bo przycięłoby okienko „Więcej". */}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 border-t border-white/10 pt-2">
         <SzukajIKlawisze zwiniety={zwiniety} />
         <PrzyciskZgloszenia zwiniety={zwiniety} />
         <Wiecej wyloguj={wyloguj} zwiniety={zwiniety} />
@@ -210,7 +207,7 @@ function PasekBoczny({ wyloguj }: { wyloguj: () => void }) {
           {ja}</span>}
         <button type="button" onClick={przelaczZwiniecie} aria-expanded={!zwiniety} aria-controls="pasek-zakladki"
           aria-label={zwiniety ? "Rozwiń menu" : "Zwiń menu"} title={zwiniety ? "Rozwiń menu" : "Zwiń menu"}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-300 hover:bg-white/15 max-[1279px]:hidden">
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white max-[1279px]:hidden">
           {zwiniety ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
         </button>
       </div>

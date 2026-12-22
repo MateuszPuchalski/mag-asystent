@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import {
   Coins, Flag, Gavel, MessageCircle, Package, ShoppingCart, type LucideIcon,
 } from "lucide-react";
@@ -414,8 +414,21 @@ export function DrogaSprawy({ dane, biezaca, bezNumerow = false, bezPrzesylki = 
   const pozycje = drogaZPrzystankami(krokiDrogi(dane), inne);
   /* Stan ostatniego kroku przed pozycją — przystanek nie ma własnego. */
   let poprzedni: StanKroku | null = null;
-  return <ol aria-label="Droga sprawy"
-    className={`flex list-none overflow-x-auto ${plaska ? "pb-1" : "border-t border-slate-200 bg-wertis-paper px-5 pb-4 pt-3.5"}`}>
+  /* BIEŻĄCY KROK W KADRZE OD RAZU. Sześć kroków bywa szersze od kolumny,
+     a obecny stoi blisko końca, więc bez tego agent widział historię, a nie to,
+     na co sprawa czeka. Przesuwa się sam rząd (`scrollLeft`), bo
+     `scrollIntoView` przewijałby też stronę. */
+  const rzad = useRef<HTMLOListElement>(null);
+  const biezacyKrok = pozycje.findIndex((p) => p.typ === "krok" && p.krok.stan === "biezacy");
+  useLayoutEffect(() => {
+    const ol = rzad.current;
+    const li = ol?.children[biezacyKrok];
+    if (!ol || !li) return;
+    const wystaje = li.getBoundingClientRect().right - ol.getBoundingClientRect().right;
+    if (wystaje > 0) ol.scrollLeft += wystaje + 20;
+  }, [biezacyKrok, pozycje.length]);
+  return <ol ref={rzad} aria-label="Droga sprawy"
+    className={`flex list-none overflow-x-auto ${plaska ? "pb-1" : "border-t border-slate-200 px-5 pb-4 pt-3.5"}`}>
     {pozycje.map((p, i) => {
       const ostatni = i === pozycje.length - 1;
       if (p.typ === "sprawa") {
@@ -429,7 +442,7 @@ export function DrogaSprawy({ dane, biezaca, bezNumerow = false, bezPrzesylki = 
       const dopisek = <Dopisek k={k} dane={dane} pytanie={pytanie} bezNumerow={bezNumerow}
         bezPrzesylki={bezPrzesylki} />;
       return <li key={k.klucz} data-stan={k.stan} aria-current={k.stan === "biezacy" ? "step" : undefined}
-        className="flex min-w-[104px] flex-[1_0_104px] flex-col gap-1.5">
+        className="flex min-w-[104px] flex-[1_0_auto] flex-col gap-1.5">
         <span className="flex h-6 items-center" aria-hidden="true">
           {k.kwota
             ? <span className="flex h-6 flex-none items-center rounded-full bg-ranga-ok px-2 text-xs font-bold tabular-nums text-white">

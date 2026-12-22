@@ -375,12 +375,15 @@ export function Edytor({
           <textarea ref={pole} className={zwiniety
             /* Stała wysokość jednej linii, bez `field-sizing`: puste pole
                mierzyło się podpowiedzią i zawijało rząd na dwie linie.
+               `whitespace-nowrap`, bo złamana podpowiedź pokazywałaby drugą
+               linię uciętą w połowie liter.
                Zwinięte pole jest zawsze puste, bo pierwsza litera je rozwija. */
-            ? "h-10 min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-2 text-tresc outline-none"
+            ? "h-10 min-w-0 flex-1 resize-none overflow-hidden whitespace-nowrap bg-transparent py-2 text-tresc outline-none"
             : `relative block min-h-[7.5rem] w-full resize-y px-3.5 pb-1.5 pt-3 text-tresc text-wertis-ink outline-none [field-sizing:content] ${
               wPolu ? "bg-violet-50" : "bg-transparent"}`}
             rows={zwiniety ? 1 : undefined} value={szkic}
             aria-label={etykietaPola} aria-keyshortcuts="Control+Enter"
+            title={zwiniety && skrotyDzialaja ? "Enter otwiera pole odpowiedzi" : undefined}
             onChange={(e) => { if (e.target.value !== "") setWyczyszczone(null); onZmiana(e.target.value); }}
             /* CTRL+ENTER WYSYŁA. Ten sam warunek co przycisk niżej — skrót
                nie ma prawa ominąć blokady cudzej rozmowy. Sam Enter zostaje
@@ -405,9 +408,9 @@ export function Edytor({
             /* Podpowiedź Entera tylko wtedy, gdy Enter prowadzi do pola —
                w samym polu robi nową linię (dekalog p. 2, `nawigacja/fokus.ts`). */
             placeholder={zwiniety
-              /* Klawisz notatki stoi na jej przycisku, nie tu: podpowiedź
-                 z oboma klawiszami zawijała się i ucinała przy 1180 px. */
-              ? (skrotyDzialaja ? `${podpowiedzZwinieta} (Enter)` : podpowiedzZwinieta)
+              /* Klawisz stoi w dymku, nie tu: „(Enter)” za podpowiedzią
+                 ucinało się w wąskiej kolumnie już przy 1440 px. */
+              ? podpowiedzZwinieta
               : skrotyDzialaja && !cudza ? `${podpowiedz} · Enter, żeby pisać` : podpowiedz} />
           {zwiniety && <>
             {/* Copilot w rzędzie tylko jako czynność. Zdanie o wyłączonym

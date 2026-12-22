@@ -33,7 +33,7 @@ export function ZamkniecieReczne({ zwrot, pieniadzeCzekaja, trwa, blad, onZamkni
   const r = zwrot.zamknietyRecznie;
 
   if (r) {
-    return <div className="border-b border-slate-200 bg-slate-50 p-4">
+    return <div className="border-b border-slate-200 p-4">
       <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">
         <Archive size={16} aria-hidden="true" />
         Zamknięty ręcznie{r.przez ? ` przez ${r.przez}` : ""}, {dzien(r.kiedy)}</p>
@@ -46,9 +46,9 @@ export function ZamkniecieReczne({ zwrot, pieniadzeCzekaja, trwa, blad, onZamkni
 
   if (zwrot.kubelek === "zamkniety" || zwrot.kubelek === "odrzucony") return null;
 
-  return <div className="border-b border-slate-200 bg-slate-50 px-4 py-2">
-    <Przycisk disabled={trwa} onClick={() => setOkno(true)}>
-      <Archive size={16} aria-hidden="true" />Zamknij ręcznie</Przycisk>
+  return <div className="border-b border-slate-200 px-4 py-2">
+    <Przycisk className="!px-3 !py-1.5 !text-xs" disabled={trwa} onClick={() => setOkno(true)}>
+      <Archive size={14} aria-hidden="true" />Zamknij ręcznie</Przycisk>
     {!okno && blad && <div className="mt-2"><Blad>{blad}</Blad></div>}
     {okno && <OknoZamkniecia pieniadzeCzekaja={pieniadzeCzekaja} trwa={trwa} blad={blad}
       onAnuluj={() => setOkno(false)}

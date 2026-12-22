@@ -78,7 +78,7 @@ function Wiek({ p }: { p: PozycjaDecyzji }) {
   const godzin = Math.floor(ms / 3_600_000);
   const napis = godzin >= 1 && godzin < 24 ? `${godzin} godz.` : wiek(ms);
   /* Czerwień TYLKO przy pilnym — kolor zapalany zawsze uczy go ignorować. */
-  return <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-bold tabular-nums ${
+  return <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold tabular-nums ${
     p.pilne ? "bg-red-100 text-ranga-zle" : "bg-slate-100 text-slate-600"}`}
     title={p.pilne ? "Termin minął albo mija" : "Od kiedy czeka"}>{napis}</span>;
 }
@@ -108,14 +108,14 @@ function Grupa({ pozycje, onZalozona }: { pozycje: PozycjaDecyzji[]; onZalozona:
   const Ikona = IKONY[pierwsza!.zrodlo];
   const podpowiedz = PODPOWIEDZI[pierwsza!.zrodlo];
   return <li className="border-t border-slate-200 first:border-t-0">
-    <h4 className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-1 pt-3">
+    <h4 className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-1 pt-4">
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
         <Ikona size={16} /></span>
-      <b>{pierwsza!.pytanie}</b>
+      <b className="font-semibold">{pierwsza!.pytanie}</b>
       <span className="text-sm text-slate-600">{NAZWY[pierwsza!.zrodlo]} · {pozycje.length}</span>
     </h4>
     {podpowiedz && <p className="pb-1 pl-14 pr-4 text-xs text-slate-600">{podpowiedz}</p>}
-    <ul className="pb-1.5">{pozycje.map((p) => <Wiersz key={p.klucz} p={p} onZalozona={onZalozona} />)}</ul>
+    <ul className="pb-2.5">{pozycje.map((p) => <Wiersz key={p.klucz} p={p} onZalozona={onZalozona} />)}</ul>
   </li>;
 }
 
@@ -139,8 +139,8 @@ function Wiersz({ p, onZalozona }: { p: PozycjaDecyzji; onZalozona: (w: DosylkaZ
      bez nagłówka grupy, a „FZ 802 · 2 wyjątki" samo nie mówi, co zrobić. */
   return <li>
     <Link to={p.cel.panel} aria-label={`${p.pytanie} — ${p.co}`}
-      className="flex items-center gap-3 py-1.5 pl-14 pr-4 hover:bg-slate-50">{tresc}
-      <ChevronRight size={18} className="shrink-0 text-slate-600" aria-hidden /></Link>
+      className="flex items-center gap-3 py-2 pl-14 pr-4 hover:bg-slate-50">{tresc}
+      <ChevronRight size={16} className="shrink-0 text-slate-500" aria-hidden /></Link>
     {p.szczegol && <Szczegol tekst={p.szczegol} />}
   </li>;
 }
@@ -231,7 +231,7 @@ const KOLEJKI: Record<SprawaZTerminem["kolejka"], string> = {
 function Termin({ s }: { s: SprawaZTerminem }) {
   /* Czerwień tylko po terminie, jak w pastylce wieku. Słowo stoi obok
      barwy, bo samej barwy czytnik ekranu nie przeczyta. */
-  return <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-bold tabular-nums ${
+  return <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold tabular-nums ${
     s.poTerminie ? "bg-red-100 text-ranga-zle" : "bg-slate-100 text-slate-600"}`}
     title={czas(s.terminDo)}>
     {s.poTerminie ? `po terminie · ${kiedy(s.terminDo)}` : `dziś ${kiedy(s.terminDo)}`}</span>;
@@ -247,7 +247,7 @@ function Terminy() {
   }
   if (sprawy.length === 0) return null;
   return <Karta className="overflow-hidden p-0" role="region" aria-label="Terminy">
-    <div className="border-b border-slate-200 bg-slate-50 px-4 py-2">
+    <div className="border-b border-slate-200 px-4 py-2.5">
       <NaglowekSekcji jako="h3" ikona={<CalendarClock size={14} />}>
         Terminy · {sprawy.length}</NaglowekSekcji>
     </div>
@@ -300,7 +300,7 @@ export function DoDecyzji() {
   return <div className="space-y-4 lg:h-full lg:overflow-y-auto">
     <Terminy />
     <Karta className="overflow-hidden p-0" role="region" aria-label="Do decyzji biura">
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2">
+      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2.5">
         <NaglowekSekcji jako="h3" ikona={<ListChecks size={14} />} className="mr-auto">
           Do decyzji biura{l ? ` · ${l.wszystko}` : ""}</NaglowekSekcji>
         {/* „Wszystko" bez licznika: tę samą liczbę niesie już

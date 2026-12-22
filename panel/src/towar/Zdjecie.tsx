@@ -15,16 +15,15 @@ import type { StanZdjeciaOferty } from "../api/typy";
    ten sam znak, którym `TowarRozmowy.tsx` opisuje brak kartoteki w zdaniu
    obok; drugi nosi `ImageOff`.
 
-   Słowo „bez zdjęcia" zostaje na kaflach od 44 px w górę, bo w dwóch
-   wierszach dziewięciopunktowego pisma jeszcze się mieści. Próg jest dla
-   kafli MNIEJSZYCH, jak 36 px w koszach i 32 px na osi rozmowy: tam słowo by
-   się rozjechało. */
+   Słowo „bez zdjęcia" mają czytnik ekranu i dymek, a kafel sam znak. Napis
+   wersalikami powtarzał się w każdym wierszu listy i krzyczał o czymś,
+   z czym agent nic nie zrobi. */
 
 /**
  * Sama PŁYTKA — pudełko o stałym rozmiarze z trzema stanami.
  *
- * Wspólna dla kartoteki Subiekta i oferty Allegro. Wygląd, rozmiary i próg
- * słowa „bez zdjęcia" mają zostać WSPÓLNE — dwa kafle różniące się o dwa
+ * Wspólna dla kartoteki Subiekta i oferty Allegro. Wygląd i rozmiary
+ * mają zostać WSPÓLNE — dwa kafle różniące się o dwa
  * piksele czytałyby się jak dwa różne rodzaje rzeczy. Różnią się wyłącznie
  * zdania o braku, bo brak znaczy tam co innego.
  */
@@ -56,12 +55,10 @@ function Plytka({ url, rozmiar, nazwa, tytul, brakTytul, brakSlowo, brakIkona, p
     return <div style={styl} className={`${wspolne} animate-pulse`} aria-hidden="true" />;
   }
   if (url === null) {
-    /* skala: napis „bez zdjęcia" musi zmieścić się w kafelku 44 px, a najniższy
-       szczebel drabiny (11 px) rozsadza go nawet po zawinięciu. To jedyne
-       miejsce w panelu, gdzie rozmiar dyktuje pojemnik, a nie rola tekstu. */
+    /* kontrast: kafel bez zdjęcia pokazuje ikonę, słowo ma tylko czytnik */
     return <div style={styl} title={brakTytul}
-      className={`${wspolne} grid place-items-center border-dashed text-[9px] font-bold uppercase leading-tight text-slate-500`}>
-      {rozmiar >= 44 ? brakSlowo : brakIkona}
+      className={`${wspolne} grid place-items-center border-dashed text-slate-400`}>
+      {brakIkona}<span className="sr-only">{brakSlowo}</span>
     </div>;
   }
   const obraz = <img src={url} alt={nazwa} title={tytul} style={styl}

@@ -5,7 +5,7 @@ import { OknoSzukania } from "./Szukaj";
 /* „Czy klawisz padł w polu" pyta jeden wspólny strażnik. */
 import { polePisania, useOkno } from "./fokus";
 import { Klawisz } from "./Klawisz";
-import { podpisPaska, ukrytePaska, wierszPaska } from "./wierszPaska";
+import { WIERSZ_SPOKOJNY, podpisPaska, ukrytePaska, wierszPaska } from "./wierszPaska";
 
 /* ── Jedna lista skrótów i klawisze całego panelu ───────────────────────────
    Dekalog p. 2 — rozpoznanie tańsze od pamiętania — wymaga jednego miejsca
@@ -165,7 +165,7 @@ export function SzukajIKlawisze({ zwiniety = false }: { zwiniety?: boolean }) {
         stoi w `aria-label` w obu stanach. */}
     <button type="button" onClick={() => setSzukanie(true)} aria-keyshortcuts="Control+K"
       aria-label="Szukaj (Ctrl K)" title="Szukaj — Ctrl K"
-      className={`${wierszPaska(zwiniety)} bg-white/10 text-slate-300 hover:bg-white/15`}>
+      className={`${wierszPaska(zwiniety)} ${WIERSZ_SPOKOJNY}`}>
       <Search size={18} className="shrink-0" aria-hidden="true" />
       <span className={`mr-auto ${podpisPaska(zwiniety)}`}>Szukaj</span>
       <span aria-hidden="true"

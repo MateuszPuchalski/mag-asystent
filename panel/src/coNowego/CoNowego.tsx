@@ -33,8 +33,8 @@ export function PasekZmian({ zmiany, onZamknij }: { zmiany: WydanieZmian[]; onZa
   const [najnowsze, ...starsze] = zmiany;
   const widoczne = wszystkie ? zmiany : [najnowsze];
   return <section aria-label="Nowe w panelu"
-    className="flex items-start gap-3 border-b border-sky-200 bg-sky-50 px-5 py-2 text-sm text-sky-950">
-    <Sparkles size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+    className="flex items-center gap-3 border-b border-sky-200 bg-sky-50 px-5 py-2 text-sm text-sky-950">
+    <Sparkles size={16} className="shrink-0" aria-hidden="true" />
     <div className="min-w-0 flex-1">
       {widoczne.map((z) => <p key={z.wersja}>
         <b>Nowe w {z.wersja}:</b> {z.naglowki.join(" · ")}

@@ -469,7 +469,7 @@ export function Zwroty() {
                 klienta zapytań, a pasek pyta serwer.
                 „Zła paczka" stoi przy drodze, bo dotyczy tego samego zakupu:
                 zły towar w zwrocie zakłada pomyłkę z tym zamówieniem. */}
-            <div className="flex shrink-0 items-start gap-3 border-b border-slate-200 bg-wertis-paper px-4 py-3 empty:hidden">
+            <div className="flex shrink-0 items-start gap-3 border-b border-slate-200 px-4 py-3 empty:hidden">
               <DrogaKlienta plaska orderId={zwrot.orderId} biezaca={{ rodzaj: "zwrot", id: zwrot.id }} />
               <ZlaPaczka className="ml-auto shrink-0" login={zwrot.kupujacyLogin} zamowienie={zwrot.orderId}
                 konto={zwrot.konto} />

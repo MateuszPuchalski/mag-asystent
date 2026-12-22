@@ -4,6 +4,11 @@
 
 /* Font jedzie z panelem: Vite haszuje pliki do `assets/` jak resztę. */
 @font-face { font-family: Barlow; src: url('./fonty/barlow_regular.ttf'); }
+/* CZTERY GRUBOŚCI, NIE DWIE. Bez pliku 600 przeglądarka rysuje `font-semibold`
+   krojem 700, więc wszystko na ekranie było tak samo grube i nic nie było
+   najważniejsze. Grubość niesie hierarchię, a do tego musi mieć stopnie. */
+@font-face { font-family: Barlow; src: url('./fonty/barlow_medium.ttf'); font-weight: 500; }
+@font-face { font-family: Barlow; src: url('./fonty/barlow_semibold.ttf'); font-weight: 600; }
 @font-face { font-family: Barlow; src: url('./fonty/barlow_bold.ttf'); font-weight: 700; }
 
 @layer base {
@@ -23,9 +28,9 @@
      jaśniejsza i hierarchia się nie spłaszcza. `slate-600` daje tu 6.14:1.
      Klasę `wiersz-wybrany` przy zaznaczeniu pilnuje `Kontrast.test.ts`. */
   .wiersz-wybrany .text-slate-500 { @apply text-slate-600; }
-  .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-wertis-amber px-4 py-2 text-sm font-bold text-wertis-ink transition hover:bg-amber-500 disabled:opacity-50; }
-  .btn-secondary { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold transition hover:bg-slate-50; }
-  .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
+  .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-wertis-amber px-4 py-2 text-sm font-semibold text-wertis-ink transition hover:bg-amber-500 disabled:opacity-50; }
+  .btn-secondary { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold transition hover:bg-slate-50; }
+  .card { @apply rounded-xl border border-slate-200 bg-white shadow-karta; }
   .field { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-wertis-amber focus:ring-2 focus:ring-amber-100; }
 }
 

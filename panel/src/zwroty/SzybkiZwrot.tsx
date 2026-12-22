@@ -47,7 +47,7 @@ export function SzybkiZwrot({ zwrot, stan, trwa, blad, onStart }: {
     </div>;
   }
 
-  return <div className="border-b border-emerald-200 bg-emerald-50 p-4">
+  return <div className="border-b border-slate-200 p-4">
     <Przycisk wariant="glowny" disabled={trwa} onClick={onStart}
       className="w-full justify-center py-2 text-base">
       <kbd className="rounded border border-black/20 px-1 text-xs">W</kbd>

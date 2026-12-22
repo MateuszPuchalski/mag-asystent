@@ -689,11 +689,11 @@ describe("kubełek „Do odpowiedzi”", () => {
 describe("wiersz w wariancie C", () => {
   const wiersz = (tekst: string) => screen.getByText(tekst).closest("button")!;
 
-  it("pierwsza linia to login (mono, pogrubiony) i wiek po prawej", () => {
+  it("pierwsza linia to login (półgruby, zwykły krój) i wiek po prawej", () => {
     pokaz([rozmowa({ status: "waiting_for_us", czekaOdMs: 3 * 3600_000 })]);
     const login = screen.getByText("Kupujący 44300444");
-    expect(login.className).toMatch(/\bfont-mono\b/);
-    expect(login.className).toMatch(/\bfont-bold\b/);
+    expect(login.className).not.toMatch(/\bfont-mono\b/);
+    expect(login.className).toMatch(/\bfont-semibold\b/);
     /* Wiek w TEJ SAMEJ linii co login, z barwą pilności z `Czekanie`. */
     const linia = login.parentElement!;
     expect(linia).toContainElement(screen.getByTitle("czeka 3 g"));

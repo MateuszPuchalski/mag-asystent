@@ -139,7 +139,7 @@ export function Glowica({
       {login
         ? <>
             <LoginKlienta login={login}
-              className="min-h-8 rounded-lg border border-slate-200 bg-slate-100 px-2.5 font-mono text-tresc font-bold text-slate-900" />
+              className="min-h-8 text-tresc font-semibold text-slate-900" />
             <RouterLink to={`/obsluga/klient/${encodeURIComponent(login)}`}
               title="Profil klienta — zakupy, zwroty, reklamacje i rozmowy"
               className="inline-flex min-h-6 items-center font-semibold text-sky-700 underline underline-offset-2 hover:text-sky-900">
