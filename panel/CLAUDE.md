@@ -42,7 +42,7 @@ zapisu patrzy na `fetch`, a nie na haki.
 
 Pliki `*.test.ts` leżące wprost w `src/` czytają źródła panelu przez `?raw`
 i pilnują zasad wyglądu i czasu: `Bursztyn`, `Kontrast`, `Skala`, `Czas`,
-`RamaOkna`, `Wielkosc`, `Schowek` i `ZeroZapisu`. Zwolnienia są jawne, a ich formę
+`RamaOkna`, `Okna`, `Ruch`, `Wielkosc`, `Schowek` i `ZeroZapisu`. Zwolnienia są jawne, a ich formę
 opisuje nagłówek każdego strażnika — zwykle komentarz `<nazwa>: <powód>`
 z co najmniej trzema wyrazami powodu. Odmowa strażnika zwykle znaczy, że
 łamiesz zasadę.
@@ -67,10 +67,10 @@ nie wracają do kolumny. Powody: `docs/panel-obslugi-klienta.md` §10.2g.
 - **Kontrastu i fokusu jsdom nie widzi.** Zmieniając barwy albo układ,
   zmierz w przeglądarce: `node tools/audyt-dostepnosci.mjs <katalog>` przy
   działającym serwerze i panelu. Cel: zero naruszeń na każdym ekranie.
-- **Audyt na pustym seedzie mierzy puste ekrany.** `seed:scenariusze` nie ma
-  zwrotów, reklamacji ani rozmów. Zero naruszeń na nim przepuściło pięć
-  rodzajów na otwartej sprawie, w tym szary podpis na zaznaczonym wierszu
-  (3.86:1). Mierząc ekran kolejki, otwórz na nim sprawę.
+- **Mierząc ekran kolejki, otwórz na nim sprawę.** Sama lista przepuściła
+  pięć rodzajów naruszeń widocznych dopiero na otwartej sprawie, w tym szary
+  podpis na zaznaczonym wierszu (3.86:1). Rozmowy, zwroty i reklamację do
+  otwarcia daje `seed:scenariusze` (S90–S94).
   *Strażnik: `src/Kontrast.test.ts` (znane pary i biel liczona z palety).*
 
 ## Okna dialogowe

@@ -175,8 +175,9 @@ wspólne `node_modules`, a testy serwera pokazują potem setki awarii, których
 nie ma.
 
 `co_w_toku.sh` pokazuje gałęzie z commitami spoza `main`, ich **zgłoszenia**
-i otwarte PR-y. Lista PR-ów wymaga `gh`, którego w sesjach chmurowych nie
-ma. Zgłoszenia działają bez niego, bo czyta je sam git.
+i otwarte PR-y. Listę PR-ów podaje `gh`, a zgłoszenia czyta sam git, więc
+działają także bez niego. W sesji chmurowej `gh pr` odmawia, bo stoi na
+GraphQL. Tam pytaj przez REST: `gh api repos/{owner}/{repo}/pulls`.
 
 **Zgłoś pracę pierwszym pushem.** Zanim napiszesz kod, wypchnij na swojej
 gałęzi fragment `zmiany/<nazwa>.md` z tytułem i otwórz PR jako szkic.

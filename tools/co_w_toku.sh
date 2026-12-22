@@ -36,8 +36,8 @@ wynik=$(git for-each-ref --sort=-committerdate \
     [ "${ile:-0}" -gt 0 ] || continue
     echo "── ${galaz#origin/}  (+$ile, $(git log -1 --format=%cr "$galaz"))"
     # Zgłoszenie pracy (0.544.0): tytuł fragmentu `zmiany/*.md`, który gałąź
-    # dokłada. Sam git, bez `gh` — tego w sesjach chmurowych nie ma, więc
-    # lista otwartych PR-ów niżej bywa ślepa, a ta nie. Fragment wypchnięty
+    # dokłada. Sam git, bez `gh`, więc działa też tam, gdzie
+    # lista otwartych PR-ów niżej milczy. Fragment wypchnięty
     # pierwszym commitem mówi innym sesjom, CO powstaje, zanim powstanie.
     git diff --name-only --diff-filter=A "origin/main...$galaz" -- zmiany/ 2>/dev/null |
       grep -v '^zmiany/README.md$' |
@@ -128,9 +128,10 @@ ghc() {
 echo
 if ! command -v gh >/dev/null 2>&1; then
   echo "Otwarte PR-y: nie wiem — brak gh w PATH (cli.github.com)."
-elif ! pry=$(ghc pr list --state open --limit 30 \
-       --json number,title,headRefName,isDraft \
-       --jq '.[] | "\(.number)\t\(.title)\t\(.headRefName)\t\(if .isDraft then "szkic" else "gotowy" end)"' \
+# REST, nie `gh pr list`: tamto stoi na GraphQL, którego sesje chmurowe nie
+# przepuszczają, i lista otwartych PR-ów była tam zawsze pusta.
+elif ! pry=$(ghc api 'repos/{owner}/{repo}/pulls?state=open&per_page=30' \
+       --jq '.[] | "\(.number)\t\(.title)\t\(.head.ref)\t\(if .draft then "szkic" else "gotowy" end)"' \
        2>/dev/null); then
   # Nierozróżnialne bez dopytywania: brak sieci, wygasły token, repo bez
   # uprawnień. Wszystkie trzy naprawia to samo zdanie.
