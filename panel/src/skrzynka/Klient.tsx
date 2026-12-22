@@ -109,7 +109,7 @@ export function WidokHistorii({ historia, onOtworzRozmowe, bezProfilu = false, b
         go zachowuje — tam zasłania kartę, na której login stoi. */}
     {!bezProfilu && <>
       {!bezLoginu && <LoginKlienta login={login}
-        className="mr-2 font-mono text-sm font-semibold text-slate-900" />}
+        className="mr-2 text-sm font-semibold text-slate-900" />}
       <Link to={`/obsluga/klient/${encodeURIComponent(login)}`}
         className="text-xs font-semibold text-sky-700 underline underline-offset-2 hover:text-sky-900">
         Profil klienta</Link>

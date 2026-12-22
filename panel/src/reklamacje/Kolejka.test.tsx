@@ -36,11 +36,11 @@ const rek = (n: Partial<Reklamacja> = {}): Reklamacja => ({
 
 describe("Kolejka reklamacji", () => {
   it("wiersz zaczyna się od KLIENTA, potem towar, potem numer z datą zgłoszenia", () => {
-    /* Login stoi pierwszy, mono i pogrubiony — ta sama notacja co w skrzynce. */
+    /* Login stoi pierwszy, półgruby i zwykłym krojem — ta sama notacja co w skrzynce. */
     render(<Kolejka reklamacje={[rek()]} wybrana={null} onWybierz={() => {}} />);
     const login = screen.getByText("kupujacy1");
-    expect(login.className).toMatch(/font-mono/);
-    expect(login.className).toMatch(/font-bold/);
+    expect(login.className).not.toMatch(/font-mono/);
+    expect(login.className).toMatch(/font-semibold/);
     const towar = screen.getByText("Kosiarka spalinowa NAC LS 46-450");
     expect(login.compareDocumentPosition(towar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     /* Nazwa w dwóch liniach: koniec nazwy części rozróżnia sprawy najczęściej. */

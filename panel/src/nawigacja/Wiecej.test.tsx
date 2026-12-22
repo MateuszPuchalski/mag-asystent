@@ -8,6 +8,7 @@ import { Wiecej } from "./Wiecej";
 import { WskaznikSynchronizacji } from "./Synchronizacja";
 import { godzina } from "../ui";
 import tsx from "../main.tsx?raw";
+import { ZAKLADKA_AKTYWNA } from "./wierszPaska";
 
 /* ── Nagłówek w jednym rzędzie ─────────────────────────────────────────────
    Pilnujemy: wgląd, ustawienia i wyjście są w menu „Więcej" jeden klik dalej;
@@ -105,13 +106,13 @@ describe("menu „Więcej” w nagłówku", () => {
     expect(screen.queryByRole("group", { name: "Więcej" })).toBeNull();
   });
 
-  it("przycisk świeci bursztynem, gdy bieżący ekran leży w menu", () => {
+  it("przycisk wygląda jak aktywna zakładka, gdy bieżący ekran leży w menu", () => {
     /* Bez tego agent w dzienniku widzi pasek bez zaznaczonej zakładki. */
-    expect(pokaz("/obsluga/dziennik").przycisk.className).toContain("bg-wertis-amber");
+    expect(pokaz("/obsluga/dziennik").przycisk.className).toContain(ZAKLADKA_AKTYWNA);
   });
 
-  it("na ekranie pracy przycisk nie świeci", () => {
-    expect(pokaz("/obsluga/skrzynka").przycisk.className).not.toContain("bg-wertis-amber");
+  it("na ekranie pracy przycisk nie jest zaznaczony", () => {
+    expect(pokaz("/obsluga/skrzynka").przycisk.className).not.toContain(ZAKLADKA_AKTYWNA);
   });
 
   it("bieżący ekran jest zaznaczony w menu", async () => {
@@ -124,7 +125,7 @@ describe("menu „Więcej” w nagłówku", () => {
   it("właściciel widzi zgłoszenia pracowników z licznikiem nowych, bez zapisu przy otwarciu", async () => {
     rola = "admin";
     const { przycisk } = pokaz("/obsluga/zgloszenia");
-    expect(przycisk.className).toContain("bg-wertis-amber");
+    expect(przycisk.className).toContain(ZAKLADKA_AKTYWNA);
     await userEvent.click(przycisk);
     const link = await screen.findByRole("link", { name: /Zgłoszenia pracowników/ });
     expect(link.getAttribute("aria-current")).toBe("page");

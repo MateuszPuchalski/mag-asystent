@@ -34,13 +34,13 @@ function Przywroc({ a }: { a: UsunietyAdres }) {
 export function UsunieteAdresy() {
   const q = useUsunieteAdresy();
   if (q.data && q.data.adresy.length === 0) {
-    return <section aria-labelledby="usuniete-adresy" className="mt-6 flex flex-wrap items-baseline gap-x-2">
-      <h2 id="usuniete-adresy" className="font-bold">Adresy zdjęte zerem przy liczeniu</h2>
+    return <section aria-labelledby="usuniete-adresy" className="card flex p-4 flex-wrap items-baseline gap-x-2">
+      <h2 id="usuniete-adresy" className="text-naglowek font-bold">Adresy zdjęte zerem przy liczeniu</h2>
       <p className="text-sm text-slate-600">żadne zero nie zdjęło adresu w ostatnich dwóch tygodniach.</p>
     </section>;
   }
-  return <section aria-labelledby="usuniete-adresy" className="mt-6">
-    <h2 id="usuniete-adresy" className="font-bold">Adresy zdjęte zerem przy liczeniu</h2>
+  return <section aria-labelledby="usuniete-adresy" className="card p-4">
+    <h2 id="usuniete-adresy" className="text-naglowek font-bold">Adresy zdjęte zerem przy liczeniu</h2>
     <p className="mb-2 text-sm text-slate-600">
       Ostatnie dwa tygodnie. Przywrócenie dopisuje regał z powrotem do lokalizacji towaru.
     </p>
@@ -269,8 +269,8 @@ function Regal({ r }: { r: RzadRegalu }) {
 export function PokrycieRegalow() {
   const q = usePokrycieRegalow();
   const uklad = q.data ? ukladRegalow(q.data.regaly) : null;
-  return <section aria-labelledby="pokrycie-regalow" className="mt-6">
-    <h2 id="pokrycie-regalow" className="font-bold">Regały w cyklu</h2>
+  return <section aria-labelledby="pokrycie-regalow" className="card p-4">
+    <h2 id="pokrycie-regalow" className="text-naglowek font-bold">Regały w cyklu</h2>
     <p className="mb-2 text-sm text-slate-600">
       Wiersz to strefa. Kliknij strefę, by zobaczyć regały, regał, by zobaczyć półki, a półkę, by zobaczyć jej towary. Im ciemniejsza zieleń, tym świeższe liczenie.
     </p>

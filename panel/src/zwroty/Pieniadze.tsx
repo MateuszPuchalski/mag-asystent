@@ -201,7 +201,7 @@ export function Pieniadze({ stan, trwa, blad, onZwroc, onOdmow, onPrzelew, onCof
     if (stan.moznaZwrocic && !trwa) onZwroc();
   });
 
-  return <section className="mt-3 rounded-lg border border-slate-200 bg-white p-3"
+  return <section className="border-b border-slate-200 px-4 py-3"
     aria-label="Pieniądze">
     <div className="flex flex-wrap items-center gap-2">
       <Banknote size={15} className="shrink-0 text-slate-400" />

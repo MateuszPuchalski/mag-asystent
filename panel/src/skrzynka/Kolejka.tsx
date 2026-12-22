@@ -445,8 +445,8 @@ export function Kolejka({ rozmowy, stan, copilot, klasyfikacja, onRozpoznaj = ()
               dwóch linii pytania. Bez kafla kategorii po lewej: zabierałby
               szerokość, którą pytanie dostaje w drugiej linii.
 
-              Treść jest najcięższym blokiem wiersza, a login stoi nad nią
-              drobno i mono, bo w drodze klienta jest kluczem sprawy. */}
+              Login stoi nad treścią półgrubo i zwykłym krojem: to imię rozmówcy,
+              a krój maszynowy robił z niego kod do przepisania. */}
           <span className="flex w-full min-w-0 items-center gap-2">
             {/* KROPKA, NIE SŁOWO. Słowo „NOWE" obok plakietki statusu „NOWA"
                 to dwa różne fakty jednym wyrazem. Kropka to znak
@@ -469,7 +469,7 @@ export function Kolejka({ rozmowy, stan, copilot, klasyfikacja, onRozpoznaj = ()
                 o człowieka i podziękowanie czytają się, zanim wzrok dojdzie do
                 treści — patrz `ZnakKategorii`. */}
             <ZnakKategorii kopilot={r.kopilot} podziekowal={r.podziekowal} />
-            <span className="min-w-0 truncate font-mono text-sm font-bold text-slate-800">{r.klient}</span>
+            <span className="min-w-0 truncate text-tresc font-semibold text-slate-900">{r.klient}</span>
             {/* PILNE w linii loginu: odpowiada na to samo pytanie co wiek po
                 prawej — „za co się wziąć". Flagę stawia człowiek, patrz
                 `ustawPriorytet`. Reszta plakietek schodzi pod pytanie, bo

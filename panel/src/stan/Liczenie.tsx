@@ -117,7 +117,7 @@ export function tempoWystarcza(p: PostepLiczenia): boolean {
 function Postep({ p }: { p: PostepLiczenia }) {
   const proc = p.wCyklu ? Math.floor((p.pokryte / p.wCyklu) * 100) : 100;
   const zdazy = tempoWystarcza(p);
-  return <div className="mb-3 space-y-1 text-sm">
+  return <div className="mt-3 space-y-1 text-sm">
     <div role="progressbar" aria-label="Pokrycie cyklu dwóch lat" aria-valuemin={0} aria-valuemax={p.wCyklu}
       aria-valuenow={p.pokryte} aria-valuetext={`${proc}%`} className="h-2 overflow-hidden rounded bg-slate-200">
       <div className="h-full bg-ranga-ok" style={{ width: `${proc}%` }} />
@@ -141,8 +141,8 @@ function Postep({ p }: { p: PostepLiczenia }) {
    Ten sam odczyt co różnice, więc cache zapytania daje go bez drugiego żądania. */
 export function PostepCyklu() {
   const q = useRozniceLiczenia();
-  return <section aria-labelledby="postep-cyklu">
-    <h2 id="postep-cyklu" className="font-bold">Postęp cyklu</h2>
+  return <section aria-labelledby="postep-cyklu" className="card p-4">
+    <h2 id="postep-cyklu" className="text-naglowek font-bold">Postęp cyklu</h2>
     <Blad>{q.error?.message}</Blad>
     {q.data && <Postep p={q.data.podsumowanie} />}
   </section>;
@@ -171,10 +171,10 @@ export function csvRoznic(roznice: RoznicaLiczenia[]): string {
 export function LiczenieCykliczne() {
   const q = useRozniceLiczenia();
   const d = q.data;
-  return <section aria-labelledby="liczenie-cykliczne" className="mt-6">
+  return <section aria-labelledby="liczenie-cykliczne" className="card p-4">
     <div className="flex items-center justify-between gap-2">
       {/* Liczba w nagłówku tylko z danymi w ręku: przy awarii „0” czytałoby się jak koniec pracy. */}
-      <h2 id="liczenie-cykliczne" className="font-bold">Różnice z liczenia{d ? ` (${d.roznice.length})` : ""}</h2>
+      <h2 id="liczenie-cykliczne" className="text-naglowek font-bold">Różnice z liczenia{d ? ` (${d.roznice.length})` : ""}</h2>
       {/* Plik składa przeglądarka z tego, co już jest na ekranie: zero zapisu i zero drugiego zapytania. */}
       {d && d.roznice.length > 0 && <Przycisk
         onClick={() => pobierzCsv(csvRoznic(d.roznice), `wertis-roznice-liczenia-${dataLokalna(new Date().toISOString())}.csv`)}>

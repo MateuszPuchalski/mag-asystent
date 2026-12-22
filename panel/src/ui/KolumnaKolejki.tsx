@@ -17,6 +17,10 @@ import { Pusto } from "./index";
    `shrink-0` na pasmach nad listą nie jest kosmetyką: lista ma bazę 0, więc
    przy ciasnym oknie kurczyłyby się wyłącznie one.
 
+   JEDNA KRESKA, NAD LISTĄ. Kreska pod każdym pasmem dzieliła nagłówek na cztery
+   paski o równej wadze i oko czytało je jak cztery osobne rzeczy. Pasma
+   sterują jedną listą, więc rozdziela je odstęp, a kreska zaczyna listę.
+
    KOLUMNA NIE ZNA KOLEJKI. Kubełki, szukanie i filtr wchodzą jako gotowe
    elementy, bo każda kolejka ma inne zasady (skaner zwrotów, sito „Moje” reklamacji).
    Wspólny jest kształt, a nie treść. */
@@ -49,7 +53,7 @@ export function KolumnaKolejki({
 }) {
   return <section aria-label={etykieta ?? tytul}
     className={`card flex min-h-0 flex-col overflow-hidden ${className}`}>
-    {(tytul || akcje) && <header className="shrink-0 border-b border-slate-200 px-3 py-1.5">
+    {(tytul || akcje) && <header className="shrink-0 px-3 pb-0.5 pt-2">
       <div className="flex min-h-9 items-center gap-1.5">
         {ikona && <span aria-hidden="true" className="shrink-0">{ikona}</span>}
         {tytul && <h1 className="shrink-0 text-naglowek font-bold">{tytul}</h1>}
@@ -58,13 +62,13 @@ export function KolumnaKolejki({
       </div>
       {podTytulem}
     </header>}
-    {kubelki && <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-slate-200 px-2 py-1">
+    {kubelki && <div className="flex shrink-0 flex-wrap items-center gap-1 px-3 py-1.5">
       {kubelki}</div>}
-    {szukaj && <div className="shrink-0 border-b border-slate-200 px-2 py-1.5">{szukaj}</div>}
-    {drugi && <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 border-b border-slate-200 bg-slate-50 px-2 py-1">
+    {szukaj && <div className="shrink-0 px-3 pb-2 pt-1">{szukaj}</div>}
+    {drugi && <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3 pb-2">
       {drugi}</div>}
     {nad}
-    <div className={`min-h-0 flex-1 overflow-y-auto ${nieswieza ? "opacity-60" : ""}`}>{children}</div>
+    <div className={`min-h-0 border-t border-slate-200 flex-1 overflow-y-auto ${nieswieza ? "opacity-60" : ""}`}>{children}</div>
   </section>;
 }
 

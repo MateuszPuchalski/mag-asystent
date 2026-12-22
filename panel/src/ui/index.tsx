@@ -158,11 +158,11 @@ export function FiltrSegmentowy<T extends string | number | null>({
       aria-pressed={wybrany === p.klucz}
       title={p.podpowiedz}
       onClick={() => onWybierz(p.klucz)}
-      className={`rounded px-2 py-1 text-xs font-semibold ${rowne ? "flex-1" : ""} ${
-        wybrany === p.klucz ? "bg-wertis-ink text-white"
-          : p.ile === 0 ? "bg-slate-50 text-slate-600 hover:bg-slate-100"
-          : typeof p.ile === "number" ? "bg-slate-100 text-slate-900 hover:bg-slate-200"
-          : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
+      className={`rounded-md px-2 py-1 text-xs ${rowne ? "flex-1" : ""} ${
+        wybrany === p.klucz ? "bg-wertis-ink font-semibold text-white"
+          : p.ile === 0 ? "bg-slate-50 font-medium text-slate-600 hover:bg-slate-100"
+          : typeof p.ile === "number" ? "bg-slate-100 font-medium text-slate-900 hover:bg-slate-200"
+          : "bg-slate-100 font-medium text-slate-600 hover:bg-slate-200"}`}>
       {p.etykieta}
       {/* SPACJA, nie `ml-1`: margines rysuje odstęp, ale nie wchodzi do nazwy
           dostępnej — czytnik ekranu przeczytałby wtedy „Do decyzji3".

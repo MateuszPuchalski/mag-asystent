@@ -139,10 +139,10 @@ describe("spokojniejsza oś", () => {
 
   it("pytanie klienta bez odpowiedzi ma ramkę, odpowiedziane — nie", () => {
     const { container, unmount } = pokaz([wiadomosc()]);
-    expect(container.querySelector("[data-wpis='msg-1'] article")?.className).toMatch(/border-slate-700/);
+    expect(container.querySelector("[data-wpis='msg-1'] article")?.className).toMatch(/border-slate-400/);
     unmount();
     const r = pokaz([wiadomosc(), wiadomosc({ id: "msg-2", odKlienta: false, autor: "Ala", tresc: "Już sprawdzam" })]);
-    expect(r.container.querySelector("[data-wpis='msg-1'] article")?.className).not.toMatch(/border-slate-700/);
+    expect(r.container.querySelector("[data-wpis='msg-1'] article")?.className).not.toMatch(/border-slate-400/);
   });
 
   it("„Zleć” na wierzchu tylko przy pytaniu bez odpowiedzi, przy starszych czeka pod myszą", () => {

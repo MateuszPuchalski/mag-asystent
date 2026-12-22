@@ -204,7 +204,7 @@ export function Kolejka({ reklamacje, wybrana, zKubelkiem = false, onWybierz, mo
                 wiersz jest przyciskiem, a przycisków się nie zagnieżdża. */}
             {r.kupujacyLogin
               ? <span title={r.kupujacyLogin}
-                  className="min-w-0 truncate font-mono text-sm font-bold text-slate-900">{r.kupujacyLogin}</span>
+                  className="min-w-0 truncate text-tresc font-semibold text-slate-900">{r.kupujacyLogin}</span>
               : <span className="min-w-0 truncate text-sm text-slate-600">bez loginu</span>}
             <Prowadzacy prowadzi={r.prowadzi} moja={mojaSprawa(r.prowadziId, mojeId)} />
             <span className="ml-auto flex shrink-0 items-center gap-2">

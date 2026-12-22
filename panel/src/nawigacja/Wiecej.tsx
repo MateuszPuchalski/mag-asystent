@@ -5,7 +5,7 @@ import { useJa, useZdrowie } from "../api/rozmowy";
 import { useLicznikZgloszen } from "../api/zgloszenia";
 import { useOkienko } from "../skrzynka/MenuRozmowy";
 import { zdanieSynchronizacji } from "./Synchronizacja";
-import { podpisPaska, wierszPaska } from "./wierszPaska";
+import { WIERSZ_SPOKOJNY, ZAKLADKA_AKTYWNA, podpisPaska, wierszPaska } from "./wierszPaska";
 
 /** Adres ustawień w JEDNYM miejscu: czyta go menu i trasa w `main.tsx`. */
 export const USTAWIENIA = "/obsluga/ustawienia";
@@ -24,9 +24,9 @@ export const ZGLOSZENIA = "/obsluga/zgloszenia";
    jednego wejścia zamiast trzech ikon, z których każdą trzeba rozpoznać.
    Dostawy nie stoją w menu: to praca dzienna, więc są ósmą zakładką.
 
-   PRZYCISK ŚWIECI BURSZTYNEM, gdy bieżący ekran leży w menu. Bez tego agent
+   PRZYCISK JEST ZAZNACZONY, gdy bieżący ekran leży w menu. Bez tego agent
    w dzienniku widziałby pasek bez żadnej zaznaczonej zakładki i nie wiedziałby,
-   gdzie jest. To ta sama barwa co aktywna zakładka, bo znaczy to samo.
+   gdzie jest. To ten sam wygląd co aktywna zakładka, bo znaczy to samo.
 
    `role="group"`, NIE `role="menu"`: menu ARIA obiecuje strzałki i fokus
    wędrujący po pozycjach, a tu są zwykłe linki z Tabem. Obietnica bez
@@ -62,11 +62,8 @@ export function Wiecej({ wyloguj, zwiniety = false }: { wyloguj: () => void; zwi
     <button type="button" onClick={() => setOtwarte((o) => !o)} aria-expanded={otwarte}
       aria-label="Więcej: stan systemu, dziennik, analiza, ustawienia, wyloguj"
       title="Stan systemu, dziennik, analiza, ustawienia, wyloguj"
-      /* bursztyn: przycisk na ciemnym tle jest marką, jak aktywna zakładka */
-      className={`${wierszPaska(zwiniety)} border ${
-        wMenu ? "border-wertis-amber bg-wertis-amber text-wertis-ink"
-          : otwarte ? "border-white/30 bg-white/15 text-white"
-            : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"}`}>
+      className={`${wierszPaska(zwiniety)} ${wMenu ? ZAKLADKA_AKTYWNA
+        : otwarte ? "bg-white/15 font-medium text-white" : WIERSZ_SPOKOJNY}`}>
       <Menu size={18} className="shrink-0" />
       <span className={`mr-auto ${podpisPaska(zwiniety)}`}>Więcej</span>
       <ChevronDown size={12} className="shrink-0" /></button>

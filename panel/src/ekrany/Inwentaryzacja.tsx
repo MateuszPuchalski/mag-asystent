@@ -14,9 +14,12 @@ import { PokrycieRegalow, UsunieteAdresy } from "../stan/LiczenieRegaly";
    wchodzi się najczęściej, a długa lista różnic spychała je pod przewijanie.
    Różnice mają licznik w nagłówku sekcji, więc ich brak widać bez szukania.
 
+   KAŻDA SEKCJA W KARCIE, jak na pozostałych ekranach. Cztery sekcje na gołym
+   tle zlewały się w jedną ścianę pasków i zdań.
+
    Wszystkie trzy odczyty są tanie i biegną przy otwarciu, bez zapisu. */
 export function Inwentaryzacja() {
-  return <div className="space-y-2 lg:h-full lg:overflow-y-auto">
+  return <div className="space-y-4 lg:h-full lg:overflow-y-auto">
     <h1 className="text-tytul flex items-center gap-2 font-bold"><ClipboardCheck size={20} />Inwentaryzacja</h1>
     <PostepCyklu />
     <PokrycieRegalow />

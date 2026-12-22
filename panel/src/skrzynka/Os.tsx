@@ -367,7 +367,7 @@ export function Os({
          „coś pilnego", a pytanie bez odpowiedzi to zwykły stan pracy. */
       : <article key={w.id} className={`group max-w-[75ch] rounded-lg p-3 ${w.odKlienta
           ? `mr-auto border bg-os-klient shadow-sm ${w.id === bezOdpowiedzi
-            ? "border-slate-700" : "border-slate-300"}`
+            ? "border-slate-400" : "border-slate-200"}`
           : "ml-auto bg-os-firma"}`}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
             {/* ── LOGIN STOI W MIEJSCU SŁOWA „KLIENT" ──────────────────────
