@@ -22,7 +22,7 @@
    więc nie powstaje druga kopia liczby.                                      */
 
 export type Grupa =
-  | "subiekt" | "magazyn" | "allegro" | "zwroty" | "sellasist" | "copilot"
+  | "subiekt" | "magazyn" | "allegro" | "zwroty" | "sellasist" | "pim" | "copilot"
   | "agent" | "zdjecia" | "sfera" | "tlo" | "serwer";
 
 export const NAZWY_GRUP: Record<Grupa, string> = {
@@ -31,6 +31,7 @@ export const NAZWY_GRUP: Record<Grupa, string> = {
   allegro: "Allegro",
   zwroty: "Zwroty i reklamacje",
   sellasist: "Sellasist",
+  pim: "Baza PIM",
   copilot: "Copilot",
   agent: "Agent obsługi",
   zdjecia: "Zdjęcia",
@@ -251,6 +252,17 @@ export const KLUCZE: readonly Klucz[] = [
     opis: "Takt synchronizacji zwrotów w milisekundach; 0 wyłącza." },
   { klucz: "ALLEGRO_RABATY_SYNC_MS", grupa: "zwroty", kto: "zaawansowane",
     opis: "Takt wniosków o rabat w milisekundach; 0 wyłącza." },
+  { klucz: "PIM_URL", grupa: "pim", kto: "wlasciciel", edycja: TEKST,
+    nazwa: "Adres bazy PIM",
+    opis: "Adres serwera PIM, np. http://127.0.0.1:8000; puste wyłącza PIM w szkicach." },
+  { klucz: "PIM_USER_ID", grupa: "pim", kto: "wlasciciel", edycja: TEKST,
+    nazwa: "Numer konta w PIM",
+    opis: "Wartość user_id, którą pokazuje konto_ai.py w PIM-ie." },
+  { klucz: "PIM_PIN", grupa: "pim", kto: "wlasciciel", edycja: TEKST, tajny: true,
+    nazwa: "PIN konta w PIM",
+    opis: "PIN, który konto_ai.py pokazuje raz, przy zakładaniu konta." },
+  { klucz: "PIM_TIMEOUT_MS", grupa: "pim", kto: "zaawansowane",
+    opis: "Ile milisekund czekać na odpowiedź PIM-a." },
   { klucz: "SELLASIST_KONTO", grupa: "sellasist", kto: "wlasciciel", edycja: TEKST,
     nazwa: "Konto Sellasist",
     opis: "Subdomena konta Sellasist; puste wyłącza integrację." },

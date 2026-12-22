@@ -270,6 +270,13 @@ z firmy nie wychodzi ani jeden znak. Klasyfikacja nie pisze do klienta.
   odczyt sieciowy to nasze aktywne oferty Allegro po sygnaturze. W żądaniu
   wychodzi sam symbol kartoteki, bez żadnych danych klienta. Wynik ma
   oznaczenie `N#` i przechodzi tę samą walidację co fakty.
+- **Baza PIM mówi, do czego część pasuje.** Szkic dostaje z niej parametry,
+  numery OEM i werdykt dla maszyn, o których pisze klient. Copilot umie też
+  zapytać o części do modelu. Do PIM-a idzie symbol albo model maszyny, nigdy
+  rozmowa. PIM stoi w sieci firmy, a asystent tylko go czyta. „Pasuje" pada
+  wyłącznie wtedy, gdy PIM pozwala pokazać to w sklepie i źródła się nie kłócą.
+  Maszyna spoza listy znaczy „nie wiemy". Źródeł i cytatów PIM-a szkic nie
+  dostaje. *Strażnik: `services/pim.test.ts`.*
 - **Ceny sprzedaży i nasze oferty Allegro wychodzą, cena zakupu nie.**
   Właściciel zdecydował 19 października, że Copilot podaje klientowi cenę
   i link do naszej aukcji. Cennik sklepu i oferty to dane, które klient

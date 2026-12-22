@@ -1059,6 +1059,32 @@ Co robi integracja i czego nie robi: `docs/sellasist.md`. Pierwszy przebieg
 czyta dziennik zmian z dwóch dni, więc lustro dochodzi przez kilkadziesiąt
 minut. `SELLASIST_SYNC_MS=0` wyłącza lustro bez wyłączania reszty.
 
+### Baza PIM
+
+Szkic odpowiedzi czyta z PIM-a parametry, numery OEM i dopasowania do maszyn.
+Asystent niczego tam nie zapisuje. Integracja jest domyślnie wyłączona.
+
+1. PIM musi działać, bo skrypt sprawdza jego wersję.
+2. W katalogu `backend` PIM-a uruchom:
+
+   ```powershell
+   .venv\Scripts\python.exe konto_ai.py --nazwa "Mag Asystent"
+   ```
+
+   Nazwa jest ważna. Bez niej skrypt zmieni PIN konta „Drugie AI".
+3. Skrypt pokaże `user_id` i PIN, tylko raz. Wpisz je w panelu, w Ustawieniach,
+   w grupie „Baza PIM", albo w `wertis.env`:
+
+   ```
+   PIM_URL=http://127.0.0.1:8000    # PIM na tym samym komputerze
+   PIM_USER_ID=...
+   PIM_PIN=...
+   ```
+
+Gdy PIM jest zamknięty, szkice powstają bez niego, a `/api/health` o tym mówi.
+Po trzech błędach z rzędu serwer robi pięć minut przerwy. Dostęp odbiera to samo
+polecenie z dopiskiem `--wylacz`.
+
 ### Do sprawdzenia na własnej bazie i koncie ([WERYFIKUJ])
 
 1. **Kolumny przesunięcia MM:** magazyn docelowy w `dok_OdbiorcaId`, pozycje

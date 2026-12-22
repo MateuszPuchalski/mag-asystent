@@ -9,6 +9,8 @@ import { linkOferty } from "./allegro-linki.js";
 import { ofertyPoSygnaturze, type LinkDoOferty } from "./allegro-oferty-po-sygnaturze.js";
 import { kandydaciZamiennikow } from "./zamienniki.js";
 import type { RawProduct } from "../adapters/subiekt.js";
+import { pimHttp, pimWlaczony, type ZrodloPim } from "../adapters/pim.http.js";
+import { pimMaszyna, pimTowar } from "./pim.js";
 
 /* ── Narzędzia Copilota: model sam sięga do bazy ────────────────────────────
 
@@ -20,8 +22,10 @@ import type { RawProduct } from "../adapters/subiekt.js";
      rozmowy, kartoteki ani kolejek i niczego nie wysyła. To twarda granica
      pliku, nie zwyczaj: model wybiera wywołania, więc jedno narzędzie
      z zapisem dawałoby mu prawo zapisu.
-   - LOKALNE, Z JEDNYM WYJĄTKIEM SIECIOWYM. Subiekt czytamy z lokalnego
-     odczytu `sgt_*`, nie na żywo. Jedyne żądanie to ODCZYT naszych aktywnych
+   - LOKALNE, Z JEDNYM WYJĄTKIEM W INTERNECIE. Baza PIM (`pim_*`) to nasz
+     serwer w sieci firmy, tylko do odczytu, i idzie do niej symbol albo model
+     maszyny. Subiekt czytamy z lokalnego
+     odczytu `sgt_*`, nie na żywo. Jedyne żądanie na zewnątrz to ODCZYT naszych aktywnych
      ofert Allegro po sygnaturze w `oferty_towaru`, tą samą funkcją co fakty
      szkicu. Powód, decyzją właściciela: szkic ma od razu nieść link, a kopia
      ofert zna tylko aukcje, pod którymi ktoś pisał. W żądaniu idzie sam
@@ -67,6 +71,8 @@ export type OfertyPoSygnaturze = (symbole: readonly string[]) => Promise<Map<str
 
 export interface ZaleznosciNarzedzi {
   ofertyPoSygnaturze?: OfertyPoSygnaturze;
+  /** Baza PIM; `null` wyłącza jej narzędzia. Brak pola znaczy „jak w konfiguracji”. */
+  pim?: ZrodloPim | null;
 }
 
 /** Ślad jednego wywołania — do zapisu przy wymianie i na ekran agenta. */
@@ -124,6 +130,18 @@ export const DEFINICJE: DefinicjaNarzedzia[] = [
     "Nasze AKTYWNE oferty Allegro dla kartoteki o danym symbolu: adres aukcji, tytuł i cena. "
     + "Gdy kopia w bazie nie zna oferty, sprawdza Allegro teraz. Użyj dla każdej kartoteki, "
     + "którą proponujesz klientowi, i gdy chcesz podać link do naszej aukcji albo cenę."),
+];
+
+/* Osobna lista, bo bez skonfigurowanego PIM-a model ma nie wiedzieć o jego
+   narzędziach: wołałby je i płacił rundą za odmowę. Zawsze za `DEFINICJE`. */
+export const DEFINICJE_PIM: DefinicjaNarzedzia[] = [
+  argument("pim_towar",
+    "Baza PIM o jednej naszej kartotece: parametry techniczne, numery OEM i do jakich maszyn pasuje, "
+    + "z werdyktem. Podaj nasz symbol, a po kresce model maszyny klienta, np. „NZ-0421 | Husqvarna LC 140S”. "
+    + "Użyj, zanim napiszesz, że część pasuje albo nie pasuje. Maszyna spoza listy znaczy „nie wiemy”."),
+  argument("pim_maszyna",
+    "Nasze części do maszyny klienta według bazy PIM. Podaj markę i model, a po kresce rodzaj części, "
+    + "np. „Stihl MS 250 | gaźnik”. Użyj, gdy klient podał maszynę i szuka do niej części."),
 ];
 
 /** Ile aktywnych ofert pokazuje `oferty_towaru`. Więcej linków klient i tak nie kliknie. */
@@ -459,12 +477,15 @@ export function zestawNarzedzi(
     }
     return p;
   };
+  const pim = zalezne.pim === undefined ? (pimWlaczony() ? pimHttp : null) : zalezne.pim;
   return {
-    definicje: DEFINICJE,
+    definicje: pim ? [...DEFINICJE, ...DEFINICJE_PIM] : DEFINICJE,
     async wykonaj(nazwa, wejscie) {
       const q = String((wejscie as { zapytanie?: unknown } | null)?.zapytanie ?? "").trim().slice(0, 120);
       if (!zwin(q)) return { wynik: "Puste zapytanie." as WynikNarzedzia, blad: true };
       try {
+        if (pim && nazwa === "pim_towar") return { wynik: wynik(await pimTowar(pim, q)), blad: false };
+        if (pim && nazwa === "pim_maszyna") return { wynik: wynik(await pimMaszyna(pim, subiekt, q)), blad: false };
         switch (nazwa) {
           case "szukaj_towaru": return { wynik: szukajTowaru(subiekt, q, database), blad: false };
           case "karta_towaru": return { wynik: kartaTowaru(subiekt, q, database), blad: false };

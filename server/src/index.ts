@@ -67,6 +67,7 @@ import { problemAllegro, problemUserAgenta, stanPolaczenia } from "./services/al
 import { nienazwaneTypyDostaw } from "./adapters/typy-dokumentow.js";
 import { brakDostepuDoZdjec } from "./adapters/zdjecia.sgt.js";
 import { brakDostepuDoTla } from "./adapters/tlo.js";
+import { brakDostepuDoPim } from "./adapters/pim.http.js";
 import { statystykiWlasnych } from "./services/zdjecia-wlasne.js";
 import { statystykiZdjec, zapomnijBrakiZdjec } from "./services/zdjecia.js";
 import { zamelduj, stanWorkera, stanSfery, zaleglosciMm } from "./services/process-state.js";
@@ -393,6 +394,8 @@ export async function buildApp(opcje: {
          czyli tak samo, jak gdy magazynier sam wybrał „ZOSTAW TŁO". Różnicy
          nie widać nigdzie poza tym zdaniem. */
       brakDostepuDoTla,
+      /* PIM nie odpowiada: szkice wychodzą uboższe, ale wyglądają normalnie. */
+      brakDostepuDoPim,
       /* Kod dostawy bez nazwy nie zatrzymuje pracy, więc nie jest błędem
          konfiguracji — ale dokumenty chodzą wtedy po ekranie jako `TYP-7`
          i ktoś powinien to dokończyć. Bez tej linii nie miałoby to gdzie
