@@ -10,6 +10,18 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.658.1 — 22 grudnia 2026
+
+Serwer robił dobową kopię bazy tylko między 1:00 a 5:00. Komputer wyłączany na
+noc nie trafiał w to okno, więc kopii nie było od tygodni. Teraz serwer
+nadrabia ją przy pierwszym starcie danego dnia, zanim zacznie przyjmować
+połączenia. Start trwa wtedy o kilka sekund dłużej. Kolejny restart tego
+samego dnia drugiej kopii nie robi.
+
+Komputer uśpiony, a nie wyłączony, budzi się bez startu serwera. Wtedy zaległa
+kopia czeka na najbliższy restart, a stan systemu przypomina o niej po dwóch
+dobach.
+
 ## 0.658.0 — 22 grudnia 2026
 
 **Szkic odpowiedzi wie, do jakich maszyn część pasuje.** Przy pytaniu o ofertę
