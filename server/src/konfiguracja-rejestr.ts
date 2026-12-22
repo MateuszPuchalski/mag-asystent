@@ -348,7 +348,7 @@ export const KLUCZE: readonly Klucz[] = [
     opis: "Czy szkic proponuje pasujący towar z naszej oferty, gdy jest okazja." },
   { klucz: "AGENT_POTRZEBNE", grupa: "agent", kto: "wlasciciel", edycja: PRZELACZNIK,
     nazwa: "Czego brakuje do pewnej odpowiedzi", wartosci: WL_E,
-    opis: "Czy szkic wypisuje dane, których mu brakuje, i kto je ma." },
+    opis: "Czy szkic wypisuje dane, których mu brakuje, i kto je ma; taki szkic nie wychodzi bez człowieka." },
   { klucz: "WERDYKT_UZNANIE_DO_ZL", grupa: "agent", kto: "wlasciciel", edycja: LICZBA,
     nazwa: "Reklamacja: uznanie do kwoty", jednostka: ["zł", "zł", "zł"],
     opis: "Do tej kwoty automat proponuje uznanie reklamacji bez innego kryterium." },

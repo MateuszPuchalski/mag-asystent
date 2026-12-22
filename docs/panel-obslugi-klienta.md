@@ -2516,6 +2516,7 @@ o człowieka. Potem, w chwili wysyłki:
 1. decyzja jest dalej decyzją ostatniej wiadomości klienta;
 2. nikt jeszcze nie odpisał;
 3. szkic powstał pod tę wiadomość i tę decyzję, a agent go nie odrzucił;
+   szkic nie ma zastrzeżeń ani listy `potrzebne`;
 4. agent nie pisze własnego szkicu;
 5. rozmowy nie prowadzi człowiek;
 6. sufit godzinowy nie jest wyczerpany.
@@ -2523,6 +2524,11 @@ o człowieka. Potem, w chwili wysyłki:
 Warunek „nikt przy niej nie siedzi” usunięto (0.656.0) razem z obecnością
 (§6.3). Warunek „szkic bez dopytania” odszedł razem z dopytaniem. Warunek K
 z §14.6g stoi w kodzie zaraz po 3.
+
+**Szkic, który czegoś potrzebuje, czeka na człowieka (@wydanie).** Decyzja
+właściciela z 22 grudnia 2026. Lista `potrzebne` mówi, czego modelowi brakuje
+do pewnej odpowiedzi, a wysłanej wiadomości nie da się cofnąć. Wyłączenie
+`AGENT_POTRZEBNE` czyści tę listę, więc zdejmuje też ten warunek.
 
 Każdy niespełniony warunek oznacza „nie wysyłaj", a rozmowa czeka na agenta
 jak dotąd.

@@ -157,21 +157,24 @@ export async function wyslijNaZywo(rozmowyId: number[], deps: NaZywoDeps = {}): 
 
     /* 3. Szkic pod tę wiadomość i tę decyzję, bez zastrzeżeń, nieodrzucony
           i nieruszony przez agenta. Zastrzeżenie znaczy, że model czegoś
-          nie wiedział, a wtedy zgaduje on, nie fakty. */
-    const szkic = database.prepare(`SELECT tresc, message_id, decyzja_id, zastrzezenia, ocena, narzedzia
+          nie wiedział, a wtedy zgaduje on, nie fakty. To samo mówi niepusta
+          lista `potrzebne`. Sprawdzamy ją i tu, bo propozycja mogła powstać
+          przed nowym szkicem tej samej decyzji. */
+    const szkic = database.prepare(`SELECT tresc, message_id, decyzja_id, zastrzezenia, potrzebne, ocena, narzedzia
       FROM szkic_copilota WHERE conversation_id = ?`).get(rozmowa) as
       { tresc: string; message_id: number | null; decyzja_id: number | null;
-        zastrzezenia: string | null; ocena: string | null; narzedzia: string | null } | undefined;
+        zastrzezenia: string | null; potrzebne: string | null; ocena: string | null; narzedzia: string | null } | undefined;
     if (!szkic || Number(szkic.message_id) !== wiadomosc
       || Number(szkic.decyzja_id) !== Number(p.decyzja_id)
-      || szkic.ocena !== null || !bezZastrzezen(szkic.zastrzezenia)
+      || szkic.ocena !== null || !pustaLista(szkic.zastrzezenia)
+      || !pustaLista(szkic.potrzebne)
       || !String(szkic.tresc ?? "").trim()) { pomin("szkic"); continue; }
 
     /* K. Szkic, który sięgał do kartoteki, czeka na człowieka. Ceny i linki
           wzięte przez model z bazy nie wychodzą do klienta bez spojrzenia
           agenta, dopóki właściciel nie zdecyduje inaczej. Sprawdzenie stoi
           przy szkicu, bo czyta ten sam wiersz. */
-    if (!bezNarzedzi(szkic.narzedzia)) {
+    if (!pustaLista(szkic.narzedzia)) {
       pomin("narzedzia");
       oznaczNarzedzia(database, p);
       continue;
@@ -260,19 +263,14 @@ export async function wyslijNaZywo(rozmowyId: number[], deps: NaZywoDeps = {}): 
   return w;
 }
 
-/** Pusta lista zastrzeżeń. Uszkodzony JSON to brak wiedzy, więc nie wysyłamy. */
-function bezZastrzezen(json: string | null): boolean {
+/** Pusta lista szkicu: zastrzeżeń, potrzebnych danych albo narzędzi. Uszkodzony JSON to brak wiedzy, więc nie wysyłamy. */
+function pustaLista(json: string | null): boolean {
   try {
     const lista = JSON.parse(json ?? "[]") as unknown;
     return Array.isArray(lista) && lista.length === 0;
   } catch {
     return false;
   }
-}
-
-/** Pusta lista narzędzi szkicu. Uszkodzony JSON to brak wiedzy, więc nie wysyłamy. */
-function bezNarzedzi(json: string | null): boolean {
-  return bezZastrzezen(json);
 }
 
 /**
