@@ -4,6 +4,7 @@ import { logEvent } from "./events.js";
 import {
   czytajStan,
   kopiaNocna,
+  kopiaZalegla,
   rekoncyliacjaDzisiaj,
   wOknieNocnym,
   zapiszRekoncyliacje,
@@ -33,6 +34,37 @@ export const TAKT_NOCNY_MS = 60 * 60 * 1000;
 export interface WynikNocy {
   kopia: string | null;
   rozjazdow: number | null;
+}
+
+/**
+ * Zaległa kopia doby. Woła ją `main()` PRZED otwarciem portu.
+ *
+ * Tylko przy `SGT_MODE=mssql`: dane demo nie mają czego chronić, a `--watch`
+ * robiłby ich kopię przy pierwszym starcie każdego dnia.
+ *
+ * Rekoncyliacji tu nie ma. Porównuje ona zapisy z read-modelem, a ten przy
+ * starcie jest jeszcze sprzed nocy i pokazałby rozjazdy, których nie ma.
+ *
+ * Nie rzuca: kopia, która padła, nie ma prawa zatrzymać magazynu. Zdanie
+ * o niej trafia do zdrowia, bo `kopiaZalegla` zapisuje błąd w stanie kopii.
+ */
+export function nadrobKopie(
+  sgtMode: string = config.sgtMode,
+  teraz: string = new Date().toISOString(),
+): string | null {
+  if (sgtMode !== "mssql") return null;
+  try {
+    const plik = kopiaZalegla(db(), config.kopie.katalog, teraz);
+    if (plik) {
+      console.log(`[kopie] zaległa kopia bazy przy starcie: ${plik}`);
+      logEvent("kopia_bazy", "system", null,
+        { plik, katalog: config.kopie.katalog, przyStarcie: true });
+    }
+    return plik;
+  } catch (e) {
+    console.error(`[kopie] zaległa kopia NIE POWSTAŁA: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
 }
 
 export function przebiegNocny(teraz: string = new Date().toISOString()): WynikNocy {

@@ -94,7 +94,7 @@ import { sledzDosylki } from "./services/dosylka.js";
 import { sledzPaczki } from "./services/reklamacja-paczka.js";
 import { czytajStan, problemyKopii } from "./services/kopie-bazy.js";
 import { liniaLogu, stanPamieci, zapiszProbke } from "./services/pamiec-procesu.js";
-import { przebiegNocny, TAKT_NOCNY_MS } from "./services/przebieg-nocny.js";
+import { nadrobKopie, przebiegNocny, TAKT_NOCNY_MS } from "./services/przebieg-nocny.js";
 import { sprzatnijWejscia } from "./services/copilot-wejscie.js";
 import { przebiegRaportow, TAKT_RAPORTOW_MS } from "./services/raport-tygodnia.js";
 import { podNssm, ustawRestart } from "./services/restart.js";
@@ -587,6 +587,9 @@ async function main() {
      w buildApp(): testy tras sprawdzają bootstrap „pierwsze konto bez
      sesji", który by przy gotowym koncie zniknął. */
   ziarnoKontaDemo();
+  /* Przed portem i przed taktami: kopia zatrzymuje proces na kilka sekund,
+     a teraz nikt jeszcze na niego nie czeka. */
+  nadrobKopie();
   zamelduj("api");
   /* Wpis w `PRZEPLYW_NA_ZYWO`, którego tryb na żywo nie obsłuży, mówi o sobie
      przy starcie. Inaczej właściciel czekałby na odpowiedzi, które nie wyjdą. */
