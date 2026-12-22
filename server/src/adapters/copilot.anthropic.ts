@@ -588,12 +588,12 @@ export const INSTRUKCJA_SZKICU = [
 ].join("\n");
 
 /**
- * Wersja instrukcji szkicu razem z opisami narzędzi (`DEFINICJE`), bo obie
+ * Wersja instrukcji szkicu razem z opisami narzędzi (`DEFINICJE`, `DEFINICJE_PIM`), bo obie
  * idą w prefiksie żądania. Księga zapisuje ją przy każdym wywołaniu, żeby
  * pomiar oddzielił szkice starej instrukcji od nowej. Zmieniasz tekst
  * albo opis narzędzia, podnosisz numer. Pilnuje skrót w `wersje-instrukcji.test.ts`.
  */
-export const PROMPT_SZKICU = "s3";
+export const PROMPT_SZKICU = "s4";
 
 /* Ile rund narzędzi na jeden szkic. Niewiele, bo szkic
    ma już fakty, a sięga po bazę tylko o towar spoza nich: znajdź symbol,

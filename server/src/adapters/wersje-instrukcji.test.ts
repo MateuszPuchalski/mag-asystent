@@ -5,7 +5,7 @@ import {
   INSTRUKCJA_KLASYFIKACJI, INSTRUKCJA_OCENY, INSTRUKCJA_SZKICU,
   PROMPT_KLASYFIKACJI, PROMPT_OCENY, PROMPT_SZKICU,
 } from "./copilot.anthropic.js";
-import { DEFINICJE } from "../services/copilot-narzedzia.js";
+import { DEFINICJE, DEFINICJE_PIM } from "../services/copilot-narzedzia.js";
 
 /* ── Strażnik wersji instrukcji ──────────────────────────────────────────────
    Księga zapisuje przy każdym wywołaniu numer instrukcji, a pomiar dzieli
@@ -21,12 +21,12 @@ import { DEFINICJE } from "../services/copilot-narzedzia.js";
 
 const SKROTY: Record<string, Record<string, string>> = {
   PROMPT_KLASYFIKACJI: { k5: "f261e501c1045be0" },
-  PROMPT_SZKICU: { s1: "848e05a0269b19e2", s2: "9faf6aacd3357096", s3: "66503e0cf0c16d8d" },
+  PROMPT_SZKICU: { s1: "848e05a0269b19e2", s2: "9faf6aacd3357096", s3: "66503e0cf0c16d8d", s4: "ca64de191c1e4130" },
   PROMPT_OCENY: { o1: "e7ee51af6bf29844" },
 };
 
 const skrot = (tekst: string) => createHash("sha256").update(tekst).digest("hex").slice(0, 16);
-const narzedzia = JSON.stringify(DEFINICJE);
+const narzedzia = JSON.stringify([...DEFINICJE, ...DEFINICJE_PIM]);
 
 const BIEZACE: Array<{ nazwa: string; wersja: string; tekst: string }> = [
   { nazwa: "PROMPT_KLASYFIKACJI", wersja: PROMPT_KLASYFIKACJI, tekst: INSTRUKCJA_KLASYFIKACJI },

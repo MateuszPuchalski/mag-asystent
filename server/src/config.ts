@@ -636,6 +636,18 @@ export const config = {
   },
 
   /**
+   * Baza PIM: numery OEM, parametry i dopasowania części do maszyn. Domyślnie
+   * WYŁĄCZONA, włącza ją komplet trzech wartości. Konto zakłada w PIM-ie
+   * `konto_ai.py`; ma wyłącznie odczyt (`adapters/pim.http.ts`).
+   */
+  pim: {
+    url: prostujUkosniki((process.env.PIM_URL ?? "").trim()),
+    userId: (process.env.PIM_USER_ID ?? "").trim(),
+    pin: (process.env.PIM_PIN ?? "").trim(),
+    timeoutMs: num(process.env.PIM_TIMEOUT_MS, 5_000, "PIM_TIMEOUT_MS"),
+  },
+
+  /**
    * Sellasist REST API — system, przez który przechodzą zamówienia firmy.
    * Domyślnie WYŁĄCZONY: bez `SELLASIST_KONTO` i `SELLASIST_API_KEY` serwer
    * nie wysyła tam ani jednego żądania. Klucz generuje się w Sellasist,
@@ -1364,6 +1376,15 @@ export function bledyKonfiguracji(c: Config = config): string[] {
     bledy.push(`AKTUALIZACJA_KANAREK=${a.kanarek} — oczekuję adresu, np. http://localhost:3002.`);
   }
 
+  /* PIM: niepełny komplet to OSTRZEŻENIE, z tego samego powodu co para
+     Sellasist niżej. Błędem jest dopiero wartość, która nie zadziała nigdy. */
+  if (c.pim.url && !/^https?:\/\/[^\s/]+/.test(c.pim.url)) {
+    bledy.push(`PIM_URL=${bezpiecznaWartosc(c.pim.url)} — oczekuję adresu, np. http://127.0.0.1:8000.`);
+  }
+  if (c.pim.userId && !/^\d+$/.test(c.pim.userId)) {
+    bledy.push(`PIM_USER_ID=${bezpiecznaWartosc(c.pim.userId)} — oczekuję numeru konta, np. 5.`);
+  }
+
   /* Sellasist: połowa pary to OSTRZEŻENIE (`ostrzezeniaKonfiguracji`), nie
      błąd. Panel zapisuje jeden klucz naraz, więc błąd odrzuciłby pierwszy
      z dwóch wpisów i pary nie dałoby się ustawić wcale. */
@@ -1614,6 +1635,11 @@ export function ostrzezeniaKonfiguracji(c: Config = config): string[] {
       `${c.copilot.wycofane.join(", ")} w wertis.env nic już nie robi — dostawcę rozpoznawania wybiera ` +
         "sam TYPESAFE_API_KEY. Wpis można usunąć. Serwer działa dalej.",
     );
+  }
+  const brakPim = ([["PIM_URL", c.pim.url], ["PIM_USER_ID", c.pim.userId], ["PIM_PIN", c.pim.pin]] as const)
+    .filter(([, w]) => !w).map(([k]) => k);
+  if (brakPim.length === 1 || brakPim.length === 2) {
+    ostrzezenia.push(`Baza PIM wyłączona: brak ${brakPim.join(" i ")}. Szkice powstają bez niej. Serwer działa dalej.`);
   }
   /* Połowa pary Sellasist zostawia integrację wyłączoną (`sellasistWlaczony`
      wymaga obu). Mówimy o tym przy starcie, bo biuro czekałoby na numery. */

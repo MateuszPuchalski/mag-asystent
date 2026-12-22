@@ -28,6 +28,8 @@ export const OBOWIAZUJE: Readonly<Record<string, Pole>> = {
 
   ALLEGRO_CLIENT_ID: (c) => c.allegro.clientId,
   ALLEGRO_USER_AGENT: (c) => c.allegro.userAgent,
+  PIM_URL: (c) => c.pim.url,
+  PIM_USER_ID: (c) => c.pim.userId,
   SELLASIST_KONTO: (c) => c.sellasist.konto,
   SELLASIST_STATUSY_ZEBRANE: (c) => c.sellasist.statusyZebrane,
   SELLASIST_STATUSY_POMYLKA: (c) => c.sellasist.statusyPomylka,

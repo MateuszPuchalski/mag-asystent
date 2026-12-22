@@ -1,3 +1,5 @@
+import { pimHttp, pimWlaczony, type ZrodloPim } from "../adapters/pim.http.js";
+import { opisTowaruPim } from "./pim.js";
 import type { DatabaseSync } from "node:sqlite";
 import { db, transaction } from "../db/db.js";
 import type { SubiektAdapter } from "../adapters/subiekt.js";
@@ -97,7 +99,10 @@ export type RodzajFaktu =
   | "lekcja"
   /* Wskazówki właściciela z Ustawień → Agent: styl i czy proponować towar.
      Wskazówka jak lekcja: mówi, jak pisać, a nie co jest prawdą. */
-  | "wskazowka";
+  | "wskazowka"
+  /* Parametry, numery OEM i dopasowania z bazy PIM. Osobny rodzaj, bo jako
+     jedyny niesie werdykt „pasuje” sprawdzony przez ludzi albo reguły PIM-a. */
+  | "pim";
 
 export interface Fakt { id: string; rodzaj: RodzajFaktu; zdanie: string }
 
@@ -176,10 +181,10 @@ const KATEGORIE_Z_INTAKE = new Set<string>([
  * cyfr to telefon" zjadłaby numery OEM — dokładnie te dane, które szkic ma
  * cytować. Bezpieczeństwo bierze się z KONSTRUKCJI: fakty składa TEN PLIK z własnych
  * danych firmy, bez tekstu klienta, bez półki, bez nazwiska pracownika.
- * Składają je dwa miejsca i oba są tutaj: `kontekstSzkicu()` (czysty odczyt)
- * oraz `dopiszLinkiOfert()`, które dokłada adresy naszych aktywnych
- * aukcji — jedyny fakt wymagający sieci, więc jedyny, którego czysty odczyt
- * nie mógł zebrać. Producentem tego typu jest ten jeden plik.
+ * Składają je trzy miejsca i wszystkie są tutaj: `kontekstSzkicu()` (czysty odczyt)
+ * oraz `dopiszLinkiOfert()` i `dopiszPim()`, które dokładają adresy naszych
+ * aktywnych aukcji i wiedzę PIM-a — fakty wymagające sieci, więc takie, których
+ * czysty odczyt nie mógł zebrać. Producentem tego typu jest ten jeden plik.
  */
 export type FaktyBezpieczne = string & { readonly __fakty: unique symbol };
 
@@ -856,6 +861,37 @@ export function dopiszLinkiOfert(
   };
 }
 
+/** Ile kartotek rozmowy pytamy w PIM-ie. Każda to trzy żądania w sieci firmy. */
+const KARTOTEK_PIM = 3;
+/** Sufit znaków jednego faktu z PIM-a: nóż uniwersalny pasuje do setek maszyn. */
+const ZNAKOW_PIM = 2500;
+
+/**
+ * Dokłada do faktów to, co o kartotekach rozmowy wie PIM.
+ *
+ * Jako FAKT, a nie tylko narzędzie, bo najczęstsze pytanie brzmi „czy to pasuje
+ * do mojej kosiarki” i dotyczy oferty, którą model już ma na stole. Po narzędzie
+ * sięga dopiero przy towarze spoza faktów.
+ *
+ * Do PIM-a idzie sam symbol. Rozmowa zostaje u nas i służy tylko do wybrania
+ * z odpowiedzi maszyn, o których klient pisze. Błąd PIM-a nie przerywa szkicu.
+ */
+export async function dopiszPim(k: KontekstSzkicu, pim: ZrodloPim | null): Promise<KontekstSzkicu> {
+  if (!pim || k.kartoteki.size === 0) return k;
+  const opisy = await Promise.all([...k.kartoteki.values()].slice(0, KARTOTEK_PIM).map(async (t) => {
+    const linie = await opisTowaruPim(pim, t.symbol, String(k.watek)).catch(() => null);
+    return linie ? `Baza PIM o kartotece ${t.symbol}: ${linie.join(". ")}`.replace(/\s+/g, " ").trim() : null;
+  }));
+  const fakty = [...k.fakty];
+  for (const z of opisy) {
+    if (!z) continue;
+    fakty.push({ id: `F${fakty.length + 1}`, rodzaj: "pim",
+      zdanie: z.length > ZNAKOW_PIM ? `${z.slice(0, ZNAKOW_PIM)} […ucięte]` : z });
+  }
+  if (fakty.length === k.fakty.length) return k;
+  return { ...k, fakty, tekstFaktow: fakty.map((f) => `${f.id}: ${f.zdanie}`).join("\n") as FaktyBezpieczne };
+}
+
 /**
  * Dociąga stan paczki zamówienia rozmowy, gdy zapisany jest pusty albo stary.
  *
@@ -1066,8 +1102,9 @@ export async function ulozSzkic(
      TU, nie w `kontekstSzkicu` — tamten zostaje czystym odczytem. Błąd, także
      limit, nie przerywa szkicu: to ostatnie żądanie do Allegro na tej drodze,
      więc nie ma czego chronić przed pogłębieniem przerwy. */
-  const k = dopiszLinkiOfert(kontekst, await ofertyPoSygnaturze(
+  const zLinkami = dopiszLinkiOfert(kontekst, await ofertyPoSygnaturze(
     [...kontekst.kartoteki.values()].map((x) => x.symbol)));
+  const k = await dopiszPim(zLinkami, pimWlaczony() ? pimHttp : null);
 
   /* ── ZDJĘCIA Z ROZMOWY ────────────────────────────────────────────────────
      Pobranie stoi PRZED asercją maskowania, bo bajty nie mają prawa wyjść,
