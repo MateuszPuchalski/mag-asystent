@@ -274,10 +274,12 @@ test("2. odpowiedź agenta właśnie leci albo zawisła jako niepewna", async ()
   assert.deepEqual(zdarzenia(b.d, "przeplyw_na_zywo").at(-1)?.payload?.powody, { odpisano: 1 });
 });
 
-test("3. szkic z zastrzeżeniem, odrzucony, wstawiony albo spod innej wiadomości nie wychodzi", async () => {
+test("3. szkic z zastrzeżeniem, z brakującą daną, odrzucony, wstawiony albo spod innej wiadomości nie wychodzi", async () => {
   for (const zmiana of [
     "UPDATE szkic_copilota SET zastrzezenia='[\"Nie znam numeru przesyłki\"]' WHERE conversation_id=?",
     "UPDATE szkic_copilota SET zastrzezenia='to nie JSON' WHERE conversation_id=?",
+    "UPDATE szkic_copilota SET potrzebne='[\"Numer listu, ma go magazyn\"]' WHERE conversation_id=?",
+    "UPDATE szkic_copilota SET potrzebne='to nie JSON' WHERE conversation_id=?",
     "UPDATE szkic_copilota SET ocena='odrzucony' WHERE conversation_id=?",
     "UPDATE szkic_copilota SET ocena='wstawiony' WHERE conversation_id=?",
     "UPDATE szkic_copilota SET decyzja_id=NULL WHERE conversation_id=?",

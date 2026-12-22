@@ -62,25 +62,26 @@ test("tabela przepływów jest decyzją właściciela — przypięta co do kateg
 });
 
 test("kategoria spoza słownika, „nic do zrobienia”, zastępcze i awaria — żadnej propozycji", () => {
-  assert.deepEqual(P.propozycje({ ...DOBRA, kategoria: "dobor" }, { zastrzezen: 0 }), []);
-  assert.deepEqual(P.propozycje({ ...DOBRA, kategoria: "toString" }, { zastrzezen: 0 }), []);
-  assert.deepEqual(P.propozycje({ ...DOBRA, akcja: "NO_ACTION" }, { zastrzezen: 0 }), []);
+  assert.deepEqual(P.propozycje({ ...DOBRA, kategoria: "dobor" }, { zastrzezen: 0, potrzebnych: 0 }), []);
+  assert.deepEqual(P.propozycje({ ...DOBRA, kategoria: "toString" }, { zastrzezen: 0, potrzebnych: 0 }), []);
+  assert.deepEqual(P.propozycje({ ...DOBRA, akcja: "NO_ACTION" }, { zastrzezen: 0, potrzebnych: 0 }), []);
   assert.deepEqual(P.propozycje({ ...DOBRA, kategoria: "COMPLAINT", zrodlo: "FALLBACK" }, null), []);
   assert.deepEqual(P.propozycje({ ...DOBRA, kategoria: "COMPLAINT", status: "FAILED" }, null), []);
 });
 
 test("wysyłka stoi na najwęższej bramce — każdy warunek osobno ją zamyka", () => {
-  assert.deepEqual(rodzaje(P.propozycje(DOBRA, { zastrzezen: 0 })), ["wyslij"]);
+  assert.deepEqual(rodzaje(P.propozycje(DOBRA, { zastrzezen: 0, potrzebnych: 0 })), ["wyslij"]);
   const zamyka: Array<[string, Parameters<typeof P.propozycje>]> = [
-    ["przegląd", [{ ...DOBRA, status: "NEEDS_REVIEW" }, { zastrzezen: 0 }]],
-    ["średnia pewność", [{ ...DOBRA, pewnosc: "srednia" }, { zastrzezen: 0 }]],
-    ["brak pewności", [{ ...DOBRA, pewnosc: null }, { zastrzezen: 0 }]],
-    ["wymaga człowieka", [{ ...DOBRA, wymagaCzlowieka: true }, { zastrzezen: 0 }]],
-    ["brak danych zamówienia", [{ ...DOBRA, brakDanychZamowienia: true }, { zastrzezen: 0 }]],
-    ["brak danych produktu", [{ ...DOBRA, brakDanychProduktu: true }, { zastrzezen: 0 }]],
+    ["przegląd", [{ ...DOBRA, status: "NEEDS_REVIEW" }, { zastrzezen: 0, potrzebnych: 0 }]],
+    ["średnia pewność", [{ ...DOBRA, pewnosc: "srednia" }, { zastrzezen: 0, potrzebnych: 0 }]],
+    ["brak pewności", [{ ...DOBRA, pewnosc: null }, { zastrzezen: 0, potrzebnych: 0 }]],
+    ["wymaga człowieka", [{ ...DOBRA, wymagaCzlowieka: true }, { zastrzezen: 0, potrzebnych: 0 }]],
+    ["brak danych zamówienia", [{ ...DOBRA, brakDanychZamowienia: true }, { zastrzezen: 0, potrzebnych: 0 }]],
+    ["brak danych produktu", [{ ...DOBRA, brakDanychProduktu: true }, { zastrzezen: 0, potrzebnych: 0 }]],
     ["brak szkicu", [DOBRA, null]],
-    ["zastrzeżenie w szkicu", [DOBRA, { zastrzezen: 1 }]],
-    ["kategoria bez wysyłki", [{ ...DOBRA, kategoria: "INVOICE" }, { zastrzezen: 0 }]],
+    ["zastrzeżenie w szkicu", [DOBRA, { zastrzezen: 1, potrzebnych: 0 }]],
+    ["szkic czegoś potrzebuje", [DOBRA, { zastrzezen: 0, potrzebnych: 1 }]],
+    ["kategoria bez wysyłki", [{ ...DOBRA, kategoria: "INVOICE" }, { zastrzezen: 0, potrzebnych: 0 }]],
   ];
   for (const [powod, argumenty] of zamyka) {
     assert.deepEqual(P.propozycje(...argumenty), [], `${powod} nie zamknął wysyłki`);
@@ -88,7 +89,7 @@ test("wysyłka stoi na najwęższej bramce — każdy warunek osobno ją zamyka"
   /* Mapowanie Allegro to fakt ze struktury wątku, nie zgadywanie modelu,
      więc zastępuje pewność. */
   assert.deepEqual(rodzaje(P.propozycje({ ...DOBRA, zrodlo: "ALLEGRO_MAPPING", pewnosc: null },
-    { zastrzezen: 0 })), ["wyslij"]);
+    { zastrzezen: 0, potrzebnych: 0 })), ["wyslij"]);
 });
 
 test("pilne bez warunku pewności, krok tylko przy rozpoznaniu bez przeglądu", () => {
@@ -158,6 +159,12 @@ test("szkic spod innej decyzji nie daje „wyslij”; świeży szkic dopisuje je
   szkic(a.r, a.m, a.k, ["Brak numeru listu w faktach"]);
   assert.equal(P.zapiszPropozycje(db(), [a.r]), 0, "zastrzeżenie odcina wysyłkę");
   szkic(a.r, a.m, a.k);
+  const potrzebne = db().prepare("UPDATE szkic_copilota SET potrzebne=? WHERE conversation_id=?");
+  potrzebne.run('["Numer listu, ma go magazyn"]', a.r);
+  assert.equal(P.zapiszPropozycje(db(), [a.r]), 0, "brakująca dana odcina wysyłkę");
+  potrzebne.run("to nie JSON", a.r);
+  assert.equal(P.zapiszPropozycje(db(), [a.r]), 0, "uszkodzona lista odcina wysyłkę");
+  potrzebne.run("[]", a.r);
   assert.equal(P.zapiszPropozycje(db(), [a.r]), 1);
 });
 
