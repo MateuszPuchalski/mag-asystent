@@ -5,7 +5,7 @@ model: inherit
 ---
 
 Pracujesz wyłącznie w `server/`. Zanim cokolwiek zmienisz, przeczytaj
-`server/CLAUDE.md` — zasady obszaru nie wczytują się same.
+`server/CLAUDE.md`.
 
 ## Granice
 

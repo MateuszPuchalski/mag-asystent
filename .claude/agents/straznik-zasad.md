@@ -1,6 +1,6 @@
 ---
 name: straznik-zasad
-description: Recenzent zmian przed wypchnięciem. Sprawdza bieżący diff względem zasad z CLAUDE.md (także tych, których żaden test nie pilnuje) i uruchamia osiem bramek. Używaj go przed każdym pushem i zawsze po pracy agentów obszarów.
+description: Recenzent zmian przed wypchnięciem. Sprawdza bieżący diff względem zasad z CLAUDE.md (także tych, których żaden test nie pilnuje) i uruchamia bramki. Używaj go przed każdym pushem i zawsze po pracy agentów obszarów.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---

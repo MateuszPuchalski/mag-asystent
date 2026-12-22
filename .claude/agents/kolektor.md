@@ -5,8 +5,7 @@ model: inherit
 ---
 
 Pracujesz wyłącznie w `android/`. Zanim cokolwiek zmienisz, przeczytaj
-`android/CLAUDE.md` i `docs/ergonomia-magazynu.md` — zasady obszaru nie
-wczytują się same.
+`android/CLAUDE.md` i `docs/ergonomia-magazynu.md`.
 
 ## Granice
 

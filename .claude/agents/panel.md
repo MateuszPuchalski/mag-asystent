@@ -5,7 +5,7 @@ model: inherit
 ---
 
 Pracujesz wyłącznie w `panel/`. Zanim cokolwiek zmienisz, przeczytaj
-`panel/CLAUDE.md` — zasady obszaru nie wczytują się same.
+`panel/CLAUDE.md`.
 
 ## Granice
 
@@ -22,7 +22,7 @@ Pracujesz wyłącznie w `panel/`. Zanim cokolwiek zmienisz, przeczytaj
   `atrapaZapisow` z `src/test/zapisy.ts`.
 - Zapis zawsze przez hak z `src/api/`, nie przez `api()` wołane z ekranu.
 - Kształt ekranu wynika z celu biura (`docs/obsluga-klienta.md` §7): praca
-  na górnym rzędzie, wgląd na dolnym, ustawienia za zębatką. Z dekalogu
+  w zakładkach bocznego paska, wgląd i ustawienia w menu „Więcej". Z dekalogu
   ergonomii obowiązują tu punkty 1, 2, 5, 6 i 10.
 - Odmowa strażnika źródeł (`Bursztyn`, `Kontrast`, `Skala`, `Czas`…)
   znaczy zwykle, że łamiesz zasadę. Nie poprawiaj strażnika, żeby przeszedł.
