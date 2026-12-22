@@ -2525,7 +2525,7 @@ Warunek „nikt przy niej nie siedzi” usunięto (0.656.0) razem z obecnością
 (§6.3). Warunek „szkic bez dopytania” odszedł razem z dopytaniem. Warunek K
 z §14.6g stoi w kodzie zaraz po 3.
 
-**Szkic, który czegoś potrzebuje, czeka na człowieka (@wydanie).** Decyzja
+**Szkic, który czegoś potrzebuje, czeka na człowieka (0.657.1).** Decyzja
 właściciela z 22 grudnia 2026. Lista `potrzebne` mówi, czego modelowi brakuje
 do pewnej odpowiedzi, a wysłanej wiadomości nie da się cofnąć. Wyłączenie
 `AGENT_POTRZEBNE` czyści tę listę, więc zdejmuje też ten warunek.

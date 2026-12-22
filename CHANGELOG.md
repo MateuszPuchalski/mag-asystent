@@ -10,6 +10,14 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.657.1 — 22 grudnia 2026
+
+Automat nie wysyła już sam odpowiedzi, przy której szkic wypisał, czego
+potrzebuje, żeby być pewnym. Taka rozmowa czeka na człowieka, jak szkic
+z zastrzeżeniem. Dotyczy tylko kategorii włączonych w `PRZEPLYW_NA_ZYWO`.
+Przy wyłączonym `AGENT_POTRZEBNE` lista braków nie powstaje, więc warunek
+nie działa.
+
 ## 0.657.0 — 22 grudnia 2026
 
 **Panel ma spokojniejszy wygląd.** Menu po lewej zaznacza bieżący ekran belką,
