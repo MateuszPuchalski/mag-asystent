@@ -30,7 +30,8 @@ export const ZOSTAW_NOCNYCH = 14;
 /* Okno nocne po czasie z zegara na ścianie. `VACUUM INTO` w `node:sqlite`
    jest synchroniczne i na czas kopii zatrzymuje obsługę żądań. W nocy nikt
    tego nie zauważy, w dzień kolektor dostałby kilka sekund ciszy. Dlatego
-   zaległa kopia NIE jest nadrabiana w dzień — zdrowie mówi o niej zdaniem. */
+   zaległą kopię nadrabia wyłącznie START serwera, zanim otworzy on port
+   (`kopiaZalegla`). W ciągu dnia pracy nie nadrabia jej nic. */
 export const NOC_OD = 1;
 export const NOC_DO = 5;
 
@@ -210,6 +211,28 @@ export function kopiaNocna(
   teraz: string = new Date().toISOString(),
 ): string | null {
   if (!wOknieNocnym(teraz)) return null;
+  return kopiaDoby(database, katalog, teraz);
+}
+
+/**
+ * Kopia doby nadrobiona przy starcie serwera, bez względu na godzinę.
+ *
+ * Maszyna wyłączana na noc nie trafia w okno nigdy i bez tego nie miałaby
+ * żadnej kopii poza tymi sprzed aktualizacji. Start to jedyna chwila w dzień,
+ * w której kopia nikomu nie przeszkadza: port jest jeszcze zamknięty.
+ *
+ * Nazwa i licznik są te same co w nocy. Liczy się doba, nie pora, więc
+ * restart w ciągu dnia nie robi drugiej kopii.
+ */
+export function kopiaZalegla(
+  database: DatabaseSync,
+  katalog: string = config.kopie.katalog,
+  teraz: string = new Date().toISOString(),
+): string | null {
+  return kopiaDoby(database, katalog, teraz);
+}
+
+function kopiaDoby(database: DatabaseSync, katalog: string, teraz: string): string | null {
   const plik = `noc-${dataLokalna(teraz)}.db`;
   if (fs.existsSync(path.join(katalog, plik))) return null;
 
@@ -275,9 +298,9 @@ export function problemyKopii(
       problemy.push(
         stan.noc
           ? `Ostatnia nocna kopia bazy jest z ${dataLokalna(stan.noc.at)}. `
-            + `Serwer robi ją sam między ${NOC_OD}:00 a ${NOC_DO}:00, więc maszyna była wtedy wyłączona albo kopia pada.`
+            + `Serwer robi ją sam między ${NOC_OD}:00 a ${NOC_DO}:00, a zaległą przy starcie. Zrestartuj wertis-api albo sprawdź log.`
           : `Nie ma jeszcze ani jednej nocnej kopii bazy. `
-            + `Serwer robi ją sam między ${NOC_OD}:00 a ${NOC_DO}:00, więc maszyna była wtedy wyłączona albo kopia pada.`,
+            + `Serwer robi ją sam między ${NOC_OD}:00 a ${NOC_DO}:00, a zaległą przy starcie. Zrestartuj wertis-api albo sprawdź log.`,
       );
     }
   }

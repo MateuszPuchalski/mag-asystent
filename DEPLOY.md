@@ -1352,7 +1352,7 @@ jego poprawkę. Dopiero potem mierz towary sprzedawane.
 | plik | kiedy | ile zostaje |
 |---|---|---|
 | `przed-<czas>-<stara>-do-<nowa>.db` | pierwszy start nowej wersji, PRZED migracją | 5 |
-| `noc-<data>.db` | raz na noc, między 1:00 a 5:00 czasu magazynu | 14 |
+| `noc-<data>.db` | raz na dobę, między 1:00 a 5:00 czasu magazynu, a zaległa przy starcie serwera | 14 |
 
 Kopia to migawka `VACUUM INTO` sprawdzona `PRAGMA quick_check`; zwykłe `cp`
 pliku w trybie WAL gubi ostatnie zapisy. **Kopie na inny dysk:**
