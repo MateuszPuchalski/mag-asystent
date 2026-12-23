@@ -10,6 +10,16 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.659.0 — 23 grudnia 2026
+
+**Kolektor pokazuje, co już policzone.** W ekranie Liczenie doszedł przycisk
+CO JUŻ POLICZONE. Lista idzie regałami i mówi, ile półek jest gotowych.
+Dotknięcie regału rozwija jego półki: policzone z datą, zaczęte z licznikiem
+towarów i te do zrobienia. Półka jest gotowa, gdy każdy jej towar policzono
+w ostatnim pół roku. Tak samo liczy ekran po skanie etykiety. Skan etykiety
+przy otwartej liście od razu zaczyna liczenie tej półki. Lista nie pokazuje
+ilości, więc liczenie zostaje ślepe.
+
 ## 0.658.1 — 22 grudnia 2026
 
 Serwer robił dobową kopię bazy tylko między 1:00 a 5:00. Komputer wyłączany na
