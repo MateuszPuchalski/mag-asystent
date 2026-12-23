@@ -791,3 +791,52 @@ test("towar bez regału zamyka zlecenie biura bez numeru zadania", async () => {
   const z = db().prepare("SELECT status, przypisano_przez FROM zadanie_terenowe WHERE id=?").get(zadanieId) as Record<string, string>;
   assert.deepEqual({ ...z }, { status: "wykonane", przypisano_przez: "Ola" });
 });
+
+test("co już policzone: ta sama reguła co po skanie półki, bez stanów i bez śmieci w adresach", async () => {
+  const m = login("magazynier", "Marek");
+  towar(5, "DON-30", "A01-01-01 B02-01-01", 6);
+  towar(6, "KOS-1", "B02-01-02", 3);
+  towar(7, "SMIEC", "0", 3);
+  towar(8, "STARY", "C03-01-01", 2);
+  type Postep = { gotowe: number; wszystkich: number; regaly: Array<{ regal: string; gotowe: number; polki: Array<{ kod: string; policzone: number; towary: number; ostatnio: string | null }> }> };
+  /* Skan półki i lista muszą mówić to samo, inaczej człowiek nie wie, której wierzyć. */
+  const postep = async (): Promise<Postep> => {
+    const r = await app.inject({ method: "GET", url: "/api/liczenie/postep", headers: m });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.doesNotMatch(r.body, /stan|oczek|ilosc|rez/i, "liczenie zostaje ślepe");
+    const w = r.json() as Postep;
+    for (const p of w.regaly.flatMap((x) => x.polki)) {
+      const l = (await app.inject({ method: "GET", url: `/api/liczenie/regal/${p.kod}`, headers: m })).json().pozycje as Array<{ policzonoTu: boolean }>;
+      assert.deepEqual([p.policzone, p.towary], [l.filter((x) => x.policzonoTu).length, l.length], p.kod);
+    }
+    return w;
+  };
+  let w = await postep();
+  assert.deepEqual([w.gotowe, w.wszystkich], [0, 5], "adres „0” nie jest półką");
+  assert.deepEqual(w.regaly.map((x) => x.regal), ["A01", "B02", "C03"]);
+
+  await policz(m, { twId: 6, ilosc: 3, lokalizacja: "B02-01-02" });
+  await policz(m, { twId: 5, ilosc: 3, lokalizacja: "B02-01-01" });
+  await policz(m, { twId: 8, ilosc: 2, lokalizacja: "C03-01-01" });
+  const dawno = new Date(Date.now() - 200 * 86_400_000).toISOString();
+  db().prepare("UPDATE liczenie_czesc SET at = ? WHERE tw_id = 8").run(dawno);
+  db().prepare("UPDATE liczenie_cykliczne SET at = ? WHERE tw_id = 8").run(dawno);
+  w = await postep();
+  const b = w.regaly.find((x) => x.regal === "B02")!;
+  assert.deepEqual([b.gotowe, b.polki.map((p) => [p.kod, p.policzone, p.towary])], [1, [["B02-01-01", 1, 2], ["B02-01-02", 1, 1]]]);
+  assert.ok(b.polki[1].ostatnio);
+  assert.equal(w.regaly.find((x) => x.regal === "C03")!.gotowe, 0, "sprzed pół roku znów do zrobienia");
+
+  // różnica prosi o przeliczenie, więc towar na A01 nie jest gotowy
+  assert.equal((await policz(m, { twId: 5, ilosc: 1, lokalizacja: "A01-01-01" })).json().przelicz, true);
+  await policz(m, { twId: 2, ilosc: 4, lokalizacja: "A01-01-01" });
+  w = await postep();
+  assert.deepEqual(w.regaly.find((x) => x.regal === "A01")!.polki.map((p) => [p.policzone, p.towary]), [[1, 2], [0, 1]]);
+
+  // zero zdejmuje adres, a towar znaleziony na obcej półce ją dopisuje, zanim odpowie Subiekt
+  await policz(m, { twId: 1, ilosc: 10, lokalizacja: "D04-01-01" });
+  await policz(m, { twId: 1, ilosc: 0, lokalizacja: "B02-01-01" });
+  assert.ok((db().prepare("SELECT COUNT(*) AS n FROM sfera_queue WHERE type = 'set_location'").get() as { n: number }).n > 0);
+  w = await postep();
+  assert.ok(w.regaly.some((x) => x.regal === "D04"), "dopisana półka od razu na liście");
+});

@@ -12,7 +12,7 @@ import { getProductsByLocation, listLocations } from "./locations.js";
    PRÓG PÓŁ ROKU, nie „każdy towar". Pytanie przy każdym odłożeniu nauczyłoby
    odruchowego „pomiń", a wtedy nie działałoby już nigdy. Pół roku daje cztery
    okazje w cyklu dwóch lat, a reszta przychodzi z listy dziennej.        */
-const PRZY_OKAZJI_DNI = 180;
+export const PRZY_OKAZJI_DNI = 180;
 
 export function przyOkazji(twId: number, lokalizacja: string | null, userId: number): { policz: boolean; powod: "zlecenie" | "cykl" | null } {
   if (zlecenieDlaRegalu(twId, userId) != null) return { policz: true, powod: "zlecenie" };

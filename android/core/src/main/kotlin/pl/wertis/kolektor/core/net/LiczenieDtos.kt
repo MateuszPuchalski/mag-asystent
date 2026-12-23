@@ -120,3 +120,29 @@ data class CofnijLiczenieBody(
 /** Co cofnął serwer: całe liczenie albo część z jednego regału. */
 @Serializable
 data class CofniecieLiczenia(val cofnieto: String = "")
+
+/**
+ * Co już policzone (`GET /api/liczenie/postep`). Lustro
+ * `server/src/services/liczenie-postep.ts`. Liczby to towary i półki,
+ * nigdy sztuki, bo liczenie jest ślepe.
+ */
+@Serializable
+data class PostepLiczenia(val gotowe: Int = 0, val wszystkich: Int = 0, val regaly: List<PostepRegalu> = emptyList())
+
+@Serializable
+data class PostepRegalu(
+    val regal: String,
+    /** Półki policzone do końca. */
+    val gotowe: Int = 0,
+    val polki: List<PostepPolki> = emptyList(),
+)
+
+@Serializable
+data class PostepPolki(
+    val kod: String,
+    /** Ile towarów z tej półki jest policzonych. */
+    val policzone: Int = 0,
+    val towary: Int = 0,
+    /** Najświeższe liczenie na półce, ISO; `null`, gdy żadnego. */
+    val ostatnio: String? = null,
+)

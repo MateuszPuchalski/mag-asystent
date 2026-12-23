@@ -80,10 +80,10 @@ fun StanRegalu.opisPowrotu(dzis: LocalDate = LocalDate.now()): String? {
     return "$gdzie: policzone ${zrobione.size} z $wszystkich$ogon"
 }
 
-private val DZIEN = DateTimeFormatter.ofPattern("dd.MM")
+internal val DZIEN = DateTimeFormatter.ofPattern("dd.MM")
 
 /** Dzień liczenia w strefie kolektora; `null`, gdy serwer nie podał albo podał źle. */
-private fun dzienLiczenia(iso: String?): LocalDate? =
+internal fun dzienLiczenia(iso: String?): LocalDate? =
     iso?.let { runCatching { Instant.parse(it).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
 
 val StanRegalu.biezaca: PozycjaRegalu? get() = biezacaSpoza ?: kolejka.firstOrNull()

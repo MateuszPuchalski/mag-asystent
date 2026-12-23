@@ -180,6 +180,8 @@ fun LiczenieScreen(graph: AppGraph) {
     var adresZeSkanu by remember { mutableStateOf(false) }
     var bladAdresu by remember { mutableStateOf<String?>(null) }
     var zapisAdresu by remember { mutableStateOf(false) }
+    /** Lista „co już policzone”. Otwiera ją człowiek, gdy wybiera następną półkę. */
+    var postepOtwarty by remember { mutableStateOf(false) }
     val locInfo by produceState(graph.locationsRepo.cached()) { value = graph.locationsRepo.get() }
 
     /** Nowy towar albo nowy krok: pole i ostrzeżenie o zmianie zaczynają od zera. */
@@ -701,6 +703,9 @@ fun LiczenieScreen(graph: AppGraph) {
             graph.feedback.beep(false)
             return@ScanHandlerEffect true
         }
+        /* Skan przy otwartej liście to wybór: człowiek stoi już przy półce.
+           Lista schodzi sama, bo zasłaniałaby krok, który ten skan otwiera. */
+        postepOtwarty = false
         if (scan.kind == ScanKind.LOC) {
             naRegal(scan.code)
             return@ScanHandlerEffect true
@@ -741,6 +746,7 @@ fun LiczenieScreen(graph: AppGraph) {
         onPomin = ::pomin,
         onCofnij = ::cofnij,
         cofanie = cofanie,
+        onPostep = { postepOtwarty = true },
         onMinusJeden = {
             pole = pole.minusJeden()
             blad = null
@@ -790,6 +796,7 @@ fun LiczenieScreen(graph: AppGraph) {
                     cofanie = cofanie,
                     wybor = w,
                     zajety = sprawdzanieKodu,
+                    onPostep = { postepOtwarty = true },
                 )
             }
         }
@@ -826,6 +833,8 @@ fun LiczenieScreen(graph: AppGraph) {
         }
     }
 
+    if (postepOtwarty) PostepSheet(graph, kodPolki = regal?.kod, onClose = { postepOtwarty = false })
+
     zdjecieDla?.let { (twId, symbol, nazwa) ->
         ZdjecieSheet(
             graph = graph,
@@ -853,6 +862,7 @@ private class Czynnosci(
     val onCofnij: () -> Unit,
     val cofanie: Boolean,
     val onMinusJeden: () -> Unit,
+    val onPostep: () -> Unit,
 )
 
 /**
@@ -871,6 +881,7 @@ private fun StartLiczenia(
     cofanie: Boolean,
     wybor: Wybor?,
     zajety: Boolean,
+    onPostep: () -> Unit,
 ) {
     towar.ostatni?.let { LiniaPoprzednio(it, if (towar.mozeCofnac) onCofnij else null, cofanie) }
     wybor?.let { ListaWyboru(it, zajety) }
@@ -892,6 +903,7 @@ private fun StartLiczenia(
         blad?.let { KomunikatBledu(it) }
         if (wpisKodu) PoleKodu(onKod)
     }
+    PrzyciskPostepu(onPostep)
     PrzyciskWpisuRegalu(wpisKodu, onWpisKodu, "WPISZ REGAŁ LUB SYMBOL")
 }
 
@@ -1013,6 +1025,11 @@ private fun ListaWyboru(w: Wybor, zajety: Boolean) {
 }
 
 @Composable
+private fun PrzyciskPostepu(onPostep: () -> Unit) {
+    OutlineButton("CO JUŻ POLICZONE", leadingIcon = WIcons.Check, modifier = Modifier.fillMaxWidth(), onClick = onPostep)
+}
+
+@Composable
 private fun PrzyciskWpisuRegalu(wpisKodu: Boolean, onWpisKodu: () -> Unit, tekst: String = "WPISZ KOD REGAŁU") {
     OutlineButton(
         if (wpisKodu) "SCHOWAJ WPIS" else tekst,
@@ -1125,6 +1142,8 @@ private fun TrybRegalu(
     if (p == null) {
         props.blad?.let { KomunikatBledu(it) }
         RegalPoliczony(r)
+        // tu człowiek wybiera następną półkę, więc tu pyta, które są już zrobione
+        PrzyciskPostepu(czynnosci.onPostep)
         /* Po skończonym regale wpis przyjmuje symbol towaru i kod regału. Towar
            bez EAN-u, którego kartoteka tu nie zna, nie miałby inaczej wejścia,
            a następny regał bywa bez etykiety. */

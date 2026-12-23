@@ -513,6 +513,10 @@ interface ApiService {
     @GET("api/liczenie/regal/{kod}")
     suspend fun listaRegalu(@Path("kod") kod: String): pl.wertis.kolektor.core.net.ListaRegalu
 
+    /** Co już policzone: regały i półki, bez ilości. Czysty odczyt. */
+    @GET("api/liczenie/postep")
+    suspend fun postepLiczenia(): pl.wertis.kolektor.core.net.PostepLiczenia
+
     /** Towar do liczenia bez regału: adresy do obejścia, bez stanu. */
     @GET("api/liczenie/towar/{twId}")
     suspend fun towarDoLiczenia(@Path("twId") twId: Long): pl.wertis.kolektor.core.net.TowarDoLiczenia
