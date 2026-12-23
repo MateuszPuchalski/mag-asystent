@@ -6,6 +6,7 @@ import { listaDoLiczenia, towarDoLiczenia } from "../services/liczenie.js";
 import {
   listaRegalu, pokrycieRegalow, przyOkazji, towaryPolki,
 } from "../services/liczenie-regal.js";
+import { postepLiczenia } from "../services/liczenie-postep.js";
 import { przywrocUsunietyAdres, usunieteAdresy } from "../services/liczenie-adresy.js";
 import { rozliczRoznice, rozniceLiczenia, zlecPrzeliczenie } from "../services/liczenie-roznice.js";
 
@@ -27,6 +28,9 @@ export async function liczenieRoutes(app: FastifyInstance) {
     /* Fastify dekoduje parametr ścieżki sam; drugie dekodowanie psułoby kod z „%”. */
     try { return listaRegalu(req.params.kod); } catch (e) { return blad(reply, e); }
   });
+
+  /* Co już policzone, dla każdej roli: lista nie niesie sztuk ani stanów. */
+  app.get("/api/liczenie/postep", async () => postepLiczenia());
 
   /* Liczenie od skanu towaru, bez etykiety regału. Kolektor zna towar ze
      skanu, a tu bierze adresy do obejścia, bez stanu. */
