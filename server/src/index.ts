@@ -94,7 +94,7 @@ import { sledzDosylki } from "./services/dosylka.js";
 import { sledzPaczki } from "./services/reklamacja-paczka.js";
 import { czytajStan, problemyKopii } from "./services/kopie-bazy.js";
 import { liniaLogu, stanPamieci, zapiszProbke } from "./services/pamiec-procesu.js";
-import { nadrobKopie, przebiegNocny, TAKT_NOCNY_MS } from "./services/przebieg-nocny.js";
+import { nadrobKopie, nadrobRekoncyliacje, przebiegNocny, TAKT_NOCNY_MS } from "./services/przebieg-nocny.js";
 import { sprzatnijWejscia } from "./services/copilot-wejscie.js";
 import { przebiegRaportow, TAKT_RAPORTOW_MS } from "./services/raport-tygodnia.js";
 import { podNssm, ustawRestart } from "./services/restart.js";
@@ -229,6 +229,8 @@ async function odswiezRaz(
   etap: EtapOdswiezenia,
   imp: () => Promise<ImportStats>,
 ): Promise<WynikOdswiezenia> {
+  /* Sprzed importu: zapis późniejszy mógł się w nim nie znaleźć. */
+  const daneZ = new Date().toISOString();
   try {
     const stats = await imp();
     bladImportuStartowego = null;
@@ -237,6 +239,7 @@ async function odswiezRaz(
        nieudany zostawia stare dokumenty i nie ma czego wiązać. Każdy krok ma
        własny parasol w `wiazania.ts`, więc wiązanie nie udaje awarii importu. */
     powiazPoImporcieSubiekta(db());
+    nadrobRekoncyliacje(daneZ);
     return { ok: true, stats };
   } catch (e) {
     const powod = e instanceof Error ? e.message : String(e);

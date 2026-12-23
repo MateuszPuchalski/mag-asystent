@@ -41,16 +41,24 @@ export interface Rekoncyliacja {
    kolejki mają `T`, a `datetime()` spację, więc `<` gubiło dobę graniczną.
    Powód przy `GRANICA_OKNA` w `raporty.ts`. */
 
-/** 1. Adres w Subiekcie vs ostatni udany zapis aplikacji (24 h). */
-function lokalizacje(): { rozjazdy: Rozjazd[]; sprawdzono: number } {
+/**
+ * 1. Adres w Subiekcie vs ostatni udany zapis aplikacji (24 h).
+ *
+ * `daneZ` to chwila, w której ruszył import read-modelu. W dzień hala pracuje,
+ * więc adres zapisany po tej chwili jest w Subiekcie, a w read-modelu jeszcze
+ * nie. Taka kartoteka wypada z kontroli CAŁA: porównanie z jej wcześniejszym
+ * zapisem też pokazałoby rozjazd, którego nie ma.
+ */
+function lokalizacje(daneZ: string | null): { rozjazdy: Rozjazd[]; sprawdzono: number } {
   const zadania = db()
     .prepare(
       `SELECT tw_id, payload, MAX(processed_at) AS at FROM sfera_queue
        WHERE type='set_location' AND status='done' AND tw_id IS NOT NULL
          AND processed_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')
-       GROUP BY tw_id`
+       GROUP BY tw_id
+       HAVING ? IS NULL OR MAX(processed_at) <= ?`
     )
-    .all() as Array<{ tw_id: number; payload: string; at: string }>;
+    .all(daneZ, daneZ) as Array<{ tw_id: number; payload: string; at: string }>;
 
   const rozjazdy: Rozjazd[] = [];
   for (const z of zadania) {
@@ -357,8 +365,8 @@ function zwrotyRozliczoneBezKorekty(): Rozjazd[] {
     }));
 }
 
-export function reconcile(): Rekoncyliacja {
-  const loc = lokalizacje();
+export function reconcile(daneZ: string | null = null): Rekoncyliacja {
+  const loc = lokalizacje(daneZ);
   const bledy = zadaniaWBledzie();
   const bufor = utknieteWBuforze();
   const mm = mmCzekajace();
