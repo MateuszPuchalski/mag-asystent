@@ -5721,7 +5721,7 @@ stoi. W tym repo zdarzyło się to już dwa razy.
 | Dopytanie poprawia szkic (§14.6) | **usunięte** (0.656.0): obsługę prowadzi agent, a człowiek zatwierdza | `sitaSzkicu` zostaje przy szkicu |
 | Link do naszej oferty w szkicu (§14.6) | **działa** | `services/allegro-oferty-po-sygnaturze.ts`, `urlOfertPoSygnaturze`: jedno żądanie `external.id` na komplet kandydatów, tylko `ACTIVE`; fakt `oferta_link`, reguły 7d i 7e instrukcji |
 | Ekran przegranego przejęcia (§6.2) | **usunięte** (0.656.0): obsługę prowadzi agent, a człowiek zatwierdza | — |
-| Wymuszone przekazanie z powodem | **usunięte** (@wydanie): panel stracił ten przycisk razem z przejęciami, a trasa została bez klienta | — |
+| Wymuszone przekazanie z powodem | **usunięte** (0.659.1): panel stracił ten przycisk razem z przejęciami, a trasa została bez klienta | — |
 | Ręczne wskazanie oferty | **działa** | `wskazOferte`, `conversation_event` |
 | Podgląd kolejki = ostatnia wiadomość klienta | **działa** | `LISTA` w `services/skrzynka.ts`, `ostatniaOdKlienta` |
 | Zamówienie przy rozmowie (`relatesTo.order`) | **działa** | `message.related_order_id`, `skrzynka/ZamowienieRozmowy.tsx`; od 0.215.0 pozycja ze zdjęciem oferty, kartoteką i „Wskaż"; od 0.558.0 sama lista pozycji, bo numer, sumę i kroki mówi karta zakupu (§10.2g) |
