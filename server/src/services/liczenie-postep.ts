@@ -44,7 +44,9 @@ export interface PostepLiczenia {
    śmieci w rodzaju „0”. Nikt nie zeskanuje ich etykiety, więc na liście
    zostałyby na zawsze jako niezrobione. */
 const WZOR = /^([A-Z]+\d*[A-Z]*)-\d+(?:-\d+)?$/;
-const porownaj = (a: string, b: string) => a.localeCompare(b, "pl", { numeric: true });
+/* Jeden `Collator` na moduł: `localeCompare` z opcjami buduje go od nowa przy
+   każdym porównaniu, a półek są tysiące. */
+const porownaj = new Intl.Collator("pl", { numeric: true }).compare;
 const dniTemu = (dni: number) => new Date(Date.now() - dni * 86_400_000).toISOString();
 
 export function postepLiczenia(): PostepLiczenia {

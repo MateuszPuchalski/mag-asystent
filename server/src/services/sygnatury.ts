@@ -50,9 +50,9 @@ export const LIMIT_LISTY = 20;
  * Bez filtra po koncie kanału: panel obsługuje jedno konto sprzedawcy, a filtr
  * bez ekranu do wyboru konta byłby ustawieniem, którego nikt nie ustawi.
  *
- * Grupujemy PRZED sprawdzeniem kartoteki. Zapytanie o każdą pozycję z osobna
- * porównywałoby trzy i pół tysiąca symboli tyle razy, ile jest pozycji;
- * po grupowaniu — tyle razy, ile jest różnych sygnatur.
+ * Grupujemy OBIE strony przed złączeniem. `TRIM(symbol)` nie ma indeksu, więc
+ * podzapytanie na sygnaturę czytałoby całą kartotekę tyle razy, ile jest
+ * różnych sygnatur, i zatrzymywało serwer na ponad sekundę.
  */
 export function pokrycieSygnatur(database: Db, limit = LIMIT_LISTY): PokrycieSygnatur {
   const ogolem = database.prepare(`SELECT COUNT(*) AS pozycji,
@@ -68,11 +68,13 @@ export function pokrycieSygnatur(database: Db, limit = LIMIT_LISTY): PokrycieSyg
       FROM zamowienie_klienta_pozycja
       WHERE TRIM(COALESCE(sku,'')) <> ''
       GROUP BY TRIM(sku) COLLATE NOCASE
+    ), kart AS (
+      SELECT TRIM(symbol) AS symbol, COUNT(*) AS kartotek
+      FROM sgt_towar GROUP BY TRIM(symbol) COLLATE NOCASE
     )
-    SELECT s.sygnatura, s.nazwa, s.pozycji,
-      (SELECT COUNT(*) FROM sgt_towar t
-        WHERE TRIM(t.symbol) = s.sygnatura COLLATE NOCASE) AS kartotek
-    FROM sygn s ORDER BY s.pozycji DESC, s.sygnatura`)
+    SELECT s.sygnatura, s.nazwa, s.pozycji, COALESCE(k.kartotek, 0) AS kartotek
+    FROM sygn s LEFT JOIN kart k ON k.symbol = s.sygnatura COLLATE NOCASE
+    ORDER BY s.pozycji DESC, s.sygnatura`)
     .all() as unknown as WierszSygnatury[];
 
   const trafia = wiersze

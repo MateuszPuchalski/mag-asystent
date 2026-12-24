@@ -12,6 +12,7 @@ import { deliveryRoutes } from "./routes/delivery.js";
 import { problemRoutes } from "./routes/problems.js";
 import { locationRoutes } from "./routes/locations.js";
 import { withEtag } from "./routes/etag.js";
+import { withKompresja } from "./routes/kompresja.js";
 import { deviceRoutes } from "./routes/device.js";
 import { kolektoryRoutes } from "./routes/kolektory.js";
 import { authRoutes } from "./routes/auth.js";
@@ -277,6 +278,8 @@ export async function buildApp(opcje: {
   withRequestContext(app);
   // ETag/304 dla odpytywanych odczytów — kolektor rewaliduje zamiast pobierać
   withEtag(app);
+  // po ETagu: skrót liczy się z treści, a 304 nie ma czego pakować
+  withKompresja(app);
 
   /* Health ma odpowiadać na pytanie „czy wdrożenie jest poprawne", a nie tylko
      „czy proces API odpowiada". Do tej pory raportował wyłącznie własny config,
@@ -459,9 +462,6 @@ export async function buildApp(opcje: {
          długo wisi najstarsze zadanie dla hali. Same liczby — trasa jest
          publiczna, więc klient, treść i numer oferty tu nie wchodzą. */
       obsluga,
-      /* Liczby obsługi klienta z §21 projektu panelu: ile pytań czeka i jak
-         długo wisi najstarsze zadanie dla hali. Same liczby — trasa jest
-         publiczna, więc klient, treść i numer oferty tu nie wchodzą. */
       /* Pole addytywne — kolektor go nie deserializuje (Dtos.kt ignoruje
          nieznane pola), więc stare APK nie mają czego zepsuć. */
       ...(sfera ? { sfera: { zyje: sfera.zyje, mode: sfera.sgtMode, widziany: sfera.widziany } } : {}),

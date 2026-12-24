@@ -4,7 +4,7 @@ import { db } from "../db/db.js";
 import { config } from "../config.js";
 import { koszykiCzekajaceNaKorekty } from "./koszyk-mm.js";
 import { koszeBezPowrotu } from "./kosz-mm.js";
-import { listaZwrotow } from "./zwroty.js";
+import { listaZwrotow, type WierszZwrotu } from "./zwroty.js";
 import { STATUSY_ODDANE } from "./zwrot-pieniedzy.js";
 import { subiekt } from "../context.js";
 import { parseLocs } from "../locs.js";
@@ -274,8 +274,8 @@ function zwrotyBezPrzelewu(): Rozjazd[] {
  * Stany końcowe pomija `kubelekZwrotu`: zwrot zamknięty i odrzucony nie mają
  * już terminu do pilnowania, a czerwień na nich uczyłaby przewijać raport.
  */
-function zwrotyPoTerminie(): Rozjazd[] {
-  return listaZwrotow(db())
+function zwrotyPoTerminie(zwroty: WierszZwrotu[]): Rozjazd[] {
+  return zwroty
     .filter((z) => z.kubelek !== "zamkniety" && z.kubelek !== "odrzucony")
     /* Bez terminu nie ma czego pilnować: paczka jeszcze nie wróciła,
        więc zegar obsługi nie ruszył. Dopisanie ich do raportu kazałoby gonić
@@ -313,8 +313,8 @@ function zwrotyPoTerminie(): Rozjazd[] {
  *
  * Odrzuconych NIE liczymy: przy odmowie nie ma czego korygować.
  */
-function zwrotyRozliczoneBezKorekty(): Rozjazd[] {
-  return listaZwrotow(db())
+function zwrotyRozliczoneBezKorekty(zwroty: WierszZwrotu[]): Rozjazd[] {
+  return zwroty
     /* ZATRZASK, nie wskaźnik „teraz" — ten sam powód co przy
        kubełku: zwrot rozliczony idzie dalej osią czasu Allegro. */
     .filter((z) => z.rozliczonyAllegroAt
@@ -365,8 +365,11 @@ export function reconcile(): Rekoncyliacja {
   const kosze = koszeBezKorekty();
   const powroty = koszeBezPowrotuRozjazdy();
   const przelewy = zwrotyBezPrzelewu();
-  const terminy = zwrotyPoTerminie();
-  const rozliczone = zwrotyRozliczoneBezKorekty();
+  /* Jeden odczyt kolejki na obie kontrole i bez rabatów, bo żadna o nie nie
+     pyta. Lista liczy się synchronicznie i wstrzymuje resztę serwera. */
+  const zwroty = listaZwrotow(db(), Date.now(), null, { bezRabatow: true });
+  const terminy = zwrotyPoTerminie(zwroty);
+  const rozliczone = zwrotyRozliczoneBezKorekty(zwroty);
   return {
     at: new Date().toISOString(),
     sprawdzono: {

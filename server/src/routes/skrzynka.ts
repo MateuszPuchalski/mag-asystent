@@ -7,7 +7,7 @@ import { zlecPomiar } from "../services/rozmowa-pomiar.js";
 import { SUFIT_PODGLADU_BAJTOW, typPodgladuOsi } from "../services/typ-podgladu.js";
 import { ConversationConflict } from "../services/rozmowa-wspolne.js";
 import {
-  dodajKomentarz, przejmijRozmowe, przekazRozmowe, ustawPriorytet, ustawReklamacyjna,
+  dodajKomentarz, przejmijRozmowe, ustawPriorytet, ustawReklamacyjna,
   zapiszSzkic,
 } from "../services/conversations.js";
 import { odlozRozmowe, otworzRozmowe, zakonczRozmowe } from "../services/rozmowa-status.js";
@@ -15,7 +15,6 @@ import { wskazKartoteke, wskazOferte } from "../services/rozmowa-wskazania.js";
 import { onConversationEvent } from "../services/conversation-realtime.js";
 import { numerZamowieniaRozmowy, wskazZamowienie } from "../services/zamowienia-kandydaci.js";
 import { idZamowienia, sprawdzPrzesylke } from "../services/przesylka-zamowienia.js";
-import { autoryzuj } from "../services/auth.js";
 import { config } from "../config.js";
 import { db } from "../db/db.js";
 import { stanSynchronizacji } from "../services/allegro-inbox-sync-state.js";
@@ -400,21 +399,6 @@ export async function skrzynkaRoutes(app: FastifyInstance) {
         return ustawReklamacyjna(db(), Number(req.params.id), req.body.reklamacyjna,
           sesjaZadania()!.user.userId);
       } catch (e) { return blad(reply, e); }
-    });
-
-  /* Wymuszone przekazanie — odebranie rozmowy komuś z rąk. Rola i powód
-     stoją tutaj, bo to trasa decyduje o uprawnieniu (wzorzec z domknięcia
-     dostawy), a serwis pilnuje wersji i kompletu zapisu. */
-  app.post<{ Params: { id: string }; Body: { doUserId?: number | null; powod?: string; expectedVersion?: number } }>(
-    "/api/conversations/:id/assign", async (req, reply) => {
-      const nie = odmowa(reply); if (nie) return nie;
-      const s = sesjaZadania()!;
-      const zgoda = autoryzuj(s.user, "wymuszone_przekazanie");
-      if (!zgoda.ok) return reply.code(403).send({ error: zgoda.powod });
-      try {
-        return przekazRozmowe(Number(req.params.id), s.user.userId,
-          req.body?.doUserId ?? null, req.body?.powod ?? "", Number(req.body?.expectedVersion));
-      } catch (e) { return konflikt(reply, e); }
     });
 
   /* Ręczne wskazanie oferty. Pytanie bez numeru oferty zostaje pytaniem bez

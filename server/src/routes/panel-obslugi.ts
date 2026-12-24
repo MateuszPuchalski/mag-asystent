@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { przyjmujeGzip } from "./kompresja.js";
 
 const tutaj = path.dirname(fileURLToPath(import.meta.url));
 
@@ -107,6 +109,9 @@ const MIME: Record<string, string> = {
   ".wasm": "application/wasm",
 };
 
+/* Obrazy są już spakowane; reszta builda maleje dwu–czterokrotnie. */
+const DO_SPAKOWANIA = new Set([".js", ".css", ".svg", ".ttf", ".wasm"]);
+
 /** Osobny frontend ma własny build, ale nadal serwuje go ten sam proces i origin. */
 export async function panelObslugiRoutes(app: FastifyInstance) {
   const dir = katalog();
@@ -124,17 +129,26 @@ export async function panelObslugiRoutes(app: FastifyInstance) {
   /* Zasoby PRZED gwiazdką: trasa statyczna wygrywa z wieloznacznikiem, ale
      kolejność zapisu mówi czytelnikowi, że tak ma być. Nazwa pliku przechodzi
      przez białą listę, żeby `..` nie wyszło poza katalog builda. */
-  const zasob = (reply: FastifyReply, czlony: string[]) => {
+  /* Spakowane pliki zostają w pamięci: jest ich tyle, ile w buildzie, a po
+     wydaniu pyta o nie całe biuro naraz. Nazwa niesie skrót treści i proces
+     wstaje po każdej aktualizacji, więc nie ma czego unieważniać. */
+  const spakowane = new Map<string, Buffer>();
+  const zasob = (req: FastifyRequest, reply: FastifyReply, czlony: string[]) => {
     const file = dir ? plikZasobu(dir, czlony) : null;
     if (!file) return reply.code(404).send();
-    return reply.type(MIME[path.extname(file)] ?? "application/octet-stream")
-      .header("cache-control", "public,max-age=31536000,immutable")
-      .send(fs.readFileSync(file));
+    reply.type(MIME[path.extname(file)] ?? "application/octet-stream")
+      .header("cache-control", "public,max-age=31536000,immutable");
+    if (!DO_SPAKOWANIA.has(path.extname(file))) return reply.send(fs.readFileSync(file));
+    reply.header("vary", "accept-encoding");
+    if (!przyjmujeGzip(req)) return reply.send(fs.readFileSync(file));
+    let gz = spakowane.get(file);
+    if (!gz) spakowane.set(file, gz = zlib.gzipSync(fs.readFileSync(file)));
+    return reply.header("content-encoding", "gzip").send(gz);
   };
   app.get<{ Params: { file: string } }>("/obsluga/assets/:file",
-    async (req, reply) => zasob(reply, [req.params.file]));
+    async (req, reply) => zasob(req, reply, [req.params.file]));
   app.get<{ Params: { podkatalog: string; file: string } }>("/obsluga/assets/:podkatalog/:file",
-    async (req, reply) => zasob(reply, [req.params.podkatalog, req.params.file]));
+    async (req, reply) => zasob(req, reply, [req.params.podkatalog, req.params.file]));
 
   /* Trasy ekranów obsługuje przeglądarka, ale wejście z paska adresu
      i odświeżenie idą do serwera. Do 0.146.0 stały tu dwie ścieżki wypisane
