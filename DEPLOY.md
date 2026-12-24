@@ -1437,7 +1437,8 @@ w wolnym tekście, a nazwy dostawców zostają.
 
 ### Rekoncyliacja i raporty
 
-**Nocna rekoncyliacja chodzi sama**, w oknie nocnej kopii. Sprawdza adres
+**Rekoncyliacja chodzi sama raz na dobę**, w oknie nocnej kopii. Zaległą
+nadrabia pierwszy udany import z Subiekta po 5:00. Sprawdza adres
 w Subiekcie kontra ostatni udany zapis, zadania w `error` starsze niż doba,
 `waiting_for_doc` starsze niż trzy dni oraz kosze zwrotów. **Zerowy wynik nie
 tworzy pliku.** Rozjazdy dają CSV w `reconcile/` obok bazy i zdanie
