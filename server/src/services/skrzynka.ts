@@ -189,10 +189,7 @@ const LISTA = `
   SELECT c.id, c.unread,
          -- KLIENT TO LOGIN, NIE TEMAT: temat bywa nazwą części.
          -- Złączenie po identyfikatorze wątku, jak w klient-historia.ts.
-         COALESCE(
-           (SELECT t.interlocutor_login FROM allegro_inbox_thread t
-             WHERE t.id = c.external_conversation_id),
-           c.subject, 'Klient') AS klient,
+         COALESCE(w.interlocutor_login, c.subject, 'Klient') AS klient,
          c.assigned_user_id AS wlascicielId, u.name AS wlasciciel, c.version AS wersja,
          c.status, c.snoozed_until AS odlozoneDo,
          c.priorytet, c.reklamacyjna,
@@ -206,27 +203,13 @@ const LISTA = `
          -- PO CZASIE, NIE PO id: synchronizacja wpisuje paczkę od najnowszej,
          -- więc id nie rośnie z czasem.
          -- Głos Allegro po zamknięciu wątku nie jest ruchem (glos-allegro.ts).
-         (SELECT m.direction FROM message m
-           WHERE m.conversation_id=c.id AND m.auto_odpowiedz=0
-             AND NOT ${glosAllegroPoZamknieciu("m")}
-           ORDER BY m.sent_at DESC, m.id DESC LIMIT 1) AS ostatniRuch,
+         r.direction AS ostatniRuch,
          -- Chwila tego ruchu i stan wątku u Allegro: z nich zakończenie
          -- liczy się samo (reguła w wyliczStatus).
-         (SELECT m.sent_at FROM message m
-           WHERE m.conversation_id=c.id AND m.auto_odpowiedz=0
-             AND NOT ${glosAllegroPoZamknieciu("m")}
-           ORDER BY m.sent_at DESC, m.id DESC LIMIT 1) AS ostatniRuchAt,
+         r.sent_at AS ostatniRuchAt,
          -- Kto napisał ten ruch: głos Allegro nie jest podziękowaniem klienta.
-         (SELECT m.autor_rola FROM message m
-           WHERE m.conversation_id=c.id AND m.auto_odpowiedz=0
-             AND NOT ${glosAllegroPoZamknieciu("m")}
-           ORDER BY m.sent_at DESC, m.id DESC LIMIT 1) AS ostatniRuchRola,
-         (SELECT t.watek_status FROM allegro_inbox_thread t
-           WHERE t.id = c.external_conversation_id) AS watekStatus,
-         (SELECT t.watek_typ FROM allegro_inbox_thread t
-           WHERE t.id = c.external_conversation_id) AS watekTyp,
-         (SELECT t.watek_podtyp FROM allegro_inbox_thread t
-           WHERE t.id = c.external_conversation_id) AS watekPodtyp,
+         r.autor_rola AS ostatniRuchRola,
+         w.watek_status AS watekStatus, w.watek_typ AS watekTyp, w.watek_podtyp AS watekPodtyp,
          c.otwarta_recznie_at AS otwartaRecznieAt,
          -- Czas oczekiwania liczy się od ostatniej wiadomości KLIENTA, nie od
          -- ostatniaWiadomoscAt: tamto ma COALESCE na updated_at, więc wątek
@@ -265,6 +248,14 @@ const LISTA = `
                   AND n.direction='outgoing' AND n.auto_odpowiedz=0) AS naszaOdpowiedz
     FROM conversation c
     LEFT JOIN app_user u ON u.user_id=c.assigned_user_id
+    LEFT JOIN allegro_inbox_thread w ON w.id = c.external_conversation_id
+    -- JEDEN wiersz ostatniego ruchu dla trzech kolumn wyżej. Podzapytanie na
+    -- kolumnę szukałoby tej samej wiadomości trzy razy przy każdej rozmowie.
+    LEFT JOIN message r ON r.id = (
+      SELECT m.id FROM message m
+       WHERE m.conversation_id=c.id AND m.auto_odpowiedz=0
+         AND NOT ${glosAllegroPoZamknieciu("m")}
+       ORDER BY m.sent_at DESC, m.id DESC LIMIT 1)
     LEFT JOIN decyzja_klasyfikacji kop ON kop.id = ${AKTYWNA_DECYZJA}
     LEFT JOIN message o ON o.id = (
       SELECT m.id FROM message m WHERE m.conversation_id=c.id

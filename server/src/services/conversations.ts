@@ -146,58 +146,6 @@ export function przejmijRozmowe(conversationId: number, userId: number, expected
   return wynik;
 }
 
-/**
- * Odebranie rozmowy agentowi, który ją prowadzi (§6.2, §19).
- *
- * Powód jest OBOWIĄZKOWY i to jest cała różnica między tą operacją a zwykłym
- * przejęciem. Rozmowa wraca do kolejki albo trafia do wskazanej osoby, a w
- * dzienniku zostaje kto, kiedy, z jakiej wersji na jaką i dlaczego.
- *
- * Bramkę roli trzyma trasa (`autoryzuj`), nie ten serwis — tak samo jak przy
- * domknięciu dostawy. Serwis pilnuje wersji i kompletu zapisu.
- */
-export function przekazRozmowe(conversationId: number, autorId: number,
-  doUserId: number | null, powod: string, expectedVersion: number,
-  database: DatabaseSync = db()) {
-  const uzasadnienie = (powod ?? "").trim();
-  if (!uzasadnienie) throw new Error("Wymuszone przekazanie wymaga powodu");
-
-  const wynik = transaction(database, () => {
-    const result = database.prepare(`UPDATE conversation
-      SET assigned_user_id=?, version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-      WHERE id=? AND version=?`).run(doUserId, conversationId, expectedVersion);
-    if (result.changes === 0) {
-      const teraz = database.prepare(`SELECT c.version, u.user_id, u.name FROM conversation c
-        LEFT JOIN app_user u ON u.user_id=c.assigned_user_id WHERE c.id=?`).get(conversationId) as
-        { version: number; user_id: number | null; name: string | null } | undefined;
-      if (!teraz) throw new Error("Nie znaleziono rozmowy");
-      throw new ConversationConflict("Rozmowa zmieniła się, zanim doszło przekazanie", {
-        assignedUserId: teraz.user_id, assignedUserName: teraz.name, version: teraz.version,
-      });
-    }
-
-    /* Poprzednie przypisanie się ZAMYKA, a nie znika: historia ma pokazać,
-       komu sprawę odebrano, a nie tylko kto ma ją teraz. */
-    database.prepare(`UPDATE conversation_assignment SET unassigned_at=
-      strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE conversation_id=? AND unassigned_at IS NULL`)
-      .run(conversationId);
-    if (doUserId !== null) {
-      database.prepare(`INSERT INTO conversation_assignment(conversation_id, assigned_to, assigned_by)
-        VALUES (?,?,?)`).run(conversationId, doUserId, autorId);
-    }
-
-    const version = expectedVersion + 1;
-    logEvent("rozmowa_przekazana_wymuszenie", imieAutora(database, autorId), null,
-      { conversationId, doUserId, powod: uzasadnienie, wersjaPrzed: expectedVersion, wersjaPo: version },
-      undefined, database);
-    return { conversationId, assignedUserId: doUserId, version };
-  })();
-
-  publishConversationEvent("assignment.changed", conversationId,
-    { assignedUserId: doUserId, version: wynik.version });
-  return wynik;
-}
-
 export function zapiszSzkic(conversationId: number, userId: number, body: string,
   expectedLastMessageId: number | null, expectedVersion: number | null, database: DatabaseSync = db()) {
   return transaction(database, () => {

@@ -61,7 +61,7 @@ export interface Dopasowanie {
 const brak = (powod: PowodBraku, zrodlo: string): Dopasowanie =>
   ({ pewnosc: "brak", twId: null, symbol: null, zrodlo, powod, poKolumnie: null });
 
-interface PozycjaZamowienia {
+export interface PozycjaZamowienia {
   id: number;
   offer_id: string | null;
   external_id: string | null;
@@ -104,7 +104,17 @@ export function dopasujPozycjeZamowienia(
     JOIN zamowienie_klienta_pozycja p ON p.zamowienie_id = k.id
     WHERE k.channel_account_id = ? AND k.external_id = ?`)
     .all(channelAccountId, orderId) as unknown as PozycjaZamowienia[];
+  return wybierzPozycjeZamowienia(pozycje, offerId, nazwa);
+}
 
+/**
+ * Sam wybór, bez odczytu bazy. Osobno, bo kolejka zwrotów ma pozycje wszystkich
+ * zamówień w pamięci, a pytanie o każdą z osobna kosztowało tysiące zapytań.
+ */
+export function wybierzPozycjeZamowienia<P extends PozycjaZamowienia>(
+  pozycje: P[], offerId: string | null, nazwa: string,
+): { pozycja: P | null; poKolumnie: Dopasowanie["poKolumnie"];
+     pewnosc: PewnoscDopasowania; pusteZamowienie: boolean } {
   if (!pozycje.length) {
     return { pozycja: null, poKolumnie: null, pewnosc: "brak", pusteZamowienie: true };
   }

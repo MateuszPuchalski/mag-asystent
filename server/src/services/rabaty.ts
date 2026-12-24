@@ -1,5 +1,5 @@
 import { db as defaultDb, transaction, type Db } from "../db/db.js";
-import { dopasujPozycjeZamowienia } from "./dopasowanie-sku.js";
+import { dopasujPozycjeZamowienia, wybierzPozycjeZamowienia, type PozycjaZamowienia } from "./dopasowanie-sku.js";
 import { logEvent } from "./events.js";
 
 /* ── Rabat transakcyjny przy pozycji zwrotu ──────────────────────────────────
@@ -76,27 +76,75 @@ export function pozycjaDoWniosku(
 
   const t = dopasujPozycjeZamowienia(
     database, Number(w.channel_account_id), w.order_id, w.offer_id, w.nazwa);
-  const lineItemId = t.pozycja?.external_id ?? null;
-  if (!lineItemId) return null;
-  return { lineItemId, ilosc: Math.max(1, Math.round(Number(w.ilosc) || 1)), zrodlo: "zamowienie" };
+  return celWniosku(t.pozycja, w.ilosc);
 }
+
+type CelWniosku = { lineItemId: string; ilosc: number; zrodlo: "zamowienie" };
+
+function celWniosku(pozycja: PozycjaZamowienia | null, ilosc: number): CelWniosku | null {
+  const lineItemId = pozycja?.external_id ?? null;
+  if (!lineItemId) return null;
+  return { lineItemId, ilosc: Math.max(1, Math.round(Number(ilosc) || 1)), zrodlo: "zamowienie" };
+}
+
+const pusty = (powod: string | null): StanRabatu => ({
+  stan: "nie_wiadomo", lineItemId: null, ilosc: 0, wniosekId: null,
+  prowizjaGrosze: null, waluta: null, typ: null, powod, zrodlo: null,
+});
+
+type WierszWniosku = Record<string, unknown>;
+
+/* Kolejność rozstrzyga, który wniosek jest „najnowszy", więc stoi raz. */
+const WNIOSKI = "SELECT line_item_id, external_id, status, typ, prowizja_grosze, waluta FROM allegro_rabat";
+const OD_NAJNOWSZEGO = "ORDER BY created_at DESC, id DESC";
 
 /** Stan rabatu dla pozycji zwrotu — to zdanie rysuje panel. */
 export function stanRabatu(
   database: Db = defaultDb(), pozycjaZwrotuId: number,
 ): StanRabatu {
-  const pusty = (powod: string | null): StanRabatu => ({
-    stan: "nie_wiadomo", lineItemId: null, ilosc: 0, wniosekId: null,
-    prowizjaGrosze: null, waluta: null, typ: null, powod, zrodlo: null,
-  });
-
   const w = database.prepare(`SELECT z.order_id, z.status_allegro
     FROM zwrot_klienta_pozycja p
     JOIN zwrot_klienta z ON z.id = p.zwrot_id WHERE p.id = ?`)
     .get(pozycjaZwrotuId) as
       { order_id: string | null; status_allegro: string | null } | undefined;
   if (!w) return pusty("Nie znaleziono pozycji zwrotu");
+  return zlozStan(w, () => pozycjaDoWniosku(database, pozycjaZwrotuId),
+    (lineItemId) => database.prepare(`${WNIOSKI} WHERE line_item_id = ? ${OD_NAJNOWSZEGO}`)
+      .all(lineItemId) as WierszWniosku[]);
+}
 
+/**
+ * Stany rabatów dla CAŁEJ kolejki: wnioski czytane raz, pozycje zamówienia
+ * podaje wołający, który i tak ma je w pamięci. `stanRabatu` w pętli to cztery
+ * zapytania na pozycję, czyli tysiące w jednym odczycie listy, a przez ten
+ * czas serwer nie odpowiada nikomu, także kolektorom.
+ *
+ * Reguła jest wspólna (`zlozStan`), więc lista i szczegół mówią to samo.
+ */
+export function stanyRabatow(database: Db): (
+  zwrot: { order_id: string | null; status_allegro: string | null },
+  pozycja: { offer_id: string | null; nazwa: string; ilosc: number },
+  pozycjeZamowienia: PozycjaZamowienia[],
+) => StanRabatu {
+  const wgPozycji = new Map<string, WierszWniosku[]>();
+  for (const r of database.prepare(`${WNIOSKI} WHERE line_item_id IS NOT NULL ${OD_NAJNOWSZEGO}`)
+    .all() as WierszWniosku[]) {
+    const klucz = String(r.line_item_id);
+    const lista = wgPozycji.get(klucz);
+    if (lista) lista.push(r); else wgPozycji.set(klucz, [r]);
+  }
+  return (zwrot, pozycja, pozycjeZamowienia) => zlozStan(zwrot,
+    () => celWniosku(
+      wybierzPozycjeZamowienia(pozycjeZamowienia, pozycja.offer_id, pozycja.nazwa).pozycja, pozycja.ilosc),
+    (lineItemId) => wgPozycji.get(lineItemId) ?? []);
+}
+
+/** Reguła stanu bez odczytu bazy: cel i wnioski podaje wołający. */
+function zlozStan(
+  w: { order_id: string | null; status_allegro: string | null },
+  celPozycji: () => CelWniosku | null,
+  wnioski: (lineItemId: string) => WierszWniosku[],
+): StanRabatu {
   /* Status zwrotu czytamy PRZED dopasowaniem pozycji zamówienia, bo mówi
      prawdę także wtedy, gdy dopasowanie pęka: „wniosek już jest" nie zależy
      od tego, czy MY umiemy wskazać pozycję, do której go złożono. */
@@ -114,7 +162,7 @@ export function stanRabatu(
       : pusty("Allegro nie podało numeru zamówienia dla tego zwrotu");
   }
 
-  const cel = pozycjaDoWniosku(database, pozycjaZwrotuId);
+  const cel = celPozycji();
   if (!cel) {
     if (zeZwrotu) return wgZwrotu(null, 0);
     /* Ten sam łańcuch, co przy kartotekach: powód mówi, KTÓRE ogniwo pękło,
@@ -124,10 +172,7 @@ export function stanRabatu(
 
   /* Najnowszy żywy wniosek na tę pozycję. Anulowane odpadają, więc pomyłka
      nie blokuje rabatu na zawsze. */
-  const r = database.prepare(`SELECT external_id, status, typ, prowizja_grosze, waluta
-    FROM allegro_rabat WHERE line_item_id = ? ORDER BY created_at DESC, id DESC`)
-    .all(cel.lineItemId) as Array<Record<string, unknown>>;
-  const zywy = r.find((x) => !MARTWE.has(String(x.status ?? "")));
+  const zywy = wnioski(cel.lineItemId).find((x) => !MARTWE.has(String(x.status ?? "")));
 
   const wspolne = { lineItemId: cel.lineItemId, ilosc: cel.ilosc, powod: null };
   if (!zywy) {

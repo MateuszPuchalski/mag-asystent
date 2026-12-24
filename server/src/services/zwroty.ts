@@ -1,6 +1,6 @@
 import { type StanZdjeciaOferty, stanZdjeciaOferty } from "./zdjecia-ofert.js";
-import { type Dopasowanie, zaproponujKartoteke } from "./dopasowanie-sku.js";
-import { type StanRabatu, stanRabatu } from "./rabaty.js";
+import { type Dopasowanie, type PozycjaZamowienia, zaproponujKartoteke } from "./dopasowanie-sku.js";
+import { type StanRabatu, stanyRabatow } from "./rabaty.js";
 import {
   type Kubelek, type Sygnal, terminZwrotu, poczatekTerminu, dniDoTerminu, pieniadzeCzekaja,
   kubelekZwrotu, sumaPozycji, sygnalyZwrotu, kwotaRozjechana,
@@ -392,7 +392,7 @@ export function listaZwrotow(
      Filtr zawęża też odczyty słownikowe niżej. */
   filtr: FiltrZwrotow | null = null,
   /* BEZ RABATÓW dla liczników, które pytają tylko o kubełek i sygnały.
-     Rabat to kilka zapytań na KAŻDĄ pozycję zwrotu, a cała lista liczy się
+     Rabat dokłada pracę przy KAŻDEJ pozycji zwrotu, a cała lista liczy się
      synchronicznie w wątku serwera. Przez ten czas nie odpowiada żadne inne
      żądanie, a takty Allegro przekraczają swoje limity czasu. */
   opcje: { bezRabatow?: boolean } = {},
@@ -460,13 +460,19 @@ export function listaZwrotow(
   const pary = [...new Map(zwroty.filter((z) => z.order_id)
     .map((z) => [`${z.channel_account_id}|${z.order_id}`, z] as const)).values()];
   const zamowienia = (filtr === null
-    ? database.prepare("SELECT * FROM zamowienie_klienta").all()
+    /* Tylko zamówienia, które MAJĄ zwrot. Reszta to zakupy pytających
+       w skrzynce: jest ich wielokrotnie więcej i przybywa co dzień. */
+    ? database.prepare(`SELECT * FROM zamowienie_klienta
+        WHERE (channel_account_id, external_id) IN
+          (SELECT channel_account_id, order_id FROM zwrot_klienta)`).all()
     : pary.flatMap((z) => database.prepare(
         "SELECT * FROM zamowienie_klienta WHERE channel_account_id=? AND external_id=?")
         .all(Number(z.channel_account_id), String(z.order_id)))) as Wiersz[];
   const idyZamowien = zamowienia.map((k) => Number(k.id));
   const pozZam = (filtr === null
-    ? database.prepare("SELECT * FROM zamowienie_klienta_pozycja ORDER BY id ASC").all()
+    ? database.prepare(`SELECT * FROM zamowienie_klienta_pozycja WHERE zamowienie_id IN
+        (SELECT k.id FROM zamowienie_klienta k WHERE (k.channel_account_id, k.external_id) IN
+          (SELECT channel_account_id, order_id FROM zwrot_klienta)) ORDER BY id ASC`).all()
     : idyZamowien.length
       ? database.prepare(`SELECT * FROM zamowienie_klienta_pozycja
           WHERE zamowienie_id IN (${znaki(idyZamowien.length)}) ORDER BY id ASC`)
@@ -558,6 +564,8 @@ export function listaZwrotow(
     });
     rozmowyWgZam.set(klucz, lista);
   }
+
+  const rabatPozycji = opcje.bezRabatow ? null : stanyRabatow(database);
 
   return zwroty
     .map((z) => {
@@ -656,7 +664,10 @@ export function listaZwrotow(
           /* Rabat liczy się dla KAŻDEJ pozycji, także rozstrzygniętej: wniosek
              o prowizję żyje własnym rytmem po stronie Allegro i bywa złożony
              długo po tym, jak zwrot zszedł z biurka. */
-          rabat: opcje.bezRabatow ? null : stanRabatu(database, Number(p.id)),
+          rabat: rabatPozycji && rabatPozycji(
+            { order_id: (z.order_id as string) ?? null, status_allegro: (z.status_allegro as string) ?? null },
+            { offer_id: (p.offer_id as string) ?? null, nazwa: String(p.nazwa), ilosc: Number(p.ilosc) },
+            pozZamowienia as unknown as PozycjaZamowienia[]),
         };
       });
 

@@ -472,9 +472,8 @@ export function obudzPrzychodzaca(
  * i przy wysyłce; zostawienie go bez ruchu znaczyłoby, że ekran sprzed
  * zwolnienia dalej uchodzi za świeży.
  *
- * Wiersz historii się ZAMYKA, a nie znika — tak samo jak przy wymuszonym
- * przekazaniu. Audyt ma pokazać, że sprawę ktoś prowadził i kiedy przestał,
- * inaczej rozmowa wyglądałaby na nigdy nieprzypisaną.
+ * Wiersz historii się ZAMYKA, a nie znika. Audyt ma pokazać, że sprawę ktoś
+ * prowadził i kiedy przestał, inaczej rozmowa wyglądałaby na nigdy nieprzypisaną.
  */
 function zwolnijProwadzacego(database: DatabaseSync, conversationId: number): void {
   const kto = database.prepare("SELECT assigned_user_id FROM conversation WHERE id=?")

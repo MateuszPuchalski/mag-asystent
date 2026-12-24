@@ -278,15 +278,6 @@ export type OperacjaUprzywilejowana =
    */
   | "aktualizacja_serwera"
   /**
-   * Odebranie rozmowy agentowi, który ją prowadzi.
-   *
-   * Przejęcie wolnej rozmowy robi każdy z biura i to nie jest ta operacja.
-   * Ta zdejmuje sprawę komuś Z RĄK — a więc, jak domknięcie dostawy, siedzi
-   * za rolą i za powodem wpisanym z ręki. Powód idzie do dziennika razem
-   * z wersją rozmowy przed i po; §19 wymienia wymuszone przejęcie osobno.
-   */
-  | "wymuszone_przekazanie"
-  /**
    * To, czego biuru NIE wolno: konta o roli `biuro` albo `admin`, wyłączanie
    * kont i odbieranie haseł.
    *
@@ -361,9 +352,6 @@ const WYMAGANA_ROLA: Record<OperacjaUprzywilejowana, readonly Rola[]> = {
      paczki. Magazynier zostaje poza — on ocenia towar, nie wypłatę. */
   zwrot_pieniedzy: ["biuro", "admin"],
   zarzadzanie_kontami: ["biuro", "admin"],
-  /* §5 projektu panelu daje wymuszone przekazanie administratorowi. Biuro
-     prowadzi własne rozmowy; odbieranie cudzych to inna decyzja. */
-  wymuszone_przekazanie: ["admin"],
   zarzadzanie_biurem: ["admin"],
   // widoczność magazynów jest wspólna dla wszystkich kolektorów, więc ustawia
   // ją ta sama rola, która odpowiada za konfigurację — nie pojedynczy magazynier
