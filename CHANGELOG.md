@@ -10,6 +10,17 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.659.2 — 25 grudnia 2026
+
+**Wiersz „Odpowiedzieć klientowi" pokazuje mniejszą, prawdziwą liczbę.** Liczył
+także rozmowy zakończone i te, na które biuro już odpisało. Teraz liczy to samo,
+co zegar w skrzynce: klient czeka, a ruch jest nasz.
+
+- „Do zrobienia" czyta tylko zwroty bez decyzji i czekające rozmowy. Wcześniej
+  każdy otwarty panel co pół minuty kazał serwerowi składać całą historię.
+- Propozycje kartotek na liście zwrotów korzystają z kartotek wczytanych raz.
+  Wcześniej każda pozycja bez kartoteki przeszukiwała je od nowa.
+
 ## 0.659.1 — 25 grudnia 2026
 
 **Zwroty, skrzynka, raport sygnatur i postęp liczenia otwierają się szybciej.**
