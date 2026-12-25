@@ -10,6 +10,18 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.660.0 — 25 grudnia 2026
+
+**Zdjęcia towarów i loga dostawców na kolektorze pokazują się od razu.** Obraz
+zapisany w kolektorze nie czeka już na pobranie innych ani na odpowiedź serwera.
+Świeżość potwierdza się w tle. Nowsze zdjęcie zobaczysz przy następnym wejściu.
+
+**Lista dostaw i zawartość regału otwierają się lżej.** Kolektor rysuje tylko
+wiersze widoczne na ekranie i tylko o ich zdjęcia pyta.
+
+Zdjęcia i loga mają jedną wspólną pamięć (`core/product/PamiecObrazow.kt`)
+z testami. Spis obrazów zapisuje się poza wątkiem rysującym, raz na serię.
+
 ## 0.659.2 — 25 grudnia 2026
 
 **Wiersz „Odpowiedzieć klientowi" pokazuje mniejszą, prawdziwą liczbę.** Liczył
