@@ -1,5 +1,5 @@
 import { transaction, type Db } from "../db/db.js";
-import { zaproponujKartoteke } from "./dopasowanie-sku.js";
+import { zaproponujKartoteke, zrodlaKolejki } from "./dopasowanie-sku.js";
 import { potwierdzKartoteke } from "./zwrot-pozycje.js";
 
 /* ── Pokrycie sygnatur ───────────────────────────────────────────────────────
@@ -141,12 +141,15 @@ export function zwiazPewne(database: Db, teraz = new Date()): number {
       channel_account_id: number; order_id: string | null;
     }>;
 
+  /* Wiązanie nie rusza kartotek ani pamięci wskazań (ostatni argument niżej),
+     więc mapy wczytane raz zostają prawdziwe przez cały przebieg. */
+  const zrodla = zrodlaKolejki(database);
   let powiazane = 0;
   for (const p of pozycje) {
     const d = zaproponujKartoteke(database, {
       channelAccountId: Number(p.channel_account_id),
       orderId: p.order_id, offerId: p.offer_id, nazwa: String(p.nazwa),
-    });
+    }, zrodla);
     if (d.pewnosc !== "sku" || d.twId === null) continue;
     /* Pozycja idzie WŁASNĄ transakcją: jedna wywrócona (skasowany w tym czasie
        zwrot, znikły towar) nie ma prawa zabrać pozostałych. */

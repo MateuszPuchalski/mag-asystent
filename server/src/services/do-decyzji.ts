@@ -16,7 +16,7 @@ const NAZWA_KROKU: Record<KrokSondy, string> = {
 import { listaZwrotow } from "./zwroty.js";
 import { listaReklamacji } from "./reklamacje.js";
 import { progKolejki } from "./reklamacja-statystyki.js";
-import { listaRozmow } from "./skrzynka.js";
+import { rozmowyCzekajace } from "./skrzynka.js";
 import { listaZadan } from "./zadania-terenowe.js";
 import { odmowyBezDosylki } from "./odmowy-dosylki.js";
 import { brakiPoTerminie } from "./brak-kompletacji.js";
@@ -51,8 +51,9 @@ import { stanSellasist } from "./sellasist-sync.js";
    wierszem na sprawę, bo jego spraw jest kilka, a nie kilkadziesiąt.
 
    KOLEJKI LICZĄ TE SAME FUNKCJE, CO ICH TRASY — `listaZwrotow`,
-   `listaReklamacji` z tym samym progiem, `listaRozmow`. Własne zapytanie
-   „ile czeka" rozjechałoby się z licznikiem na zakładce przy pierwszej
+   `listaReklamacji` z tym samym progiem, a rozmowy tym samym `naRozmowe`, co
+   skrzynka. Filtr w SQL zawęża odczyt, ale kubełka ani statusu nie rozstrzyga.
+   Własne zapytanie „ile czeka" rozjechałoby się z licznikiem na zakładce przy pierwszej
    poprawce kubełka, a objawem byłyby dwie różne liczby o jednej kolejce. */
 
 export type Obszar = "magazyn" | "obsluga";
@@ -326,7 +327,7 @@ function kolejkiKlienta(teraz: number): PozycjaDecyzji[] {
     });
   }
 
-  const zwroty = listaZwrotow(db(), teraz, null, { bezRabatow: true })
+  const zwroty = listaZwrotow(db(), teraz, { bezDecyzji: true }, { bezRabatow: true })
     .filter((z) => z.kubelek === "decyzja");
   if (zwroty.length) {
     wiersze.push({
@@ -339,11 +340,9 @@ function kolejkiKlienta(teraz: number): PozycjaDecyzji[] {
     });
   }
 
-  /* Rozmowa czeka, gdy ostatnie słowo należy do klienta — `czekaOdMs` liczy
-     to samo, co kolumna oczekiwania w skrzynce. Zamknięte i spam zeszły
-     z biurka i tu też nie wracają. */
-  const rozmowy = listaRozmow()
-    .filter((r) => r.czekaOdMs != null && r.status !== "closed" && r.status !== "spam");
+  /* Rozmowa czeka, gdy ruch jest nasz — ta sama reguła, po której skrzynka
+     pokazuje zegar. Zakończone i odpisane tu nie wracają. */
+  const rozmowy = rozmowyCzekajace(teraz);
   if (rozmowy.length) {
     const najdluzej = Math.max(...rozmowy.map((r) => r.czekaOdMs ?? 0));
     wiersze.push({

@@ -419,6 +419,33 @@ export function listaRozmow(): RozmowaSkrzynki[] {
     .map((w) => naRozmowe(w, Date.now()));
 }
 
+/* Statusy, przy których piłka jest PO NASZEJ STRONIE — ten sam zbiór, po którym
+   panel pokazuje zegar (`NASZ_RUCH` w `panel/src/skrzynka/Kolejka.tsx`).
+   Pomiar na hali też się liczy, bo klient czeka tak samo. */
+const NASZ_RUCH: ReadonlySet<StatusRozmowy> = new Set([
+  "new", "waiting_for_us", "waiting_for_internal",
+]);
+
+/**
+ * Rozmowy, w których klient czeka na nas.
+ *
+ * SAMO `czekaOdMs` TEGO NIE MÓWI: liczy się od ostatniej wiadomości klienta,
+ * więc ma je także rozmowa, na którą odpisaliśmy, i zakończona.
+ *
+ * Status wylicza `naRozmowe`, jak w kolejce. Warunek w SQL tylko odrzuca wiersze,
+ * które na pewno nie czekają: zakończone ręką i te, gdzie ostatni ruch jest
+ * nasz. Bez niego licznik „Do zrobienia" składałby co pół minuty całą
+ * historię skrzynki.
+ */
+export function rozmowyCzekajace(teraz = Date.now()): RozmowaSkrzynki[] {
+  return (db().prepare(`${LISTA}
+    WHERE c.status NOT IN ('resolved','closed','spam')
+      AND (r.id IS NULL OR r.direction='incoming' OR c.status='waiting_for_internal')`)
+    .all() as Array<Record<string, unknown>>)
+    .map((w) => naRozmowe(w, teraz))
+    .filter((r) => r.czekaOdMs != null && NASZ_RUCH.has(r.status));
+}
+
 /**
  * Snapshot oferty dla rozmowy. `null` znaczy „ticker jeszcze nie dociągnął”,
  * a nie „oferta nie istnieje” — panel ma powiedzieć różnicę, bo cisza w tym

@@ -259,3 +259,26 @@ test("lustro Sellasist, które stoi, przy ustawionym braku daje jeden pilny wier
     Object.assign(config.sellasist, bylo);
   }
 });
+
+test("skrzynka liczy tylko rozmowy, w których ruch jest nasz", () => {
+  const d = db();
+  const konto = Number((d.prepare(`INSERT INTO channel_account(channel, external_account_id)
+    VALUES ('allegro','skrzynka') RETURNING id`).get() as { id: number }).id);
+  const temu = (godzin: number) => new Date(Date.now() - godzin * 3_600_000).toISOString();
+  const rozmowa = (nr: string, status: string, ruchy: Array<["incoming" | "outgoing", number]>) => {
+    const id = Number(d.prepare(`INSERT INTO conversation(channel_account_id, external_conversation_id, subject, status, updated_at)
+      VALUES (?,?,?,?,?)`).run(konto, nr, nr, status, temu(1)).lastInsertRowid);
+    ruchy.forEach(([kierunek, godzin], i) => d.prepare(`INSERT INTO message(conversation_id, channel_account_id, external_message_id, direction, body, sent_at)
+      VALUES (?,?,?,?,'tekst',?)`).run(id, konto, `${nr}-${i}`, kierunek, temu(godzin)));
+  };
+  rozmowa("czeka", "open", [["incoming", 5]]);
+  rozmowa("odpisana", "open", [["incoming", 9], ["outgoing", 8]]);
+  rozmowa("dawna", "open", [["incoming", 400], ["outgoing", 399]]);
+  rozmowa("zakonczona", "resolved", [["incoming", 7]]);
+  /* Pomiar na hali: odpisaliśmy, ale klient dalej czeka na wynik. */
+  rozmowa("pomiar", "waiting_for_internal", [["incoming", 4], ["outgoing", 3]]);
+
+  const w = D.doDecyzji().pozycje.find((p) => p.klucz === "kolejka:skrzynka");
+  assert.equal(w?.co, "2 rozmowy bez odpowiedzi");
+  assert.ok(Math.abs(Date.parse(String(w?.od)) - Date.parse(temu(5))) < 5_000, "wiek liczy się od czekającej");
+});

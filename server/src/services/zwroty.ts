@@ -1,5 +1,5 @@
 import { type StanZdjeciaOferty, stanZdjeciaOferty } from "./zdjecia-ofert.js";
-import { type Dopasowanie, type PozycjaZamowienia, zaproponujKartoteke } from "./dopasowanie-sku.js";
+import { type Dopasowanie, type PozycjaZamowienia, zaproponujKartoteke, zrodlaKolejki } from "./dopasowanie-sku.js";
 import { type StanRabatu, stanyRabatow } from "./rabaty.js";
 import {
   type Kubelek, type Sygnal, terminZwrotu, poczatekTerminu, dniDoTerminu, pieniadzeCzekaja,
@@ -377,10 +377,16 @@ function zloz(
  * i dzięki temu przełączenie kubełka jest natychmiastowe — a to jest
  * dokładnie ten koszt, który miał zniknąć.
  */
-/** Zawężenie listy: zwroty JEDNEGO zamówienia albo JEDEN zwrot. */
+/**
+ * Zawężenie listy: zwroty JEDNEGO zamówienia, JEDEN zwrot albo zwroty bez
+ * decyzji. To ostatnie jest NADZBIOREM kubełka „decyzja": odrzuca tylko to,
+ * co `kubelekZwrotu` na pewno kładzie gdzie indziej. Kubełek dalej liczy
+ * `kubelekZwrotu`, bo reguła wieku i statusów mieszka tam.
+ */
 export type FiltrZwrotow =
   | { channelAccountId: number; orderId: string }
-  | { id: number };
+  | { id: number }
+  | { bezDecyzji: true };
 
 export function listaZwrotow(
   database: Db = defaultDb(), teraz = Date.now(),
@@ -409,6 +415,11 @@ export function listaZwrotow(
     ? database.prepare(`${ZWROTY_Z_ZW} ORDER BY z.created_at ASC`).all()
     : "id" in filtr
       ? database.prepare(`${ZWROTY_Z_ZW} WHERE z.id=?`).all(filtr.id)
+    : "bezDecyzji" in filtr
+      ? database.prepare(`${ZWROTY_Z_ZW}
+          WHERE COALESCE(z.zamkniety_at,'')='' AND COALESCE(z.rejection_code,'')=''
+            AND COALESCE(z.werdykt,'') NOT IN ('przyjety','odrzucony')
+          ORDER BY z.created_at ASC`).all()
       : database.prepare(`${ZWROTY_Z_ZW} WHERE z.channel_account_id=? AND z.order_id=?
           ORDER BY z.created_at ASC`).all(filtr.channelAccountId, filtr.orderId)) as Wiersz[];
   const idyZwrotow = zwroty.map((z) => Number(z.id));
@@ -465,9 +476,11 @@ export function listaZwrotow(
     ? database.prepare(`SELECT * FROM zamowienie_klienta
         WHERE (channel_account_id, external_id) IN
           (SELECT channel_account_id, order_id FROM zwrot_klienta)`).all()
-    : pary.flatMap((z) => database.prepare(
-        "SELECT * FROM zamowienie_klienta WHERE channel_account_id=? AND external_id=?")
-        .all(Number(z.channel_account_id), String(z.order_id)))) as Wiersz[];
+    : pary.length
+      ? database.prepare(`SELECT * FROM zamowienie_klienta
+          WHERE (channel_account_id, external_id) IN (VALUES ${pary.map(() => "(?,?)").join(",")})`)
+        .all(...pary.flatMap((z) => [Number(z.channel_account_id), String(z.order_id)]))
+      : []) as Wiersz[];
   const idyZamowien = zamowienia.map((k) => Number(k.id));
   const pozZam = (filtr === null
     ? database.prepare(`SELECT * FROM zamowienie_klienta_pozycja WHERE zamowienie_id IN
@@ -566,6 +579,15 @@ export function listaZwrotow(
   }
 
   const rabatPozycji = opcje.bezRabatow ? null : stanyRabatow(database);
+  /* Jeden zwrot pyta bazę po jednej pozycji; wczytanie wszystkich kartotek
+     kosztowałoby tam więcej niż kilka pytań. Pozycje zamówień kolejka ma już
+     w pamięci. */
+  const zrodla = filtr === null || "bezDecyzji" in filtr
+    ? zrodlaKolejki(database, (konto, orderId) => {
+      const zam = zamWgKlucza.get(`${konto}|${orderId}`);
+      return (zam ? pozWgZam.get(Number(zam.id)) ?? [] : []) as unknown as PozycjaZamowienia[];
+    })
+    : undefined;
 
   return zwroty
     .map((z) => {
@@ -660,7 +682,7 @@ export function listaZwrotow(
             orderId: (z.order_id as string) ?? null,
             offerId: (p.offer_id as string) ?? null,
             nazwa: String(p.nazwa),
-          }) : null,
+          }, zrodla) : null,
           /* Rabat liczy się dla KAŻDEJ pozycji, także rozstrzygniętej: wniosek
              o prowizję żyje własnym rytmem po stronie Allegro i bywa złożony
              długo po tym, jak zwrot zszedł z biurka. */
