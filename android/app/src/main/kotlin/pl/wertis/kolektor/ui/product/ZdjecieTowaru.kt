@@ -98,7 +98,7 @@ fun ZdjecieKartoteki(
     onDodaj: (() -> Unit)? = null,
 ) {
     var bajty by remember(twId) { mutableStateOf<ByteArray?>(null) }
-    var miniatura by remember(twId) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var miniatura by remember(twId) { mutableStateOf(zdekodowane.get("$twId:$MINIATURA_PX")) }
     var pelnyEkran by remember(twId) { mutableStateOf(false) }
     /* Trzeci stan, dopisany w 0.88.0. Do tej pory `miniatura == null` znaczyło
        naraz „jeszcze nie wiem" i „zdjęcia nie ma" — dla samego rysowania szarego
@@ -198,12 +198,13 @@ fun MiniaturaTowaru(
     zamiast: (@Composable () -> Unit)? = null,
 ) {
     var bajty by remember(twId) { mutableStateOf<ByteArray?>(null) }
-    var miniatura by remember(twId) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var pelnyEkran by remember(twId) { mutableStateOf(false) }
-
     // stały mnożnik zamiast LocalDensity — klucz cache'a dekodowania nie może
     // zależeć od ekranu, na którym akurat rysujemy
     val px = bok.value.toInt() * 3
+    /* Zdekodowana miniatura wchodzi w PIERWSZEJ klatce. Wiersz leniwej listy
+       powstaje od nowa przy każdym przewinięciu i bez tego mignąłby pustką. */
+    var miniatura by remember(twId) { mutableStateOf(zdekodowane.get("$twId:$px")) }
+    var pelnyEkran by remember(twId) { mutableStateOf(false) }
 
     LaunchedEffect(twId) {
         val dane = graph.zdjeciaRepo.zdjecie(twId)

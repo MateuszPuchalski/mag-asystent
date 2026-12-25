@@ -39,6 +39,8 @@ import pl.wertis.kolektor.offline.wireOfflineFlush
 import pl.wertis.kolektor.core.offline.OfflineQueue
 import pl.wertis.kolektor.scan.ScannerManager
 import pl.wertis.kolektor.ui.chrome.UiEffects
+import pl.wertis.kolektor.ui.delivery.zapomnijLogo
+import pl.wertis.kolektor.ui.product.zapomnijMiniature
 
 /* ── Kompozycja aplikacji — ręczny service locator (bez DI frameworka) ──────
    ~10 singletonów budowanych w jednym miejscu i podawanych ekranom wprost,
@@ -120,8 +122,8 @@ class AppGraph(context: Context) {
     val locationsRepo = LocationsRepository(context, api)
     val magazynyRepo = MagazynyRepository(context, api)
     val problemsRepo = ProblemsRepository(api, appScope)
-    val zdjeciaRepo = ZdjeciaRepository(context, api)
-    val logoRepo = LogoRepository(context, api)
+    val zdjeciaRepo = ZdjeciaRepository(context, api, appScope, poZmianie = ::zapomnijMiniature)
+    val logoRepo = LogoRepository(context, api, appScope, poZmianie = ::zapomnijLogo)
     /* Bierze `apiClient`, a nie `api`: pobranie APK musi iść tą samą drogą co
        reszta wywołań, żeby złapać podmianę adresu serwera z ustawień. */
     val aktualizacja = AktualizacjaRepository(context, apiClient)

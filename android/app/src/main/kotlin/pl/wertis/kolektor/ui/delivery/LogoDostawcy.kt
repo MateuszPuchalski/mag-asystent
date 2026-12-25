@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import pl.wertis.kolektor.AppGraph
 import pl.wertis.kolektor.core.delivery.ramkaWidoczna
 import pl.wertis.kolektor.core.delivery.wartoPrzyciac
@@ -46,6 +48,13 @@ import pl.wertis.kolektor.core.delivery.wartoPrzyciac
 /** Zdekodowane logo, klucz „khId:px" — patrz `zdekodowane` w `ZdjecieTowaru`. */
 private val zdekodowane = android.util.LruCache<String, android.graphics.Bitmap>(24)
 
+/** Biuro podmieniło logo: zdekodowana kopia rysowałaby stare do końca procesu. */
+fun zapomnijLogo(khId: Long) {
+    for (klucz in zdekodowane.snapshot().keys) {
+        if (klucz.startsWith("$khId:")) zdekodowane.remove(klucz)
+    }
+}
+
 @Composable
 fun LogoDostawcy(
     graph: AppGraph,
@@ -64,18 +73,19 @@ fun LogoDostawcy(
     szerokosc: Dp = bok,
     zamiast: (@Composable () -> Unit)? = null,
 ) {
-    var logo by remember(khId) { mutableStateOf<android.graphics.Bitmap?>(null) }
-
     // stały mnożnik zamiast LocalDensity — klucz cache'a dekodowania nie może
     // zależeć od ekranu, na którym akurat rysujemy. Liczymy z DŁUŻSZEGO boku,
     // bo to on rozstrzyga, ile pikseli naprawdę widać.
     val px = maxOf(bok.value, szerokosc.value).toInt() * 3
+    // zdekodowane logo w pierwszej klatce — wiersz wracający na ekran nie miga
+    var logo by remember(khId) { mutableStateOf(zdekodowane.get("$khId:$px")) }
 
     LaunchedEffect(khId) {
         val bajty = graph.logoRepo.logo(khId)
         logo = bajty?.let { dane ->
             val klucz = "$khId:$px"
-            zdekodowane.get(klucz) ?: dekoduj(dane, px)?.also { zdekodowane.put(klucz, it) }
+            zdekodowane.get(klucz)
+                ?: withContext(Dispatchers.Default) { dekoduj(dane, px) }?.also { zdekodowane.put(klucz, it) }
         }
     }
 

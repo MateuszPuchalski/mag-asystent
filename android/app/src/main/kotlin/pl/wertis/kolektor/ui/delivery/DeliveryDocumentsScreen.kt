@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,9 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,37 +139,44 @@ fun DeliveryDocumentsScreen(graph: AppGraph) {
         filtrujSzukaniem(r.documents, szukaneN, { it.nrPelny }, { it.dostawca })
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp),
+    /* Leniwa, bo okno trzydziestu dni to kilkadziesiąt wierszy z logo, a na
+       ekranie mieści się kilka. Zwykła kolumna składała wszystkie przy każdym
+       wejściu i przy każdej literze wpisanej w pole. */
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            "FAKTURY ZAKUPU · OSTATNIE ${r.dniWstecz} DNI",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            color = InkSoft,
-        )
-        WertisTextField(
-            value = szukane,
-            onValueChange = { szukane = it },
-            placeholder = "Szukaj faktury: numer albo dostawca…",
-            leadingIcon = WIcons.Search,
-        )
-        if (dostawy.isEmpty()) {
-            Text(
-                if (szukaneN.isNotEmpty()) "Brak faktury pasującej do „$szukane”"
-                else "Brak dostaw do rozłożenia",
-                color = InkMute,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            )
+        /* Nagłówek z polem to JEDEN element. Pole z fokusem przewinięte poza
+           ekran zostaje przy życiu, bo leniwa lista przypina element z fokusem. */
+        item(key = "szapka") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "FAKTURY ZAKUPU · OSTATNIE ${r.dniWstecz} DNI",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = InkSoft,
+                )
+                WertisTextField(
+                    value = szukane,
+                    onValueChange = { szukane = it },
+                    placeholder = "Szukaj faktury: numer albo dostawca…",
+                    leadingIcon = WIcons.Search,
+                )
+                if (dostawy.isEmpty()) {
+                    Text(
+                        if (szukaneN.isNotEmpty()) "Brak faktury pasującej do „$szukane”"
+                        else "Brak dostaw do rozłożenia",
+                        color = InkMute,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    )
+                }
+            }
         }
-        dostawy.forEach { d -> DocRow(graph, d) { open(d) } }
+        items(dostawy, key = { it.dokId }) { d -> DocRow(graph, d) { open(d) } }
     }
 }
 
