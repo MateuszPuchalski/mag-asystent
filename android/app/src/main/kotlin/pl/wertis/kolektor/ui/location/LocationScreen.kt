@@ -4,10 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,14 +75,14 @@ fun LocationScreen(graph: AppGraph) {
         true
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (code.isEmpty()) {
+    if (code.isEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             // Wejście przyciskiem — dziś to ścieżka AWARYJNA (zdarta etykieta),
             // bo skan regału z ekranu głównego otwiera zawartość wprost.
             Column(
@@ -127,42 +131,56 @@ fun LocationScreen(graph: AppGraph) {
                 fontSize = 11.sp,
                 color = InkMute,
             )
-            return@Column
+        }
+        return
+    }
+
+    // odpytywanie, nie jednorazowy odczyt: znaczniki „jedzie tutaj / schodzi
+    // stąd" biorą się z kolejki, więc muszą same znikać po zapisie
+    val seed = remember(code) { graph.cards.peekLocation(code) }
+    val poll by remember(code) {
+        pollFlow(2000, initial = seed) {
+            apiCall { graph.api.locationProducts(code) }.products
+                .also { graph.cards.putLocation(code, it) }
+        }
+    }.collectAsState(initial = Poll(seed, loading = seed == null))
+    val contents: List<ProductRow>? = poll.data ?: if (poll.loading) null else emptyList()
+
+    /* Leniwa: regał miewa do dwustu towarów, każdy ze zdjęciem, a na ekranie
+       mieści się kilka. Zwykła kolumna składała wszystkie i prosiła o wszystkie
+       zdjęcia naraz. Klucz `code`: nowy regał zaczyna się od góry. */
+    LazyColumn(
+        state = remember(code) { LazyListState() },
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "kod") {
+            Text(
+                code,
+                fontFamily = BarlowCond,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 28.sp,
+                color = Ink,
+            )
         }
 
-        // odpytywanie, nie jednorazowy odczyt: znaczniki „jedzie tutaj / schodzi
-        // stąd" biorą się z kolejki, więc muszą same znikać po zapisie
-        val seed = remember(code) { graph.cards.peekLocation(code) }
-        val poll by remember(code) {
-            pollFlow(2000, initial = seed) {
-                apiCall { graph.api.locationProducts(code) }.products
-                    .also { graph.cards.putLocation(code, it) }
-            }
-        }.collectAsState(initial = Poll(seed, loading = seed == null))
-        val contents: List<ProductRow>? = poll.data ?: if (poll.loading) null else emptyList()
-
-        Text(
-            code,
-            fontFamily = BarlowCond,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 28.sp,
-            color = Ink,
-        )
-
         when {
-            contents == null -> LoadingRow()
+            contents == null -> item(key = "stan") { LoadingRow() }
             // pusty regał to poprawna odpowiedź, nie awaria — magazynier skanuje
             // półkę także po to, żeby sprawdzić, czy jest wolna
-            contents.isEmpty() -> Text(
-                "Regał pusty (0 towarów) — nic tu nie powinno leżeć",
-                color = InkMute,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-            )
+            contents.isEmpty() -> item(key = "stan") {
+                Text(
+                    "Regał pusty (0 towarów) — nic tu nie powinno leżeć",
+                    color = InkMute,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                )
+            }
             else -> {
-                SectionLabel("Powinno tu leżeć (${contents.size})")
-                contents.forEach { row ->
+                item(key = "stan") { SectionLabel("Powinno tu leżeć (${contents.size})") }
+                items(contents, key = { it.id }) { row ->
                     ProductRowCard(graph, row) {
                         graph.nav.openProduct(
                             row.id,
@@ -173,12 +191,14 @@ fun LocationScreen(graph: AppGraph) {
             }
         }
 
-        Text(
-            "skan innej etykiety = przełącz podgląd · skan towaru = karta",
-            fontSize = 11.sp,
-            color = InkMute,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        item(key = "podpowiedz") {
+            Text(
+                "skan innej etykiety = przełącz podgląd · skan towaru = karta",
+                fontSize = 11.sp,
+                color = InkMute,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
