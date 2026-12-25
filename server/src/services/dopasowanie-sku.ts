@@ -99,13 +99,16 @@ export function dopasujPozycjeZamowienia(
   nazwa: string,
 ): { pozycja: PozycjaZamowienia | null; poKolumnie: Dopasowanie["poKolumnie"];
      pewnosc: PewnoscDopasowania; pusteZamowienie: boolean } {
-  const pozycje = database.prepare(`SELECT p.id, p.offer_id, p.external_id, p.nazwa, p.sku
+  return wybierzPozycjeZamowienia(
+    pozycjeZamowienia(database, channelAccountId, orderId), offerId, nazwa);
+}
+
+const pozycjeZamowienia = (database: Db, konto: number, orderId: string | null) =>
+  database.prepare(`SELECT p.id, p.offer_id, p.external_id, p.nazwa, p.sku
     FROM zamowienie_klienta k
     JOIN zamowienie_klienta_pozycja p ON p.zamowienie_id = k.id
     WHERE k.channel_account_id = ? AND k.external_id = ?`)
-    .all(channelAccountId, orderId) as unknown as PozycjaZamowienia[];
-  return wybierzPozycjeZamowienia(pozycje, offerId, nazwa);
-}
+    .all(konto, orderId) as unknown as PozycjaZamowienia[];
 
 /**
  * Sam wybór, bez odczytu bazy. Osobno, bo kolejka zwrotów ma pozycje wszystkich
@@ -156,10 +159,22 @@ export function kartotekaPoSku(database: Db, sku: string | null | undefined) {
   if (!szukane) return { stan: "puste" as const, twId: null, symbol: null };
   const trafienia = database.prepare(
     "SELECT tw_id, symbol FROM sgt_towar WHERE TRIM(symbol) = ? COLLATE NOCASE LIMIT 2"
-  ).all(szukane) as Array<{ tw_id: number; symbol: string }>;
+  ).all(szukane) as unknown as Kartoteka[];
+  return rozstrzygnij(trafienia);
+}
+
+interface Kartoteka { tw_id: number; symbol: string }
+
+/** Jedno trafienie wiąże, dwa nie — wspólne dla pytania o jeden symbol i o całą kolejkę. */
+function rozstrzygnij(trafienia: Kartoteka[]) {
   if (trafienia.length === 0) return { stan: "brak" as const, twId: null, symbol: null };
   if (trafienia.length > 1) return { stan: "wiele" as const, twId: null, symbol: null };
   return { stan: "jedno" as const, twId: Number(trafienia[0].tw_id), symbol: trafienia[0].symbol };
+}
+
+interface Wskazanie {
+  tw_id: number; tw_symbol: string; wskazano_przez: string;
+  sku: string | null; sku_wtedy: string | null;
 }
 
 /** Wcześniejsze wskazanie tej samej oferty — pamięć wzorowana na `ean_alias`. */
@@ -168,9 +183,63 @@ export function zPamieci(database: Db, channelAccountId: number, offerId: string
   return (database.prepare(
     `SELECT tw_id, tw_symbol, wskazano_przez, sku, sku_wtedy FROM oferta_kartoteka
      WHERE channel_account_id=? AND offer_id=?`
-  ).get(channelAccountId, offerId) as
-    { tw_id: number; tw_symbol: string; wskazano_przez: string; sku: string | null; sku_wtedy: string | null }
-    | undefined) ?? null;
+  ).get(channelAccountId, offerId) as Wskazanie | undefined) ?? null;
+}
+
+/** Skąd `zaproponujKartoteke` bierze dane: z bazy po jednym albo z map na całą kolejkę. */
+export interface ZrodlaKartotek {
+  pamiec(konto: number, offerId: string | null): Wskazanie | null;
+  pozycje(konto: number, orderId: string): PozycjaZamowienia[];
+  kartoteka(sku: string): ReturnType<typeof kartotekaPoSku>;
+}
+
+const zBazy = (database: Db): ZrodlaKartotek => ({
+  pamiec: (konto, offerId) => zPamieci(database, konto, offerId),
+  pozycje: (konto, orderId) => pozycjeZamowienia(database, konto, orderId),
+  kartoteka: (sku) => kartotekaPoSku(database, sku),
+});
+
+/**
+ * Źródła na CAŁĄ KOLEJKĘ. Symbolu szuka się po `TRIM`, więc indeks nie pomaga
+ * i każde pytanie czyta wszystkie kartoteki. Przy setkach pozycji taniej
+ * wczytać je raz. Mapy powstają przy pierwszym pytaniu, bo kolejka bez
+ * niezwiązanych pozycji nie potrzebuje żadnej.
+ *
+ * Klucz składa SQLite (`TRIM`, `LOWER`), nie JS: tylko wtedy znaczy to samo
+ * co `TRIM(symbol) = ? COLLATE NOCASE` w `kartotekaPoSku`. `toLowerCase`
+ * zrównałby „Ł" z „ł", a NOCASE składa wyłącznie litery ASCII.
+ */
+export function zrodlaKolejki(
+  database: Db, pozycje: ZrodlaKartotek["pozycje"] = zBazy(database).pozycje,
+): ZrodlaKartotek {
+  const ascii = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+  let wskazania: Map<string, Wskazanie> | null = null;
+  let kartoteki: Map<string, Kartoteka[]> | null = null;
+  return {
+    pozycje,
+    pamiec(konto, offerId) {
+      if (!offerId) return null;
+      wskazania ??= new Map((database.prepare(
+        `SELECT channel_account_id AS konto, offer_id, tw_id, tw_symbol, wskazano_przez, sku, sku_wtedy
+           FROM oferta_kartoteka`).all() as unknown as Array<Wskazanie & { konto: number; offer_id: string }>)
+        .map((w) => [`${w.konto}|${w.offer_id}`, w]));
+      return wskazania.get(`${konto}|${offerId}`) ?? null;
+    },
+    kartoteka(sku) {
+      const szukane = sku.trim();
+      if (!szukane) return kartotekaPoSku(database, sku);
+      if (!kartoteki) {
+        kartoteki = new Map();
+        for (const k of database.prepare(
+          "SELECT tw_id, symbol, LOWER(TRIM(symbol)) AS klucz FROM sgt_towar WHERE symbol IS NOT NULL",
+        ).all() as unknown as Array<Kartoteka & { klucz: string }>) {
+          const lista = kartoteki.get(k.klucz);
+          if (lista) lista.push(k); else kartoteki.set(k.klucz, [k]);
+        }
+      }
+      return rozstrzygnij(kartoteki.get(ascii(szukane)) ?? []);
+    },
+  };
 }
 
 const zwinSku = (s: string) => s.trim().toLowerCase();
@@ -213,12 +282,13 @@ export function zaproponujKartoteke(
     channelAccountId: number; orderId: string | null;
     offerId: string | null; nazwa: string;
   },
+  zrodla: ZrodlaKartotek = zBazy(database),
 ): Dopasowanie {
-  const pamiec = zPamieci(database, channelAccountId, offerId);
+  const pamiec = zrodla.pamiec(channelAccountId, offerId);
   /* Pozycję zamówienia liczymy PRZED rozstrzygnięciem pamięci: to jej SKU
      mówi, czy pamięć jeszcze obowiązuje. Bez zamówienia albo bez
      pozycji sygnatury nie znamy i pamięć obowiązuje. */
-  const t = orderId ? dopasujPozycjeZamowienia(database, channelAccountId, orderId, offerId, nazwa) : null;
+  const t = orderId ? wybierzPozycjeZamowienia(zrodla.pozycje(channelAccountId, orderId), offerId, nazwa) : null;
   const skuTeraz = t?.pozycja ? (t.pozycja.sku ?? "") : undefined;
   if (pamiec && pamiecAktualna(pamiec, skuTeraz)) {
     return {
@@ -241,7 +311,7 @@ export function zaproponujKartoteke(
   const sku = (t.pozycja.sku ?? "").trim();
   if (!sku) return brak("oferta_bez_sku", `Oferta bez SKU w Allegro (pole „sygnatura”)${dopisek}`);
 
-  const k = kartotekaPoSku(database, sku);
+  const k = zrodla.kartoteka(sku);
   if (k.stan === "brak") {
     return brak("sku_nie_trafia", `Kartoteki o symbolu „${sku}" nie ma${dopisek}`);
   }
