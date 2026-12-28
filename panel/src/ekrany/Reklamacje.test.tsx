@@ -325,7 +325,10 @@ describe("Ekran reklamacji", () => {
     pokaz("/obsluga/reklamacje/1");
     const karta = screen.getByRole("region", { name: "Paczka od klienta" });
     expect(scena.mutacje).toEqual(['odswiez:{"id":1}']);
-    await userEvent.click(within(karta).getByRole("button", { name: "do serwisu" }));
+    await userEvent.click(within(karta).getByRole("button", { name: "Klient odsyła…" }));
+    expect(bezOdswiezenia()).toEqual([]);
+    await userEvent.click(within(screen.getByRole("region", { name: "Paczka od klienta" }))
+      .getByRole("button", { name: "do serwisu" }));
     expect(bezOdswiezenia()).toEqual(['paczka:{"id":1,"dokad":"serwis","wersja":1}']);
   });
 
@@ -346,6 +349,15 @@ describe("Ekran reklamacji", () => {
     pokaz();
     expect(screen.getByText(/Wybierz reklamację z kolejki/)).toBeInTheDocument();
   });
+
+  it("„Otwórz pierwszą z listy” wchodzi w sprawę dopiero kliknięciem", async () => {
+    pokaz();
+    expect(scena.mutacje).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Otwórz pierwszą z listy" }));
+    expect(screen.getByRole("region", { name: "Decyzja" })).toBeInTheDocument();
+    expect(scena.mutacje).toHaveLength(1);
+    expect(bezOdswiezenia()).toEqual([]);
+  });
 });
 
 /* ── Przypomnienia automatu w cieniu ─────────────────────────────────────────
@@ -363,7 +375,8 @@ describe("Przypomnienia automatu nad odpowiedzią", () => {
     pokaz("/obsluga/reklamacje/1");
     const blok = screen.getByRole("region", { name: "Przypomnienia automatu" });
     expect(within(blok).getByText("Automat napisałby teraz")).toBeInTheDocument();
-    expect(within(blok).getByText(/Na decyzję zostały 2 dni/)).toBeInTheDocument();
+    /* Termin mówi karta Decyzja, więc uwaga o nim nie stoi drugi raz. */
+    expect(within(blok).queryByText(/Na decyzję zostały 2 dni/)).not.toBeInTheDocument();
     expect(scena.mutacje).toEqual(['odswiez:{"id":1}']);
     await userEvent.click(within(blok).getByRole("button", { name: "Wstaw do odpowiedzi" }));
     expect(screen.getByLabelText("Odpowiedź w sprawie")).toHaveValue("Prosimy o numer nadania paczki.");
@@ -679,11 +692,11 @@ const numeryWierszy = () => screen.getAllByRole("button")
   .map((b) => b.textContent!.match(/\d{3}\/2026/)![0]);
 
 describe("Wiersz kolejki", () => {
-  it("niesie numer i datę zgłoszenia na widoku, prowadzącego inicjałami, bez żądania i kwoty", () => {
+  it("niesie numer z datą zgłoszenia w podpowiedzi, prowadzącego inicjałami, bez żądania i kwoty", () => {
     pokaz();
     const wiersz = screen.getByRole("button", { name: /444\/2026/ });
     expect(within(wiersz).getByText("444/2026")).toBeVisible();
-    expect(within(wiersz).getByText(/^zgłoszono \d{2}\.09\.2026$/)).toBeInTheDocument();
+    expect(within(wiersz).getByTitle(/^Zgłoszono \d{2}\.09\.2026$/)).toHaveTextContent("444/2026");
     expect(within(wiersz).getByTitle(/Prowadzisz tę sprawę/)).toHaveTextContent(/AL/);
     expect(within(wiersz).queryByText(/PLN/)).not.toBeInTheDocument();
     expect(within(wiersz).queryByText(/zwrot pieniędzy/)).not.toBeInTheDocument();
@@ -733,10 +746,10 @@ describe("Środek: głowica, droga i rozmowa", () => {
     expect(screen.getByRole("heading", { name: "Czat reklamacji" })).toBeInTheDocument();
     const zgloszenie = screen.getByText("Opis sprawy 1").closest("li")!;
     expect(zgloszenie).toHaveTextContent(/klient1 · .* · zgłoszenie/);
-    /* Jedyny dom powodu, żądania z kwotą i tytułu prawnego: karta Produkt
-       ich nie powtarza. */
-    expect(within(zgloszenie).getByText("Powód: niezgodny z opisem · chce zwrotu pieniędzy 50,00 PLN · rękojmia"))
-      .toBeInTheDocument();
+    /* Powód i tytuł prawny stoją w dymku, a żądanie z kwotą na karcie
+       Decyzja, przy przyciskach werdyktu. Każdy fakt ma jeden dom. */
+    expect(within(zgloszenie).getByText("Powód: niezgodny z opisem · rękojmia")).toBeInTheDocument();
+    expect(screen.getAllByText("Klient chce zwrotu pieniędzy 50,00 PLN")).toHaveLength(1);
     expect(within(screen.getByRole("region", { name: "Produkt" })).queryByText("Chce")).not.toBeInTheDocument();
   });
 
@@ -942,7 +955,7 @@ describe("Prawa kolumna: decyzja, produkt, notatka", () => {
     await userEvent.type(within(notatka).getByLabelText("Notatka wewnętrzna"), "Coś");
     await userEvent.click(within(notatka).getByRole("button", { name: "Anuluj" }));
     expect(bezOdswiezenia()).toEqual([]);
-    expect(within(notatka).getByText("Brak notatki.")).toBeInTheDocument();
+    expect(within(notatka).queryByLabelText("Notatka wewnętrzna")).not.toBeInTheDocument();
 
     await userEvent.click(within(notatka).getByRole("button", { name: "Dodaj" }));
     await userEvent.type(within(notatka).getByLabelText("Notatka wewnętrzna"), "Moja wersja");
@@ -990,8 +1003,9 @@ describe("Werdykt z ekranu", () => {
   const formularz = () => screen.getByRole("form", { name: "Werdykt" });
 
   const uznaj = async (towar: RegExp) => {
-    await userEvent.click(screen.getByRole("button", { name: /Uznaj reklamację/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Uznaj…/ }));
     await userEvent.click(within(formularz()).getByRole("radio", { name: towar }));
+    await userEvent.clear(within(formularz()).getByLabelText(/Wiadomość do klienta/));
     await userEvent.type(within(formularz()).getByLabelText(/Wiadomość do klienta/), "Zwracamy.");
     await userEvent.click(within(formularz()).getByRole("checkbox"));
     await userEvent.click(within(formularz()).getByRole("button", { name: "Uznaj i wyślij do Allegro" }));
@@ -999,7 +1013,7 @@ describe("Werdykt z ekranu", () => {
 
   it("werdykt niesie WERSJĘ sprawy i idzie dopiero po zgodzie", async () => {
     pokaz("/obsluga/reklamacje/1");
-    await userEvent.click(screen.getByRole("button", { name: /Odrzuć reklamację/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Odrzuć…/ }));
     await userEvent.click(within(formularz()).getByRole("radio", { name: "Towar zgodny z umową" }));
     await userEvent.type(within(formularz()).getByLabelText(/Wiadomość do klienta/), "Towar sprawny.");
     const wyslij = within(formularz()).getByRole("button", { name: "Odrzuć i wyślij do Allegro" });
@@ -1027,6 +1041,20 @@ describe("Werdykt z ekranu", () => {
     })}`]);
   });
 
+  it("po wysłanym werdykcie „Następna sprawa” prowadzi dalej; w archiwum przycisku nie ma", async () => {
+    await zSprawa({ zwrotTowaru: null, zwrotWymagany: null }, async () => {
+      const pierwszy = pokaz("/obsluga/reklamacje/1");
+      scena.wynikWerdyktu = WYNIK;
+      scena.poWerdykcie = () => Object.assign(REKLAMACJE[0], uznana());
+      await uznaj(/Towar zostaje u klienta/);
+      await userEvent.click(screen.getByRole("button", { name: "Następna sprawa" }));
+      expect(screen.queryByRole("region", { name: /^Reklamacja 111/ })).not.toBeInTheDocument();
+      pierwszy.unmount();
+      pokaz("/obsluga/reklamacje/1");
+      expect(screen.queryByRole("button", { name: "Następna sprawa" })).not.toBeInTheDocument();
+    });
+  });
+
   it("porażka towaru po werdykcie stoi zdaniem w karcie — werdykt do formularza nie wraca", async () => {
     pokaz("/obsluga/reklamacje/1");
     await zSprawa({}, async () => {
@@ -1034,7 +1062,7 @@ describe("Werdykt z ekranu", () => {
       scena.poWerdykcie = () => Object.assign(REKLAMACJE[0], uznana());
       await uznaj(/Towar zostaje u klienta/);
       expect(screen.getByText(/Allegro nie przyjęło wiadomości o towarze/)).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Uznaj reklamację/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Uznaj…/ })).not.toBeInTheDocument();
       /* Kroku „Towar do odesłania?” po werdykcie nie ma — decyzja właściciela. */
       expect(screen.queryByText("Towar do odesłania?")).not.toBeInTheDocument();
     });

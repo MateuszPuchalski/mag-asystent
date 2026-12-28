@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import type { PrzystanekDrogi, Reklamacja, StanPrzesylki, SzczegolReklamacji } from "../api/typy";
 import { dataCyfrowa, dzienMiesiac } from "../ui";
-import { DrogaSprawy, drogaZPrzystankami, krokiDrogi, type PytanieOPaczke } from "./DrogaSprawy";
+import { DrogaSprawy, drogaZPrzystankami, krokiDrogi, liniePodpisu, type PytanieOPaczke } from "./DrogaSprawy";
 
 /* ── Droga sprawy ────────────────────────────────────────────────────────────
    Pilnujemy kolejności sześciu kroków, stanu każdego z nich i tego, że brak
@@ -58,7 +58,11 @@ describe("Droga sprawy", () => {
     const biezacy = screen.getAllByRole("listitem").filter((li) => li.getAttribute("aria-current") === "step");
     expect(biezacy).toHaveLength(1);
     expect(biezacy[0]).toHaveTextContent("Decyzja");
-    expect(biezacy[0]).toHaveTextContent(`do ${dzienMiesiac("2026-10-12T10:00:00.000Z")} · 3 dni`);
+    /* Dwie krótkie linie zamiast jednej długiej, żeby droga mieściła się w kolumnie. */
+    expect(liniePodpisu(krok(szczegol(), "decyzja")))
+      .toEqual([`do ${dzienMiesiac("2026-10-12T10:00:00.000Z")}`, "3 dni"]);
+    expect(biezacy[0]).toHaveTextContent("3 dni");
+    expect(krok(szczegol({ dniDoTerminu: 0 }), "decyzja").podpis).toContain("· dziś");
     expect(krok(szczegol(), "zakup").stan).toBe("zrobiony");
     expect(krok(szczegol(), "rozliczenie").stan).toBe("przyszly");
   });
@@ -160,10 +164,10 @@ describe("Zakup: kwota, płatność i numer zamówienia", () => {
 });
 
 describe("Doręczono: przesyłka do klienta", () => {
-  it("nie pytaliśmy — „nie sprawdzono · sprawdź”, a Allegro pyta TYLKO kliknięcie", async () => {
+  it("nie pytaliśmy — „nie sprawdzono” i „sprawdź” pod spodem, a Allegro pyta TYLKO kliknięcie", async () => {
     const onSprawdz = vi.fn();
     pokaz(szczegol({}, { przesylka: przesylka() }), { onSprawdzPrzesylke: onSprawdz });
-    expect(krokLi(/Doręczono/)).toHaveTextContent("nie sprawdzono · sprawdź");
+    expect(krokLi(/Doręczono/)).toHaveTextContent(/nie sprawdzono\s*sprawdź/);
     expect(onSprawdz).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "sprawdź" }));
     expect(onSprawdz).toHaveBeenCalledTimes(1);

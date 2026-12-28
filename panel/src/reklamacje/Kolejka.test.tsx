@@ -35,7 +35,7 @@ const rek = (n: Partial<Reklamacja> = {}): Reklamacja => ({
 });
 
 describe("Kolejka reklamacji", () => {
-  it("wiersz zaczyna się od KLIENTA, potem towar, potem numer z datą zgłoszenia", () => {
+  it("wiersz zaczyna się od KLIENTA, potem towar, potem numer z datą zgłoszenia w podpowiedzi", () => {
     /* Login stoi pierwszy, półgruby i zwykłym krojem — ta sama notacja co w skrzynce. */
     render(<Kolejka reklamacje={[rek()]} wybrana={null} onWybierz={() => {}} />);
     const login = screen.getByText("kupujacy1");
@@ -48,7 +48,7 @@ describe("Kolejka reklamacji", () => {
     const numer = screen.getByText("123/2026");
     expect(numer.className).toMatch(/font-semibold/);
     expect(towar.compareDocumentPosition(numer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText(/^zgłoszono \d{2}\.\d{2}\.2026$/)).toBeInTheDocument();
+    expect(numer).toHaveAttribute("title", expect.stringMatching(/^Zgłoszono \d{2}\.\d{2}\.2026$/));
   });
 
   it("na wierszu NIE MA żądania ani kwoty — mają dom w otwartej sprawie", () => {
@@ -85,11 +85,11 @@ describe("Kolejka reklamacji", () => {
     expect(kwotaWiersza(rek({ kwotaGrosze: null }))).toBeNull();
   });
 
-  it("wiersz niesie ZDJĘCIE oferty 88 px — to tożsamość sprawy", () => {
+  it("wiersz niesie ZDJĘCIE oferty 64 px — to tożsamość sprawy", () => {
     render(<Kolejka reklamacje={[rek()]} wybrana={null} onWybierz={() => {}} />);
     /* Kafel mówi, w którym z TRZECH stanów jest: tu Allegro zdjęcia nie ma. */
     const kafel = screen.getByTitle("Allegro nie podało zdjęcia tej oferty");
-    expect(kafel).toHaveStyle({ width: "88px", height: "88px" });
+    expect(kafel).toHaveStyle({ width: "64px", height: "64px" });
   });
 
   it("bez snapshotu oferty wiersz nie udaje, że zna towar", () => {
@@ -184,7 +184,7 @@ describe("Kolejka reklamacji", () => {
     expect(screen.getByTitle("Termin decyzji: za 2 dni")).toHaveTextContent("2 dni");
   });
 
-  it("prowadzący stoi INICJAŁAMI za loginem, a niczyja sprawa mówi „niczyja”", () => {
+  it("prowadzący stoi INICJAŁAMI za loginem, a niczyja sprawa nie ma znaku", () => {
     const { rerender } = render(<Kolejka reklamacje={[rek({ prowadzi: "A. Lewandowska" })]}
       wybrana={null} onWybierz={() => {}} />);
     const kto = screen.getByTitle("Prowadzi: A. Lewandowska");
@@ -192,7 +192,8 @@ describe("Kolejka reklamacji", () => {
     expect(screen.getByText("kupujacy1").compareDocumentPosition(kto)
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     rerender(<Kolejka reklamacje={[rek()]} wybrana={null} onWybierz={() => {}} />);
-    expect(screen.getByText("niczyja")).toBeInTheDocument();
+    expect(screen.queryByText("niczyja")).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/Prowadzi/)).not.toBeInTheDocument();
   });
 
   it("własna sprawa mówi „prowadzisz” — rozstrzyga numer konta, nie imię", () => {

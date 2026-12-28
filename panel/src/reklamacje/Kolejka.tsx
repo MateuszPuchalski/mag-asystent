@@ -103,7 +103,7 @@ export function wGrupach(lista: Reklamacja[]): Reklamacja[] {
 
 /** Inicjały prowadzącego — „A. Lewandowska” daje „AL”. */
 export function inicjaly(imie: string): string {
-  const czlony = imie.split(/[\s.]+/).filter(Boolean);
+  const czlony = imie.split(/[^\p{L}]+/u).filter(Boolean);
   return czlony.slice(0, 2).map((c) => c[0]!.toLocaleUpperCase("pl")).join("");
 }
 
@@ -133,13 +133,14 @@ function Termin({ dni, wGrupie }: { dni: number | null; wGrupie: boolean }) {
 }
 
 /**
- * Kto prowadzi — inicjały w kółku albo „niczyja”.
+ * Kto prowadzi — inicjały w kółku. Sprawa niczyja nie ma znaku: słowo przy
+ * prawie każdym wierszu ucinało login, a niczyje zbiera sito nad listą.
  *
  * O „moja” rozstrzyga NUMER KONTA, nie imię, bo w biurze bywają imienniczki.
  * Własna sprawa ma zieleń, tę samą co „Prowadzisz” w głowicy sprawy.
  */
 function Prowadzacy({ prowadzi, moja }: { prowadzi: string | null; moja: boolean }) {
-  if (!prowadzi) return <span className="shrink-0 text-xs text-slate-600">niczyja</span>;
+  if (!prowadzi) return null;
   return <span title={moja ? `Prowadzisz tę sprawę (${prowadzi})` : `Prowadzi: ${prowadzi}`}
     className={`flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-xs font-bold ${
       moja ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-800"}`}>
@@ -182,7 +183,6 @@ export function Kolejka({ reklamacje, wybrana, zKubelkiem = false, onWybierz, mo
     const sygnaly = r.sygnaly.filter((s) => s !== "termin");
     const numer = r.numer ?? r.externalId;
     const werdykt = r.werdyktNazwa && r.werdyktStatus !== "send_failed";
-    const czipy = werdykt || sygnaly.length > 0;
     return <li key={r.id}>
       <button type="button"
         /* Enter na wierszu prowadzi do pola odpowiedzi, jak w skrzynce. */
@@ -193,10 +193,10 @@ export function Kolejka({ reklamacje, wybrana, zKubelkiem = false, onWybierz, mo
         /* ZAZNACZENIE SZARE I BEZ BURSZTYNU: belka 3 px stoi przy każdym
            wierszu, a przy wybranym zmienia tylko barwę na grafit. Bursztyn
            w tej kolejce znaczy „uwaga”, więc nie może znaczyć „wybrane”. */
-        className={`flex w-full gap-3 border-l-[3px] px-4 py-3 text-left ${aktywna
+        className={`flex w-full gap-3 border-l-[3px] px-4 py-2.5 text-left ${aktywna
           ? "wiersz-wybrany border-l-slate-600 bg-slate-200"
           : "border-l-transparent hover:bg-slate-50"}`}>
-        <ZdjecieOferty externalId={r.offerId} stan={r.ofertaZdjecie} rozmiar={88}
+        <ZdjecieOferty externalId={r.offerId} stan={r.ofertaZdjecie} rozmiar={64}
           nazwa={r.ofertaNazwa ?? numer} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2">
@@ -218,11 +218,12 @@ export function Kolejka({ reklamacje, wybrana, zKubelkiem = false, onWybierz, mo
           {r.ofertaNazwa
             ? <span className="line-clamp-2 text-sm text-slate-800">{r.ofertaNazwa}</span>
             : <span className="text-sm text-slate-600">Oferty nie pobrano</span>}
-          <span className="flex flex-wrap gap-x-2.5 text-xs text-slate-600">
-            <span className="font-semibold tabular-nums text-slate-900">{numer}</span>
-            <span>zgłoszono {dataCyfrowa(r.otwartoAt)}</span>
-          </span>
-          {czipy && <span className="mt-1 flex flex-wrap items-center gap-1.5">
+          {/* Numer i czipy w JEDNEJ linii, żeby na ekranie stało więcej spraw.
+              Daty zgłoszenia tu nie ma: kolejkę ustawia termin, a datę mówi
+              droga sprawy. Zostaje w podpowiedzi numeru. */}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span title={`Zgłoszono ${dataCyfrowa(r.otwartoAt)}`}
+              className="font-semibold tabular-nums text-slate-900">{numer}</span>
             {/* Werdykt z PANELU na wierszu rozstrzygniętym — zdanie pisze serwer.
                 Sprawa rozstrzygnięta w Centrum Sprzedaży czipa nie ma, bo
                 udawanie jej naszą decyzją byłoby kłamstwem. */}
@@ -236,7 +237,7 @@ export function Kolejka({ reklamacje, wybrana, zKubelkiem = false, onWybierz, mo
                 {SYGNALY[s].ikona}{SYGNALY[s].krotko}
               </span>
             ))}
-          </span>}
+          </span>
         </span>
       </button>
     </li>;

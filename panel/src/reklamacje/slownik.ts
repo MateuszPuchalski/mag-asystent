@@ -51,7 +51,7 @@ export function rozliczenieWerdyktu(kod: string | null): string | null {
   return zyczenie ? OCZEKIWANIA[zyczenie] : null;
 }
 
-/* Oczekiwanie w dopełniaczu, bo w linii zgłoszenia stoi po „chce”. */
+/* Oczekiwanie w dopełniaczu, bo na karcie Decyzja stoi po „chce”. */
 const CHCE: Record<string, string> = {
   REPAIR: "naprawy",
   EXCHANGE: "wymiany",
@@ -65,22 +65,52 @@ export const PRAWO: Record<string, string> = {
 };
 
 /**
- * Linia nad zdaniem klienta w dymku zgłoszenia: „Powód: … · chce … · rękojmia”.
+ * Linia nad zdaniem klienta w dymku zgłoszenia: „Powód: … · rękojmia”.
  *
  * TO JEDYNY DOM tych faktów na ekranie sprawy. Stoją przy słowach klienta,
  * bo bez nich zdanie bywa niejasne, a karta Produkt mówi o towarze.
- * Kwota idzie za oczekiwaniem, bo „chce zwrotu 40 zł” to jedno żądanie.
+ * Czego klient chce, mówi karta Decyzja (`zyczenieKlienta`).
  * Brak wszystkiego daje `null`, a dymek stoi wtedy bez tej linii.
  */
-export function liniaPowodu(r: Pick<Reklamacja, "powodTyp" | "oczekiwanie" | "oczekiwanaKwotaGrosze"
-  | "waluta" | "prawo">): string | null {
+export function liniaPowodu(r: Pick<Reklamacja, "powodTyp" | "prawo">): string | null {
   const czesci: string[] = [];
   if (r.powodTyp) czesci.push(`Powód: ${POWODY[r.powodTyp] ?? r.powodTyp}`);
-  if (r.oczekiwanie) {
-    const kwota = r.oczekiwanaKwotaGrosze !== null ? ` ${zlote(r.oczekiwanaKwotaGrosze, r.waluta)}` : "";
-    const chce = `${CHCE[r.oczekiwanie] ?? r.oczekiwanie}${kwota}`;
-    czesci.push(czesci.length ? `chce ${chce}` : `Chce ${chce}`);
-  }
   if (r.prawo) czesci.push(PRAWO[r.prawo] ?? r.prawo);
   return czesci.length ? czesci.join(" · ") : null;
+}
+
+/**
+ * Czego klient chce, jednym zdaniem na kartę Decyzja: „Klient chce zwrotu …”.
+ *
+ * STOI PRZY PRZYCISKACH WERDYKTU, nie w dymku zgłoszenia. Dymek odjeżdża
+ * w górę przy dłuższej rozmowie, a to zdanie potrzebne jest w chwili decyzji.
+ * Kwota idzie za oczekiwaniem, bo „chce zwrotu 40 zł” to jedno żądanie.
+ */
+export function zyczenieKlienta(r: Pick<Reklamacja, "oczekiwanie" | "oczekiwanaKwotaGrosze" | "waluta">):
+  string | null {
+  if (!r.oczekiwanie) return null;
+  const kwota = r.oczekiwanaKwotaGrosze !== null ? ` ${zlote(r.oczekiwanaKwotaGrosze, r.waluta)}` : "";
+  return `Klient chce ${CHCE[r.oczekiwanie] ?? r.oczekiwanie}${kwota}`;
+}
+
+const CO_ZROBIMY: Partial<Record<Werdykt, string>> = {
+  ACCEPTED_REPAIR: "Naprawimy towar bezpłatnie.",
+  ACCEPTED_EXCHANGE: "Wymienimy towar na nowy.",
+  ACCEPTED_REFUND: "Zwrócimy pieniądze za reklamowany towar.",
+  ACCEPTED_PARTIAL_REFUND: "Zwrócimy część zapłaconej kwoty.",
+};
+
+/**
+ * Gotowa wiadomość do uznania; agent ją czyta i poprawia przed wysłaniem.
+ *
+ * Mówi wyłącznie to, co znaczy sam werdykt, bez terminów i warunków.
+ * ODMOWA DAJE PUSTY TEKST. Uzasadnienie odmowy zależy od sprawy, a gotowe
+ * zdanie kusiłoby, żeby odmówić bez powodu.
+ */
+export function wiadomoscUznania(kod: Werdykt | null, numer: string, kwota: string | null): string {
+  const co = kod ? CO_ZROBIMY[kod] : undefined;
+  if (!co) return "";
+  const zdanie = kod === "ACCEPTED_PARTIAL_REFUND" && kwota
+    ? `Zwrócimy część zapłaconej kwoty: ${kwota}.` : co;
+  return `Dzień dobry, uznajemy reklamację ${numer}. ${zdanie}`;
 }
