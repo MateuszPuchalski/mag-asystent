@@ -5379,7 +5379,7 @@ przy każdej zmianie sprawy, a nikt go nie ogląda.
 nietknięte, jak przy dyskusjach. Powrót funkcji zaczyna się więc od kodu,
 nie od odzyskiwania danych.
 
-### 25b.16. Decyzja z faktami i krótszy werdykt (@wydanie)
+### 25b.16. Decyzja z faktami i krótszy werdykt (0.661.0)
 
 Zlecenie właściciela: poprawić wygląd i pracę ekranu. Zrzuty na oknie 1440 px
 pokazały, że życzenie klienta odjeżdża z rozmową, a wysyłka stoi pod krawędzią.

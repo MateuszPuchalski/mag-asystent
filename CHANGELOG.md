@@ -10,6 +10,20 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.661.0 — 28 grudnia 2026
+
+**W reklamacji przy przyciskach decyzji widać termin i czego chce klient.** Obok
+stoi zapłacona kwota, jeśli jest paragon.
+
+**Werdykt wysyła się krócej.** Formularz pokazuje tylko uznanie albo tylko
+odmowę. Przy uznaniu wiadomość do klienta jest już wpisana i można ją poprawić.
+Przycisk wysyłki stoi zawsze na dole i mówi, czego jeszcze brakuje.
+
+**Po wysłaniu werdyktu przycisk „Następna sprawa” otwiera kolejną reklamację.**
+
+**Lista reklamacji mieści więcej spraw.** Na laptopie widać też całą drogę
+sprawy, od zakupu do rozliczenia.
+
 ## 0.660.0 — 25 grudnia 2026
 
 **Zdjęcia towarów i loga dostawców na kolektorze pokazują się od razu.** Obraz
