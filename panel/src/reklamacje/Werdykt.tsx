@@ -26,6 +26,12 @@ import { rozliczenieWerdyktu, UZNANIE_ZYCZENIA, wiadomoscUznania, zyczenieKlient
    ROZWINIĘTA POKAZUJE WYBRANĄ GAŁĄŹ, nie wszystkie jedenaście wartości
    Allegro. Agent wybrał już uznanie albo odmowę, a druga połowa listy
    spychała wysyłkę pod krawędź ekranu. Drugą gałąź otwiera jedno łącze.
+   Gdy werdykt wynika z życzenia klienta albo z propozycji automatu, stoi
+   gotowy w jednym wierszu z „Zmień”, a lista czeka zwinięta.
+
+   DWIE DECYZJE, POTEM DWA TEKSTY. Rodzaj werdyktu i los towaru stoją razem
+   u góry, a wiadomości pod nimi. Teksty wynikają z decyzji, więc agent
+   czyta je na końcu, tuż przed zgodą.
 
    UZNANIE DOSTAJE GOTOWĄ WIADOMOŚĆ, bo jej treść wynika z werdyktu. Tekst
    idzie za wyborem i kwotą, dopóki agent go nie ruszy. Odmowa zostaje pusta:
@@ -191,6 +197,9 @@ export function Werdykt({
 }) {
   const [galaz, setGalaz] = useState<"uznaje" | "odrzucam" | null>(null);
   const [kod, setKod] = useState<KodWerdyktu | null>(null);
+  /* Lista rodzajów zwija się tylko przy werdykcie gotowym na starcie. Wybrany
+     z listy jej nie zwija, bo strzałka klawiatury zaznacza po drodze każdy. */
+  const [lista, setLista] = useState(true);
   const [kwota, setKwota] = useState("");
   const [wiadomosc, setWiadomosc] = useState("");
   const [zgoda, setZgoda] = useState(false);
@@ -214,16 +223,18 @@ export function Werdykt({
      pierwszą pozycję gałęzi, po zwinięciu z powrotem na przycisk. */
   useEffect(() => {
     if (galaz !== null) {
-      const pola = formularz.current?.querySelectorAll<HTMLInputElement>(`input[name="${grupa}"]`);
-      const lista = pola ? [...pola] : [];
-      const cel = lista.find((p) => p.checked)
-        ?? lista.find((p) => uznanie(p.value) === (galaz === "uznaje"));
+      const f = formularz.current;
+      const rodzaje = f ? [...f.querySelectorAll<HTMLInputElement>(`input[name="${grupa}"]`)] : [];
+      /* Przy gotowym werdykcie listy nie ma, więc fokus idzie do pierwszego
+         pytania, które zostało: kwoty, towaru albo wiadomości. */
+      const cel = rodzaje.find((p) => p.checked) ?? rodzaje[0]
+        ?? f?.querySelector<HTMLElement>("input:not([type=checkbox]), textarea");
       cel?.focus();
     } else if (powrot.current) {
       przyciski.current[powrot.current]?.focus();
       powrot.current = null;
     }
-  }, [galaz, grupa]);
+  }, [galaz, grupa, lista]);
 
   /* Wybór towaru otwiera drugą wiadomość do klienta. Przyklejona stopka
      zgody zasłoniłaby ją, a zgoda obejmuje obie, więc pole wchodzi w kadr. */
@@ -257,6 +268,7 @@ export function Werdykt({
     const nowyKod = start ? start.kod : g === "uznaje" ? UZNANIE_ZYCZENIA[r.oczekiwanie ?? ""] ?? null : null;
     const nowaKwota = start?.kwota != null ? naPole(start.kwota) : "";
     setKod(nowyKod);
+    setLista(nowyKod === null);
     setWiadomosc(start?.wiadomosc || gotowaWiadomosc(nowyKod, nowaKwota));
     setKwota(nowaKwota);
     setZgoda(false);
@@ -406,9 +418,9 @@ export function Werdykt({
      zdanie prowadzi z góry na dół. */
   const brakuje = kod === null ? "Wybierz werdykt."
     : czesciowy && !(grosze !== null && grosze > 0) ? "Wpisz kwotę zwrotu."
-      : !wiadomosc.trim() ? "Napisz wiadomość do klienta."
-        : zaDlugo ? "Skróć wiadomość do klienta."
-          : pytajOTowar && towar === null ? "Wybierz, co z towarem."
+      : pytajOTowar && towar === null ? "Wybierz, co z towarem."
+        : !wiadomosc.trim() ? "Napisz wiadomość do klienta."
+          : zaDlugo ? "Skróć wiadomość do klienta."
             : !towarGotowy ? "Popraw wiadomość o towarze."
               : !zgoda ? "Zaznacz potwierdzenie." : null;
   const gotowe = brakuje === null;
@@ -436,6 +448,7 @@ export function Werdykt({
         className={`h-5 w-5 flex-none ${t.radio}`} />
       <span>{napis}</span>
     </label>;
+  const tonGalezi = TON[galaz === "uznaje" ? "ok" : "zle"];
 
   return <form ref={formularz} aria-label="Werdykt" onSubmit={(e) => e.preventDefault()}
     className="card flex flex-col gap-3.5 px-5 py-4">
@@ -452,12 +465,20 @@ export function Werdykt({
     </div>
     <Zyczenie r={r} />
 
-    <fieldset className="flex flex-col gap-0.5">
-      <legend className={`pb-1.5 text-xs font-bold uppercase tracking-wide ${
-        galaz === "uznaje" ? "text-ranga-ok" : "text-ranga-zle"}`}>
-        {galaz === "uznaje" ? "Uznaję" : "Odrzucam, bo"}</legend>
-      {galaz === "uznaje" ? UZNAJE.map((p) => pozycja(p, TON.ok)) : ODRZUCAM.map((p) => pozycja(p, TON.zle))}
-    </fieldset>
+    {!lista && kod !== null
+      ? <div className={`flex min-h-11 items-center gap-2 rounded-lg px-3 py-1.5 ${tonGalezi.tlo}`}>
+          {galaz === "uznaje"
+            ? <Check size={18} strokeWidth={2.4} aria-hidden="true" className={`flex-none ${tonGalezi.pismo}`} />
+            : <X size={18} strokeWidth={2.4} aria-hidden="true" className={`flex-none ${tonGalezi.pismo}`} />}
+          <b className={`min-w-0 flex-1 ${tonGalezi.pismo}`}>{KROTKO[kod]}</b>
+          <button type="button" onClick={() => setLista(true)} aria-label="Zmień rodzaj werdyktu"
+            className="min-h-6 text-sm font-semibold text-slate-700 underline underline-offset-2">Zmień</button>
+        </div>
+      : <fieldset className="flex flex-col gap-0.5">
+          <legend className={`pb-1.5 text-xs font-bold uppercase tracking-wide ${tonGalezi.pismo}`}>
+            {galaz === "uznaje" ? "Uznaję" : "Odrzucam, bo"}</legend>
+          {(galaz === "uznaje" ? UZNAJE : ODRZUCAM).map((p) => pozycja(p, tonGalezi))}
+        </fieldset>}
 
     {czesciowy && <label className="flex flex-col gap-1 pl-8 text-sm text-slate-600">
       Kwota zwrotu
@@ -478,41 +499,38 @@ export function Werdykt({
         className="-mt-2 ml-8 min-h-6 self-start text-sm font-semibold text-slate-700 underline underline-offset-2">
         Wpisz {zlote(r.oczekiwanaKwotaGrosze, r.waluta)}, o które prosi klient</button>}
 
+    {towarDoUstalenia && !pytajOTowar && <p className="text-sm text-slate-600">
+      <b>Towar:</b> Allegro zamknęło rozmowę, więc osobnej wiadomości o towarze nie wyślemy.
+      Napisz kupującemu w wiadomości werdyktu, czy odsyła towar.</p>}
+    {/* Dwa przyciski obok siebie, bo to jedno krótkie pytanie. Wybrany ma
+        ciemne tło z białym pismem, więc widać go też bez barwy. */}
+    {pytajOTowar && <fieldset>
+      <legend className="pb-1.5 text-sm font-semibold text-slate-900">Co z towarem?</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {([["wymagany", "Do odesłania"], ["niewymagany", "Zostaje u klienta"]] as const).map(([d, napis]) =>
+          <label key={d} className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-1.5 text-center text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-700 ${
+            towar === d ? "border-wertis-ink bg-wertis-ink text-white" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"}`}>
+            <input type="radio" name={`${grupa}-towar`} checked={towar === d} onChange={() => wybierzTowar(d)}
+              className="sr-only" />
+            {napis}</label>)}
+      </div>
+    </fieldset>}
+
     <label className="flex flex-col gap-1 text-sm text-slate-600">
       Wiadomość do klienta (wymagana)
-      <textarea rows={3} className="field resize-y text-tresc text-wertis-ink xl:scroll-mb-[17rem]" value={wiadomosc}
+      <textarea rows={3} className="field resize-y text-tresc text-wertis-ink xl:scroll-mb-[16rem]" value={wiadomosc}
         onChange={(e) => setWiadomosc(e.target.value)} />
       {/* Licznik tylko przy limicie — „0 znaków” pod każdym werdyktem niczego nie rozstrzygał. */}
       {znakow > LIMIT_ZNAKOW - PROG_LICZNIKA && <span className={`text-xs font-semibold tabular-nums ${
         zaDlugo ? "text-ranga-zle" : "text-ranga-uwaga"}`}>
         {znakow} / {LIMIT_ZNAKOW}{zaDlugo ? ` — o ${znakow - LIMIT_ZNAKOW} za dużo` : ""}</span>}
     </label>
-
-    {/* Los towaru stoi POD wiadomością: gotowy tekst widać wtedy bez
-        przewijania, a wyboru towaru i tak nie da się pominąć. */}
-    {towarDoUstalenia && !pytajOTowar && <p className="border-t border-slate-200 pt-2.5 text-sm text-slate-600">
-      <b>Towar:</b> Allegro zamknęło rozmowę, więc osobnej wiadomości o towarze nie wyślemy.
-      Napisz kupującemu w wiadomości werdyktu, czy odsyła towar.</p>}
-    {pytajOTowar && <fieldset className="flex flex-col gap-0.5 border-t border-slate-200 pt-2.5">
-      <legend className="sr-only">Towar</legend>
-      {([
-        ["wymagany", "Towar do odesłania", "Allegro poprosi klienta o zwrot towaru"],
-        ["niewymagany", "Towar zostaje u klienta", "Klient niczego nie odsyła"],
-      ] as const).map(([d, napis, opis]) =>
-        <label key={d} className="flex min-h-11 cursor-pointer items-center gap-2.5">
-          <input type="radio" name={`${grupa}-towar`} checked={towar === d} onChange={() => wybierzTowar(d)}
-            className="h-5 w-5 flex-none accent-wertis-ink" />
-          <span className="flex flex-col leading-snug">
-            <span className="font-semibold">{napis}</span>
-            <span className="text-xs text-slate-600">{opis}</span>
-          </span>
-        </label>)}
-      {towar !== null && <label ref={poleTowaru} className="mt-1 xl:scroll-mb-[17rem] flex flex-col gap-1 text-sm text-slate-600">
-        Wiadomość o towarze — {TOWAR_SLOWEM[towar]}
-        <textarea className="field min-h-20 text-sm xl:scroll-mb-[17rem]" value={trescTowaru}
-          onChange={(e) => setTrescTowaru(e.target.value)} />
-      </label>}
-    </fieldset>}
+    {pytajOTowar && towar !== null && <label ref={poleTowaru}
+      className="flex flex-col gap-1 text-sm text-slate-600 xl:scroll-mb-[16rem]">
+      Wiadomość o towarze — {TOWAR_SLOWEM[towar]}
+      <textarea rows={4} className="field resize-y text-sm text-wertis-ink xl:scroll-mb-[16rem]" value={trescTowaru}
+        onChange={(e) => setTrescTowaru(e.target.value)} />
+    </label>}
 
     {/* ── ZGODA TO KLIKNIĘCIE W PODSUMOWANIE ──────────────────────────────
         Pole stoi w ramce „Allegro dostanie”, a całe zdanie jest jego
@@ -528,7 +546,7 @@ export function Werdykt({
         <span className="text-xs font-bold uppercase tracking-wide">Allegro dostanie</span>
         <b>{podsumowanie ?? "Wybierz werdykt z listy"}</b>
         {kod !== null && <span className="text-xs">
-          Potwierdzam, razem z {pytajOTowar && towar !== null ? "obiema wiadomościami" : "wiadomością"} do klienta.</span>}
+          Potwierdzam werdykt i {pytajOTowar && towar !== null ? "obie wiadomości" : "wiadomość"}.</span>}
       </span>
     </label>
 
@@ -540,7 +558,7 @@ export function Werdykt({
       className={`h-12 rounded-lg font-bold disabled:opacity-60 ${ton ? ton.przycisk : "bg-slate-200 text-slate-700"}`}>
       {trwa ? "Wysyłam…" : kod === null ? "Wyślij do Allegro"
         : zatwierdz ? "Uznaj i wyślij do Allegro" : "Odrzuć i wyślij do Allegro"}</button>
-    <span className="text-center text-xs text-slate-600">{brakuje && <b>{brakuje} </b>}Werdyktu nie da się cofnąć w Allegro.</span>
+    <span className="text-center text-xs text-slate-600">{brakuje && <b>{brakuje} </b>}Werdyktu nie cofniesz.</span>
     {blad && <p className="text-sm font-semibold text-ranga-zle">{blad}</p>}
     </div>
   </form>;

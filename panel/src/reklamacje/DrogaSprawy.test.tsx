@@ -123,6 +123,10 @@ describe("Droga sprawy", () => {
   it("po terminie decyzja mówi, kiedy termin minął", () => {
     const k = krok(szczegol({ poTerminie: true, dniDoTerminu: -1 }), "decyzja");
     expect(k.podpis).toBe(`termin minął ${dzienMiesiac("2026-10-12T10:00:00.000Z")}`);
+    /* Dwie linie, bo jedna długa wypychała „Rozliczenie” poza kolumnę laptopa. */
+    expect(liniePodpisu(k)).toEqual(["termin minął", dzienMiesiac("2026-10-12T10:00:00.000Z")]);
+    expect(liniePodpisu({ klucz: "decyzja", podpis: "uznana poza panelem" })).toEqual(["uznana", "poza panelem"]);
+    expect(liniePodpisu({ klucz: "decyzja", podpis: "termin minął" })).toEqual(["termin minął"]);
   });
 
   it("stan kroku słyszy też czytnik i widać go w atrybucie, nie w klasie ikony", () => {

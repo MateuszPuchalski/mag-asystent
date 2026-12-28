@@ -1,6 +1,6 @@
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { WiadomoscReklamacji, ZalacznikReklamacji } from "../api/typy";
 
@@ -609,5 +609,45 @@ describe("Przesyłki na osi rozmowy", () => {
   it("bez przesyłek oś jest taka jak dotąd", () => {
     render(<Czat sprawa={sprawa()} zalaczniki={[]} czat={[wiad({ tresc: "pierwsza" })]} />);
     expect(screen.queryByRole("listitem", { name: /Przesyłka/ })).not.toBeInTheDocument();
+  });
+});
+
+/* ── Zgłoszenie pod ręką ─────────────────────────────────────────────────────
+   Werdykt dotyczy zgłoszenia, a długa rozmowa otwiera się na końcu. Pas ma
+   stać wtedy i tylko wtedy, gdy dymka zgłoszenia nie widać. */
+describe("Pas zgłoszenia nad długą rozmową", () => {
+  let zmienWidok: (widac: boolean) => void = () => {};
+  const zwolnij = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(wolaj: (w: Array<{ isIntersecting: boolean }>) => void) {
+        zmienWidok = (widac) => act(() => wolaj([{ isIntersecting: widac }]));
+      }
+      observe() {}
+      disconnect() { zwolnij(); }
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const rozmowa = () => render(<Czat sprawa={sprawa({ opisZgloszenia: "Paczka przyszła zgnieciona." })}
+    czat={[wiad({ tresc: "Paczka przyszła zgnieciona." }), wiad({ id: 9, externalId: "w-9", tresc: "Czy coś wiadomo?" })]}
+    zalaczniki={[zal(1, "a.jpg", true), zal(2, "b.jpg", true)]} />);
+  const pas = () => screen.queryByRole("button", { name: /^Zgłoszenie:/ });
+
+  it("staje, gdy dymek zniknie z kadru, ze zdaniem klienta i liczbą zdjęć, i schodzi z powrotem", () => {
+    rozmowa();
+    expect(pas()).not.toBeInTheDocument();
+    zmienWidok(false);
+    expect(pas()).toHaveTextContent("Paczka przyszła zgnieciona.");
+    expect(pas()).toHaveTextContent("2 zdjęcia");
+    zmienWidok(true);
+    expect(pas()).not.toBeInTheDocument();
+  });
+
+  it("kliknięcie wraca do dymka zgłoszenia i oddaje mu fokus", async () => {
+    rozmowa();
+    zmienWidok(false);
+    await userEvent.click(pas()!);
+    expect(document.activeElement).toHaveTextContent(/· zgłoszenie/);
   });
 });

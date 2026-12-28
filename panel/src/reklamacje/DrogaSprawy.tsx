@@ -261,6 +261,9 @@ export function liniePodpisu(k: Pick<KrokDrogi, "klucz" | "podpis">): string[] {
   if (k.klucz === "zakup" || k.klucz === "doreczono") return [k.podpis];
   /* Rozliczenie nie ma członów, więc łamie się na ostatnim słowie. */
   if (k.klucz === "rozliczenie") return k.podpis.split(/ (?=\S+$)/);
+  /* Decyzja bez dni do terminu też nie ma członów: „termin minął 28.12”
+     łamie się przed datą, a „uznana poza panelem” po pierwszym słowie. */
+  if (k.klucz === "decyzja" && !k.podpis.includes(" · ")) return k.podpis.split(/ (?=\d+\.\d+$)| (?=poza panelem$)/);
   const i = k.podpis.indexOf(" · ");
   return i < 0 ? [k.podpis] : [k.podpis.slice(0, i), k.podpis.slice(i + 3)];
 }
@@ -441,7 +444,7 @@ export function DrogaSprawy({ dane, biezaca, bezNumerow = false, bezPrzesylki = 
     if (wystaje > 0) ol.scrollLeft += wystaje + 20;
   }, [biezacyKrok, pozycje.length]);
   return <ol ref={rzad} aria-label="Droga sprawy"
-    className={`flex list-none overflow-x-auto ${plaska ? "pb-1" : "border-t border-slate-200 px-5 pb-4 pt-3.5"}`}>
+    className={`flex list-none overflow-x-auto ${plaska ? "pb-1" : "border-t border-slate-200 pb-4 pl-5 pr-1 pt-3.5"}`}>
     {pozycje.map((p, i) => {
       const ostatni = i === pozycje.length - 1;
       if (p.typ === "sprawa") {
@@ -464,7 +467,7 @@ export function DrogaSprawy({ dane, biezaca, bezNumerow = false, bezPrzesylki = 
                 <Ikona size={13} strokeWidth={2.5} /></span>}
           {!ostatni && <span className={LINIA(k.stan === "zrobiony")} />}
         </span>
-        <span className="flex flex-col whitespace-nowrap pr-1">
+        <span className={`flex flex-col whitespace-nowrap ${ostatni ? "" : "pr-1"}`}>
           {/* Kroki reklamacji nie są przystankami (reklamacja stoi na pasku
               krokami, żeby nie dublować), więc z innego ekranu to jedyna
               droga do niej: łączem jest „Zgłoszenie”, jeden cel i jedna nazwa
