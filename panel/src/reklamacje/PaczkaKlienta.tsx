@@ -127,12 +127,27 @@ export function PaczkaKlienta({ paczka, trwa, blad, onDokad, onNumer }: {
       {blad && <p className="text-sm font-semibold text-ranga-zle">{blad}</p>}
     </section>;
 
-  /* ── Nic nie uzgodniono: jedno zdanie i trzy cele ─────────────────────── */
+  /* ── Nic nie uzgodniono: jeden wiersz, cele dopiero na żądanie ──────────
+     Większość spraw nie ma paczki od klienta, a pełna karta spychała produkt
+     pod krawędź ekranu laptopa. */
+  if (paczka === null && !zmianaDokad) {
+    return <section aria-labelledby={tytul} className="card flex flex-col gap-2 px-5 py-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={tytul} className="text-naglowek font-bold">Paczka od klienta</h2>
+        <button type="button" onClick={() => setZmianaDokad(true)}
+          className="h-9 flex-none rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+          Klient odsyła…</button>
+      </div>
+      {blad && <p className="text-sm font-semibold text-ranga-zle">{blad}</p>}
+    </section>;
+  }
   if (paczka === null) {
     return ramka(<>
       <p className="text-sm text-slate-600">
-        Nic nie uzgodniono. Gdy klient ma odesłać towar, wskaż dokąd. Numer nadania znajdę w jego wiadomościach.</p>
+        Wskaż, dokąd jedzie towar. Numer nadania znajdę w wiadomościach klienta.</p>
       <Dokad trwa={trwa} onWybierz={onDokad} />
+      <button type="button" onClick={() => setZmianaDokad(false)}
+        className="btn-secondary h-10 self-start">Anuluj</button>
     </>);
   }
 

@@ -9,7 +9,7 @@ import {
 } from "../api/reklamacje";
 import { useJa } from "../api/rozmowy";
 import { naBase64 } from "../api/plik";
-import type { KubelekReklamacji, Reklamacja } from "../api/typy";
+import type { KubelekReklamacji, Reklamacja, SzczegolReklamacji } from "../api/typy";
 import { DialogKonfliktu } from "../skrzynka/DialogKonfliktu";
 import { Edytor } from "../reklamacje/Edytor";
 import { Werdykt } from "../reklamacje/Werdykt";
@@ -59,8 +59,8 @@ import { useKursorListy } from "../nawigacja/kursor";
 /* Na szerokim oknie trzy kolumny w siatce, każda z własnym przewijaniem.
    Poniżej `xl` ten sam kontener jest flexem z zawijaniem, więc kolumny same
    spadają pod siebie, a sprawa bierze resztę szerokości. */
-const UKLAD = "flex flex-wrap items-start gap-4 "
-  + "xl:grid xl:min-h-0 xl:flex-1 xl:grid-cols-[21rem_minmax(0,1fr)_22rem] "
+const UKLAD = "flex flex-wrap items-start gap-4 xl:gap-3 2xl:gap-4 "
+  + "xl:grid xl:min-h-0 xl:flex-1 xl:grid-cols-[21rem_minmax(0,1fr)_19rem] "
   + "xl:grid-rows-[minmax(0,1fr)] xl:items-stretch 2xl:grid-cols-[25rem_minmax(0,1fr)_28rem]";
 const KOLUMNA = "min-w-0 xl:min-h-0";
 
@@ -75,6 +75,11 @@ const OPIS_PORZADKU: Partial<Record<OsPorzadku, string>> = {
   ruch: "Ostatni ruch na górze",
   kwota: "Najdroższe na górze",
 };
+
+/* Termin decyzji mówi karta Decyzja, przy przyciskach, które go kończą.
+   Uwaga automatu o tym samym terminie nad polem odpowiedzi byłaby powtórką. */
+const poTerminieNaKarcie = (lista: SzczegolReklamacji["przypomnienia"]) =>
+  lista?.filter((p) => !(p.do === "biuro" && p.rodzaj === "termin"));
 
 /** Czynności na sprawie, które kończą się zdaniem o porażce przy swoim przycisku. */
 type Czynnosc = "prowadze" | "przesylka" | "zalacznik" | "notatka" | "paczka";
@@ -223,6 +228,11 @@ export function Reklamacje() {
     return () => window.removeEventListener("keydown", nasluch);
   });
 
+  /* „Następna sprawa” staje po werdykcie wysłanym TERAZ, nie przy każdej
+     rozstrzygniętej: przy przeglądaniu archiwum byłaby przyciskiem bez pracy. */
+  const [poWerdykcie, setPoWerdykcie] = useState<number | null>(null);
+  const jestNastepna = widoczne.some((x) => x.id !== wybrana);
+
   const synchronizujTeraz = () => {
     setBladSync("");
     synchronizuj.mutate(undefined, { onError: (e) => setBladSync((e as Error).message) });
@@ -318,7 +328,7 @@ export function Reklamacje() {
                    od nowa przy przejściu. */
                 /* Przypomnienia automatu stoją NAD polem, bo tam agent pisze.
                    Wstawienie zmienia tylko szkic; wysyła zawsze agent. */
-                edytor={<><PrzypomnieniaAutomatu przypomnienia={d.przypomnienia} szkic={tresc}
+                edytor={<><PrzypomnieniaAutomatu przypomnienia={poTerminieNaKarcie(d.przypomnienia)} szkic={tresc}
                   czatAktywny={r.czatAktywny} onWstaw={setTresc} />
                 <Edytor key={r.id} etykietaWyslij="Wyślij do klienta" tresc={tresc}
                   wysyla={wysylki.odpowiedz.trwa} blad={wysylki.odpowiedz.blad}
@@ -346,7 +356,9 @@ export function Reklamacje() {
                 pieniądze i jest równie nieodwracalne co odmowa. */}
             <Werdykt reklamacja={r}
               czat={d.czat} trwa={wysylki.werdykt.trwa} blad={wysylki.werdykt.blad}
-              bladTowaru={wysylki.werdykt.bladTowaru} onWerdykt={wysylki.werdykt.wyslij}
+              bladTowaru={wysylki.werdykt.bladTowaru} 
+              onWerdykt={(z) => { setPoWerdykcie(r.id); wysylki.werdykt.wyslij(z); }}
+              onNastepna={poWerdykcie === r.id && jestNastepna ? () => idz(1) : undefined}
               /* Niepewny los werdyktu rozstrzyga jedno odświeżenie sprawy,
                  nie drugi werdykt — ten sam hak co wejście w sprawę. */
               onSprawdz={() => odswiez.mutate({ id: r.id })} sprawdza={odswiez.isPending}
@@ -367,10 +379,16 @@ export function Reklamacje() {
           </aside>
         </>
         : <Karta className={`${KOLUMNA} flex flex-[999_1_560px] flex-col xl:col-span-2`}>
-            <div className="flex min-h-[12rem] flex-1 items-center px-4">
+            <div className="flex min-h-[12rem] flex-1 flex-col items-center justify-center gap-3 px-4">
               <Pusto ikona={ShieldQuestion}>
                 {wybrana ? "Wczytuję sprawę…" : "Wybierz reklamację z kolejki po lewej"}
               </Pusto>
+              {/* Lista stoi już w porządku pilności, więc pierwszy wybór jest
+                  zrobiony. Sprawa nie otwiera się sama: wejście w nią pyta
+                  Allegro, a samo otwarcie ekranu niczego nie zapisuje. */}
+              {!wybrana && !isLoading && widoczne[0] && <button type="button" className="btn-secondary"
+                onClick={() => nawiguj(`/obsluga/reklamacje/${widoczne[0].id}`)}>
+                Otwórz pierwszą z listy</button>}
             </div>
           </Karta>}
     </div>

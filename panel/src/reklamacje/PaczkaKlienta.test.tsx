@@ -32,9 +32,11 @@ describe("Bez uzgodnienia", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("zdanie i trzy cele; klik wybiera cel, a samo pokazanie nic nie woła", async () => {
+  it("jeden wiersz, a trzy cele na żądanie; klik wybiera cel, a samo pokazanie nic nie woła", async () => {
     const { onDokad, onNumer } = pokaz(null);
     expect(screen.getByRole("heading", { name: "Paczka od klienta" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Klient odsyła:" })).not.toBeInTheDocument();
+    await userEvent.click(przycisk("Klient odsyła…"));
     expect(screen.getByRole("group", { name: "Klient odsyła:" })).toBeInTheDocument();
     for (const n of ["do nas", "do serwisu", "do producenta"]) expect(przycisk(n)).toBeInTheDocument();
     expect(onDokad).not.toHaveBeenCalled();

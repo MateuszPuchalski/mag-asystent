@@ -7,9 +7,11 @@ import { mojaSprawa } from "../sprawy/Moje";
 import { tytulStatusu } from "./etap";
 
 /* ── Głowica sprawy: która to reklamacja i czyja ─────────────────────────────
-   Dwa rzędy nad drogą sprawy i rozmową. Pierwszy mówi, KTÓRA to sprawa i w
-   jakim jest stanie, a obok stoi jedyna czynność głowicy: wzięcie sprawy.
-   Drugi mówi, CZYJA: login do skopiowania, profil i inne sprawy klienta.
+   Dwa rzędy nad drogą sprawy i rozmową. Pierwszy mówi, KTÓRA to sprawa,
+   a obok stoi jedyna czynność głowicy: wzięcie sprawy. Drugi mówi, w jakim
+   jest stanie i CZYJA: login do skopiowania, profil i inne sprawy klienta.
+   Stan stoi w drugim rzędzie, bo w pierwszym spychał przyciski do trzeciego
+   na ekranie laptopa.
 
    NUMER JEST DRZWIAMI DO ALLEGRO. Agent porównuje sprawę z Centrum Sprzedaży
    po numerze, więc numer sam otwiera ją w nowej karcie. Osobny przycisk obok
@@ -116,10 +118,6 @@ export function Glowica({
               <span className="sr-only">(otwiera się w Allegro)</span></a>
           : <>Reklamacja {numer}</>}
       </h2>
-      {/* Surowy kod Allegro zostaje w podpowiedzi, dla dokładnej wartości. */}
-      <span title={tytulStatusu(r.statusAllegro)}
-        className={`rounded-full px-2.5 text-xs font-bold leading-6 ${KLASA_TONU[stan.ton]}`}>
-        {stan.tekst}</span>
       <div className="ml-auto flex items-center gap-1.5">
         <Prowadze prowadzi={r.prowadzi} moja={mojaSprawa(r.prowadziId, mojeId)} trwa={trwa}
           onProwadze={onProwadze} />
@@ -136,6 +134,10 @@ export function Glowica({
       </div>
     </div>
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-sm text-slate-600">
+      {/* Surowy kod Allegro zostaje w podpowiedzi, dla dokładnej wartości. */}
+      <span title={tytulStatusu(r.statusAllegro)}
+        className={`rounded-full px-2.5 text-xs font-bold leading-6 ${KLASA_TONU[stan.ton]}`}>
+        {stan.tekst}</span>
       {login
         ? <>
             <LoginKlienta login={login}

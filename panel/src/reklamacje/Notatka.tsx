@@ -45,7 +45,7 @@ export function Notatka({ reklamacja: r, trwa, blad, onZapisz, onCofnij }: {
     </div>
     {/* Autor i chwila stoją przy treści, bo pytanie „kto to napisał” zadaje
         się, patrząc na notatkę. Dopisek o kliencie odróżnia ją od odpowiedzi. */}
-    <p className="text-xs text-slate-600">
+    {(r.notatka || edycja || r.maPoprzedniaNotatke) && <p className="text-xs text-slate-600">
       {r.notatkaPrzez ? `${r.notatkaPrzez} · ${czas(r.notatkaAt)} · ` : ""}klient jej nie widzi
       {onCofnij && r.maPoprzedniaNotatke && !edycja && <>
         {" · "}
@@ -53,7 +53,7 @@ export function Notatka({ reklamacja: r, trwa, blad, onZapisz, onCofnij }: {
           className="min-h-6 font-semibold text-slate-700 underline underline-offset-2 disabled:opacity-50">
           Cofnij zmianę</button>
       </>}
-    </p>
+    </p>}
     {edycja
       ? <>
           <label className="sr-only" htmlFor={idPola}>Notatka wewnętrzna</label>
@@ -70,9 +70,9 @@ export function Notatka({ reklamacja: r, trwa, blad, onZapisz, onCofnij }: {
               className="btn-secondary">Anuluj</button>
           </div>
         </>
-      : r.notatka
-        ? <p className="whitespace-pre-wrap text-tresc text-slate-900">{r.notatka}</p>
-        : <p className="text-sm text-slate-600">Brak notatki.</p>}
+      /* Pusta notatka to sam tytuł z „Dodaj”: zdanie „brak notatki” zajmowało
+         kolumnę przy każdej sprawie, a przycisk mówi to samo. */
+      : r.notatka && <p className="whitespace-pre-wrap text-tresc text-slate-900">{r.notatka}</p>}
     {blad && <p className="text-sm text-ranga-zle">{blad}</p>}
   </section>;
 }

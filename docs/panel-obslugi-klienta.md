@@ -5379,6 +5379,28 @@ przy każdej zmianie sprawy, a nikt go nie ogląda.
 nietknięte, jak przy dyskusjach. Powrót funkcji zaczyna się więc od kodu,
 nie od odzyskiwania danych.
 
+### 25b.16. Decyzja z faktami i krótszy werdykt (@wydanie)
+
+Zlecenie właściciela: poprawić wygląd i pracę ekranu. Zrzuty na oknie 1440 px
+pokazały, że życzenie klienta odjeżdża z rozmową, a wysyłka stoi pod krawędzią.
+
+- **Karta Decyzja niesie termin, życzenie klienta z kwotą i zapłaconą kwotę.**
+  Życzenie zeszło z dymku zgłoszenia (`zyczenieKlienta`), gdzie zostały powód
+  i tytuł prawny. Uwaga automatu o terminie nie stoi już nad polem odpowiedzi.
+- **Formularz pokazuje jedną gałąź,** uznanie albo odmowę. Drugą otwiera łącze.
+- **Uznanie ma gotową wiadomość** (`wiadomoscUznania`). Idzie za werdyktem
+  i kwotą, dopóki agent jej nie poprawi. Odmowa zaczyna pusto.
+- **Zgoda i wysyłka stoją przy dolnej krawędzi.** Martwy przycisk mówi, czego
+  brakuje. Zgoda przed wysłaniem zostaje bez zmian.
+- **Kwotę klienta wpisuje jedno kliknięcie,** nie automat.
+- **„Następna sprawa”** staje po werdykcie wysłanym teraz. Pusty środek ma
+  „Otwórz pierwszą z listy”.
+- **Wiersz kolejki jest niższy.** Zdjęcie ma 64 px, czipy stoją przy numerze,
+  a data zgłoszenia w podpowiedzi. Sprawa niczyja nie ma znaku.
+- **Droga sprawy łamie podpis na dwie linie,** więc sześć kroków mieści się
+  w kolumnie laptopa.
+- **Pusta paczka i pusta notatka to jeden wiersz** z przyciskiem.
+
 ## 25c. Dyskusje
 
 Panel nie prowadzi dyskusji (`type: "DISPUTE"`). Allegro zakłada nowe sprawy

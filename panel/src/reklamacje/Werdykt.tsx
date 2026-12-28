@@ -3,25 +3,33 @@ import { AlertTriangle, Check, Clock, X } from "lucide-react";
 import type {
   PropozycjaAutomatu, Reklamacja, WiadomoscReklamacji, Werdykt as KodWerdyktu,
 } from "../api/typy";
-import { czas, dzien, Skopiuj } from "../ui";
+import { czas, dniSlowo, dzien, dzienMiesiac, Skopiuj } from "../ui";
 import { zlote } from "../api/zwroty";
 import { STATUS_ALLEGRO, rozstrzygniecie, znanyStatus } from "./statusy";
 import { LIMIT_ZNAKOW } from "./Edytor";
 import { DlugaTresc, scisle, zawieraOpis } from "./tresc";
-import { UZNANIE_ZYCZENIA } from "./slownik";
+import { rozliczenieWerdyktu, UZNANIE_ZYCZENIA, wiadomoscUznania, zyczenieKlienta } from "./slownik";
 
 /* ── KARTA „DECYZJA” ─────────────────────────────────────────────────────────
    Pierwszy element prawej kolumny i jedyne miejsce nieodwracalnego kroku.
    Karta rysuje się sama, z ramą, bo ekran stawia ją bez opakowania.
 
-   ZWINIĘTA TO DWA DUŻE PRZYCISKI W BARWACH GAŁĘZI. Zieleń uznania i czerwień
+   KARTA NIESIE TO, OD CZEGO ZALEŻY DECYZJA: termin, życzenie klienta i ile
+   zapłacił. Rozmowa odjeżdża w górę, a te trzy fakty mają stać przy
+   przyciskach.
+
+   ZWINIĘTA TO DWA PRZYCISKI W BARWACH GAŁĘZI. Zieleń uznania i czerwień
    odmowy niosą znaczenie razem z ikoną i słowem (WCAG 1.4.1). Bursztyn tu
    nie wraca: w panelu znaczy „to idzie teraz do klienta” i należy do
    wysyłki odpowiedzi w czacie, dwie kolumny dalej.
 
-   ROZWINIĘTA TO JEDNA GRUPA JEDENASTU WARTOŚCI ALLEGRO, podzielona na
-   „Uznaję” i „Odrzucam, bo”. Lista radiowa pokazuje wszystkie naraz, więc
-   pomyłkę pozycji widać bez otwierania listy rozwijanej.
+   ROZWINIĘTA POKAZUJE WYBRANĄ GAŁĄŹ, nie wszystkie jedenaście wartości
+   Allegro. Agent wybrał już uznanie albo odmowę, a druga połowa listy
+   spychała wysyłkę pod krawędź ekranu. Drugą gałąź otwiera jedno łącze.
+
+   UZNANIE DOSTAJE GOTOWĄ WIADOMOŚĆ, bo jej treść wynika z werdyktu. Tekst
+   idzie za wyborem i kwotą, dopóki agent go nie ruszy. Odmowa zostaje pusta:
+   uzasadnienie zależy od sprawy (`wiadomoscUznania`).
 
    ZGODA ZOSTAJE, decyzją właściciela. Allegro
    drugiego werdyktu nie przyjmie, więc zamiast cofnięcia jest kliknięcie
@@ -88,6 +96,13 @@ const TOWAR_SLOWEM: Record<DecyzjaOTowarze, string> = {
   wymagany: "do odesłania", niewymagany: "zostaje u klienta",
 };
 
+/** Kwota w wiadomości do klienta: „15,00 zł”, bo kod waluty to język panelu. */
+const kwotaDlaKlienta = (grosze: number, waluta: string) =>
+  (waluta === "PLN" ? `${naPole(grosze)} zł` : zlote(grosze, waluta));
+
+/** Grosze → zapis pola kwoty: „15,00”. */
+const naPole = (grosze: number) => (grosze / 100).toFixed(2).replace(".", ",");
+
 const uznanie = (kod: string | null) => (kod ?? "").startsWith("ACCEPTED");
 
 /* Barwy gałęzi: tło, pismo i przycisk. Tokeny rangi, nie hexy. */
@@ -96,13 +111,43 @@ const TON = {
   zle: { tlo: "bg-red-50", pismo: "text-ranga-zle", przycisk: "bg-ranga-zle text-white", radio: "accent-ranga-zle" },
 } as const;
 
+/** Ile klient zapłacił za reklamowany towar; `null`, gdy nie wiemy. */
+function ileZaplacil(r: Reklamacja): number | null {
+  return r.kwotaZrodlo === "paragon" && r.kwotaGrosze != null ? r.kwotaGrosze
+    : r.cenaParagonuGrosze != null && r.ilosc != null ? r.cenaParagonuGrosze * r.ilosc : null;
+}
+
+/** Czego klient chce i ile zapłacił; bez obu faktów wiersza nie ma. */
+function Zyczenie({ r }: { r: Reklamacja }) {
+  const chce = zyczenieKlienta(r);
+  const zaplacil = ileZaplacil(r);
+  if (!chce && zaplacil === null) return null;
+  return <p className="text-sm text-slate-700">
+    {chce && <b className="text-slate-900">{chce}</b>}
+    {chce && zaplacil !== null && " · "}
+    {zaplacil !== null && `${chce ? "zapłacił" : "Klient zapłacił"} ${zlote(zaplacil, r.waluta)}`}
+  </p>;
+}
+
+/** Termin decyzji przy tytule karty; barwy te same co na wierszu kolejki. */
+function Termin({ r }: { r: Reklamacja }) {
+  if (!r.decyzjaDo || r.dniDoTerminu === null || r.poTerminie) return null;
+  const dni = r.dniDoTerminu;
+  const ton = dni <= 0 ? "bg-red-50 text-ranga-zle"
+    : dni <= 3 ? "bg-orange-50 text-ranga-uwaga" : "bg-slate-100 text-ranga-nic";
+  return <span className={`shrink-0 rounded-full px-2.5 text-xs font-bold leading-6 ${ton}`}>
+    do {dzienMiesiac(r.decyzjaDo)} · {dni <= 0 ? "dziś" : dniSlowo(dni)}</span>;
+}
+
 /** Rama karty — ta sama we wszystkich stanach, bo ekran nie dokłada własnej. */
-function Karta({ etykieta, obrys = "", children }: {
-  etykieta: string; obrys?: string; children: React.ReactNode;
+function Karta({ etykieta, obrys = "", obok, reklamacja, children }: {
+  etykieta: string; obrys?: string; obok?: React.ReactNode; reklamacja: Reklamacja; children: React.ReactNode;
 }) {
   const id = useId();
   return <section aria-labelledby={id} className={`card flex flex-col gap-2.5 px-5 py-4 ${obrys}`}>
-    <h2 id={id} className="text-naglowek font-bold">{etykieta}</h2>
+    <div className="flex items-center justify-between gap-3">
+      <h2 id={id} className="text-naglowek font-bold">{etykieta}</h2>{obok}</div>
+    <Zyczenie r={reklamacja} />
     {children}
   </section>;
 }
@@ -122,6 +167,7 @@ function nazwaWyslanego(r: Reklamacja): string {
 
 export function Werdykt({
   reklamacja: r, czat = [], trwa, blad, bladTowaru = "", onWerdykt, onSprawdz, sprawdza = false, automat,
+  onNastepna,
 }: {
   reklamacja: Reklamacja;
   /** Werdykt automatu w trybie cienia. Podpowiada, nigdy nie wysyła. */
@@ -140,6 +186,8 @@ export function Werdykt({
   /** „Sprawdź w Allegro teraz” przy niepewnym losie; bez obsługi przycisku nie ma. */
   onSprawdz?: () => void;
   sprawdza?: boolean;
+  /** Przejście do następnej sprawy z listy po wysłanym werdykcie. */
+  onNastepna?: () => void;
 }) {
   const [galaz, setGalaz] = useState<"uznaje" | "odrzucam" | null>(null);
   const [kod, setKod] = useState<KodWerdyktu | null>(null);
@@ -177,6 +225,11 @@ export function Werdykt({
     }
   }, [galaz, grupa]);
 
+  /* Wybór towaru otwiera drugą wiadomość do klienta. Przyklejona stopka
+     zgody zasłoniłaby ją, a zgoda obejmuje obie, więc pole wchodzi w kadr. */
+  const poleTowaru = useRef<HTMLLabelElement | null>(null);
+  useEffect(() => { if (towar !== null) poleTowaru.current?.scrollIntoView?.({ block: "nearest" }); }, [towar]);
+
   const status = r.werdyktStatus;
   const wydany = status === "sent" || status === "send_uncertain" || status === "sending";
   const uAllegro = rozstrzygniecie(r.statusAllegro);
@@ -186,13 +239,26 @@ export function Werdykt({
   const wRozmowie = wiadomoscWerdyktu !== "" && czat.some((w) => w.autorRola === "SELLER"
     && (scisle(w.tresc) === scisle(wiadomoscWerdyktu) || zawieraOpis(w.tresc, wiadomoscWerdyktu)));
 
+  const gotowaWiadomosc = (k: KodWerdyktu | null, pole: string) => {
+    const g = naGrosze(pole);
+    return wiadomoscUznania(k, r.numer ?? r.externalId, g !== null && g > 0 ? kwotaDlaKlienta(g, r.waluta) : null);
+  };
+  /* Gotowy tekst idzie za werdyktem i kwotą tylko wtedy, gdy agent go nie
+     ruszył. Poprawiony zostaje, bo to już słowa agenta. */
+  const zmien = (k: KodWerdyktu | null, pole: string) => {
+    if (wiadomosc === "" || wiadomosc === gotowaWiadomosc(kod, kwota)) setWiadomosc(gotowaWiadomosc(k, pole));
+    setKod(k); setKwota(pole); setZgoda(false);
+  };
+
   const otworz = (g: "uznaje" | "odrzucam",
     start?: { kod: KodWerdyktu | null; wiadomosc: string; kwota: number | null }) => {
     powrot.current = g;
     setGalaz(g);
-    setKod(start ? start.kod : g === "uznaje" ? UZNANIE_ZYCZENIA[r.oczekiwanie ?? ""] ?? null : null);
-    setWiadomosc(start?.wiadomosc ?? "");
-    setKwota(start?.kwota != null ? (start.kwota / 100).toFixed(2).replace(".", ",") : "");
+    const nowyKod = start ? start.kod : g === "uznaje" ? UZNANIE_ZYCZENIA[r.oczekiwanie ?? ""] ?? null : null;
+    const nowaKwota = start?.kwota != null ? naPole(start.kwota) : "";
+    setKod(nowyKod);
+    setWiadomosc(start?.wiadomosc || gotowaWiadomosc(nowyKod, nowaKwota));
+    setKwota(nowaKwota);
     setZgoda(false);
     setTowar(null); setTrescTowaru("");
   };
@@ -202,7 +268,7 @@ export function Werdykt({
     if (!r.werdykt) {
       /* Rozstrzygnięcie poza panelem: bez „kto i kiedy”, bo panel tego nie wie. */
       const slowo = znanyStatus(r.statusAllegro) ? STATUS_ALLEGRO[r.statusAllegro].slowo : "Rozstrzygnięta poza panelem";
-      return <Karta etykieta="Decyzja">
+      return <Karta etykieta="Decyzja" reklamacja={r}>
         <p className={`font-semibold ${uAllegro === "odrzucona" ? "text-ranga-zle" : "text-ranga-ok"}`}>{slowo}</p>
       </Karta>;
     }
@@ -217,7 +283,7 @@ export function Werdykt({
         : <p className={`flex items-center gap-2 font-bold ${ton.pismo}`}>
             <Check size={20} aria-hidden="true" className="flex-none" />
             {uAllegro ? "Allegro przyjęło werdykt" : "Werdykt wysłany do Allegro"}</p>;
-    return <Karta etykieta="Decyzja">
+    return <Karta etykieta="Decyzja" reklamacja={r}>
       {naglowek}
       <div className={`rounded-lg px-3 py-2.5 text-sm ${niepewny ? "bg-orange-50 text-ranga-uwaga" : `${ton.tlo} ${ton.pismo}`}`}>
         <b>{nazwaWyslanego(r)}</b>
@@ -242,6 +308,10 @@ export function Werdykt({
       </div>}
       {bladTowaru && <p className="text-sm font-semibold text-ranga-zle">
         {bladTowaru}. Napisz klientowi w czacie, co z towarem.</p>}
+      {/* Przy niepewnym losie i błędzie o towarze sprawa jeszcze czeka na
+          agenta, więc nie zachęcamy do przejścia dalej. */}
+      {onNastepna && status === "sent" && !bladTowaru && <button type="button" onClick={onNastepna}
+        className="btn-secondary h-11">Następna sprawa</button>}
     </Karta>;
   }
 
@@ -252,7 +322,7 @@ export function Werdykt({
     const duzy = (g: "uznaje" | "odrzucam", napis: string, start?: Parameters<typeof otworz>[1]) =>
       <button type="button" disabled={trwa} onClick={() => otworz(g, start)}
         ref={(el) => { przyciski.current[g] = el; }}
-        className={`flex h-12 items-center justify-center gap-2 rounded-lg font-bold disabled:opacity-60 ${
+        className={`flex min-h-12 min-w-[7.5rem] flex-auto items-center justify-center gap-2 rounded-lg px-3 py-1.5 font-bold disabled:opacity-60 ${
           TON[g === "uznaje" ? "ok" : "zle"].przycisk}`}>
         {g === "uznaje" ? <Check size={18} strokeWidth={2.4} aria-hidden="true" />
           : <X size={18} strokeWidth={2.4} aria-hidden="true" />}
@@ -260,7 +330,7 @@ export function Werdykt({
 
     if (nieudany) {
       const g = uznanie(r.werdykt) ? "uznaje" : "odrzucam";
-      return <Karta etykieta="Decyzja">
+      return <Karta etykieta="Decyzja" reklamacja={r}>
         <p className="font-bold text-ranga-zle">Werdykt nie przeszedł</p>
         <div className="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-ranga-zle">
           <b>{nazwaWyslanego(r)}</b><br />{r.werdyktBlad ?? "Allegro odmówiło"}</div>
@@ -280,7 +350,7 @@ export function Werdykt({
          więc zostają oba przyciski. */
       const rekojmia = r.prawo === "COMPLAINT";
       const zyczenie = UZNANIE_ZYCZENIA[r.oczekiwanie ?? ""];
-      return <Karta etykieta="Decyzja" obrys="border-2 border-ranga-zle">
+      return <Karta etykieta="Decyzja" reklamacja={r} obrys="border-2 border-ranga-zle">
         <p className="flex items-center gap-2 font-bold text-ranga-zle">
           <Clock size={20} aria-hidden="true" className="flex-none" />
           {r.decyzjaDo ? `Termin minął ${dzien(r.decyzjaDo)}` : "Termin decyzji minął"}</p>
@@ -290,7 +360,7 @@ export function Werdykt({
                 Bez odpowiedzi w 14 dni reklamację uważa się za uznaną. Zostaje już tylko ją rozliczyć.</p>
               {duzy("uznaje", zyczenie ? `Uznaj — ${KROTKO[zyczenie].toLowerCase()}` : "Uznaj reklamację…")}
             </>
-          : <>{duzy("uznaje", "Uznaj reklamację…")}{duzy("odrzucam", "Odrzuć reklamację…")}</>}
+          : <div className="flex flex-wrap gap-2.5">{duzy("uznaje", "Uznaj…")}{duzy("odrzucam", "Odrzuć…")}</div>}
       </Karta>;
     }
 
@@ -300,15 +370,20 @@ export function Werdykt({
        ale zgoda i wiadomość dalej należą do człowieka. Odmowy automat nie
        proponuje nigdy, więc przycisk odrzucenia zostaje bez zmian. */
     const propozycja = automat?.werdykt ? automat : null;
-    return <Karta etykieta="Decyzja">
-      {automat && <p className="text-sm text-slate-700">
+    return <Karta etykieta="Decyzja" reklamacja={r} obok={<Termin r={r} />}>
+      {/* Przy propozycji automatu uznanie ma cały wiersz, a bez niej oba
+          przyciski stoją obok siebie, żaden nie jest faworytem. */}
+      <div className={propozycja ? "flex flex-col gap-2.5" : "flex flex-wrap gap-2.5"}>
+      {propozycja
+        ? duzy("uznaje", `Uznaj — ${rozliczenieWerdyktu(propozycja.werdykt) ?? "reklamację"}…`,
+            { kod: propozycja.werdykt as KodWerdyktu, wiadomosc: "", kwota: propozycja.kwotaGrosze })
+        : duzy("uznaje", "Uznaj…")}
+      {duzy("odrzucam", "Odrzuć…")}
+      </div>
+      {/* Automat pod przyciskami i drobno: to podpowiedź, a nie krok. */}
+      {automat && <p className="text-xs text-slate-600">
         <b>{propozycja ? `Automat uznałby: ${KROTKO[propozycja.werdykt as KodWerdyktu].toLowerCase()}` : "Automat: do człowieka"}</b>
         {" "}· {automat.powod}</p>}
-      {propozycja
-        ? duzy("uznaje", `Uznaj — ${KROTKO[propozycja.werdykt as KodWerdyktu].toLowerCase()}…`,
-            { kod: propozycja.werdykt as KodWerdyktu, wiadomosc: "", kwota: propozycja.kwotaGrosze })
-        : duzy("uznaje", "Uznaj reklamację…")}
-      {duzy("odrzucam", "Odrzuć reklamację…")}
     </Karta>;
   }
 
@@ -327,10 +402,16 @@ export function Werdykt({
   const pytajOTowar = towarDoUstalenia && r.czatAktywny !== false;
   const towarGotowy = !pytajOTowar
     || (towar !== null && Boolean(trescTowaru.trim()) && trescTowaru.trim().length <= LIMIT_ZNAKOW);
-  const gotowe = kod !== null && Boolean(wiadomosc.trim()) && !zaDlugo && zgoda && towarGotowy
-    && (!czesciowy || (grosze !== null && grosze > 0));
-  const zaplacil = r.kwotaZrodlo === "paragon" && r.kwotaGrosze != null ? r.kwotaGrosze
-    : r.cenaParagonuGrosze != null && r.ilosc != null ? r.cenaParagonuGrosze * r.ilosc : null;
+  /* Martwy przycisk mówi, na co czeka. Kolejność jak na formularzu, więc
+     zdanie prowadzi z góry na dół. */
+  const brakuje = kod === null ? "Wybierz werdykt."
+    : czesciowy && !(grosze !== null && grosze > 0) ? "Wpisz kwotę zwrotu."
+      : !wiadomosc.trim() ? "Napisz wiadomość do klienta."
+        : zaDlugo ? "Skróć wiadomość do klienta."
+          : pytajOTowar && towar === null ? "Wybierz, co z towarem."
+            : !towarGotowy ? "Popraw wiadomość o towarze."
+              : !zgoda ? "Zaznacz potwierdzenie." : null;
+  const gotowe = brakuje === null;
 
   /* Podsumowanie bierze nazwę i kwotę ZE STANU FORMULARZA, więc zmiana listy
      przepisuje je natychmiast. Kwota wchodzi, dopiero gdy jest prawidłowa. */
@@ -339,7 +420,7 @@ export function Werdykt({
       + (czesciowy && grosze !== null && grosze > 0 ? ` ${zlote(grosze, r.waluta)}` : "")
       + (pytajOTowar && towar !== null ? `, towar ${TOWAR_SLOWEM[towar]}` : "");
 
-  const wybierz = (k: KodWerdyktu) => { if (k !== kod) { setKod(k); setZgoda(false); } };
+  const wybierz = (k: KodWerdyktu) => { if (k !== kod) zmien(k, kwota); };
   /* Klik w wybór, który już jest wciśnięty, niczego nie zmienia — inaczej
      upewnienie się kasowałoby poprawioną wiadomość i zgodę. */
   const wybierzTowar = (d: DecyzjaOTowarze) => {
@@ -349,7 +430,7 @@ export function Werdykt({
   const zwin = () => setGalaz(null);
 
   const pozycja = ([k, napis]: [KodWerdyktu, string], t: (typeof TON)["ok" | "zle"]) =>
-    <label key={k} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2.5 ${
+    <label key={k} className={`flex min-h-9 cursor-pointer items-center gap-3 rounded-lg px-2.5 ${
       kod === k ? `${t.tlo} font-semibold` : "bg-white"}`}>
       <input type="radio" name={grupa} value={k} checked={kod === k} onChange={() => wybierz(k)}
         className={`h-5 w-5 flex-none ${t.radio}`} />
@@ -360,14 +441,22 @@ export function Werdykt({
     className="card flex flex-col gap-3.5 px-5 py-4">
     <div className="flex items-center justify-between">
       <h2 className="text-naglowek font-bold">Werdykt</h2>
+      <div className="flex items-center gap-3">
+      <button type="button" onClick={() => otworz(galaz === "uznaje" ? "odrzucam" : "uznaje")}
+        className="min-h-6 text-sm font-semibold text-slate-700 underline underline-offset-2">
+        {galaz === "uznaje" ? "Zmień na odrzucenie" : "Zmień na uznanie"}</button>
       <button type="button" onClick={zwin} aria-label="Anuluj" title="Zwiń bez wysyłania"
         className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white">
         <X size={16} strokeWidth={2.2} aria-hidden="true" /></button>
+      </div>
     </div>
+    <Zyczenie r={r} />
 
     <fieldset className="flex flex-col gap-0.5">
-      <legend className="pb-1.5 text-xs font-bold uppercase tracking-wide text-ranga-ok">Uznaję</legend>
-      {UZNAJE.map((p) => pozycja(p, TON.ok))}
+      <legend className={`pb-1.5 text-xs font-bold uppercase tracking-wide ${
+        galaz === "uznaje" ? "text-ranga-ok" : "text-ranga-zle"}`}>
+        {galaz === "uznaje" ? "Uznaję" : "Odrzucam, bo"}</legend>
+      {galaz === "uznaje" ? UZNAJE.map((p) => pozycja(p, TON.ok)) : ODRZUCAM.map((p) => pozycja(p, TON.zle))}
     </fieldset>
 
     {czesciowy && <label className="flex flex-col gap-1 pl-8 text-sm text-slate-600">
@@ -376,20 +465,31 @@ export function Werdykt({
         {/* Podpowiedź, nie wartość domyślna: kwotę wpisuje agent (decyzja
             właściciela), a serwer pilnuje sufitu i mówi, skąd go wziął. */}
         <input inputMode="decimal" aria-label="Kwota zwrotu" value={kwota} placeholder="np. 40,00"
-          onChange={(e) => { setKwota(e.target.value); setZgoda(false); }}
+          onChange={(e) => zmien(kod, e.target.value)}
           className="min-w-0 flex-1 border-0 bg-transparent tabular-nums text-wertis-ink outline-none" />
         <span>{r.waluta === "PLN" ? "zł" : r.waluta}</span>
       </span>
-      {zaplacil !== null && <span className="text-xs">Klient zapłacił {zlote(zaplacil, r.waluta)}.</span>}
-      {r.oczekiwanie === "PARTIAL_REFUND" && r.oczekiwanaKwotaGrosze !== null &&
-        <span className="text-xs">Klient prosi o {zlote(r.oczekiwanaKwotaGrosze, r.waluta)}.</span>}
     </label>}
+    {/* Kwota klienta wchodzi do pola kliknięciem, nie sama: ile oddać,
+        rozstrzyga agent. */}
+    {czesciowy && r.oczekiwanie === "PARTIAL_REFUND" && r.oczekiwanaKwotaGrosze !== null
+      && grosze !== r.oczekiwanaKwotaGrosze && <button type="button"
+        onClick={() => zmien(kod, naPole(r.oczekiwanaKwotaGrosze!))}
+        className="-mt-2 ml-8 min-h-6 self-start text-sm font-semibold text-slate-700 underline underline-offset-2">
+        Wpisz {zlote(r.oczekiwanaKwotaGrosze, r.waluta)}, o które prosi klient</button>}
 
-    <fieldset className="flex flex-col gap-0.5">
-      <legend className="pb-1.5 text-xs font-bold uppercase tracking-wide text-ranga-zle">Odrzucam, bo</legend>
-      {ODRZUCAM.map((p) => pozycja(p, TON.zle))}
-    </fieldset>
+    <label className="flex flex-col gap-1 text-sm text-slate-600">
+      Wiadomość do klienta (wymagana)
+      <textarea rows={3} className="field resize-y text-tresc text-wertis-ink xl:scroll-mb-[17rem]" value={wiadomosc}
+        onChange={(e) => setWiadomosc(e.target.value)} />
+      {/* Licznik tylko przy limicie — „0 znaków” pod każdym werdyktem niczego nie rozstrzygał. */}
+      {znakow > LIMIT_ZNAKOW - PROG_LICZNIKA && <span className={`text-xs font-semibold tabular-nums ${
+        zaDlugo ? "text-ranga-zle" : "text-ranga-uwaga"}`}>
+        {znakow} / {LIMIT_ZNAKOW}{zaDlugo ? ` — o ${znakow - LIMIT_ZNAKOW} za dużo` : ""}</span>}
+    </label>
 
+    {/* Los towaru stoi POD wiadomością: gotowy tekst widać wtedy bez
+        przewijania, a wyboru towaru i tak nie da się pominąć. */}
     {towarDoUstalenia && !pytajOTowar && <p className="border-t border-slate-200 pt-2.5 text-sm text-slate-600">
       <b>Towar:</b> Allegro zamknęło rozmowę, więc osobnej wiadomości o towarze nie wyślemy.
       Napisz kupującemu w wiadomości werdyktu, czy odsyła towar.</p>}
@@ -407,26 +507,19 @@ export function Werdykt({
             <span className="text-xs text-slate-600">{opis}</span>
           </span>
         </label>)}
-      {towar !== null && <label className="mt-1 flex flex-col gap-1 text-sm text-slate-600">
+      {towar !== null && <label ref={poleTowaru} className="mt-1 xl:scroll-mb-[17rem] flex flex-col gap-1 text-sm text-slate-600">
         Wiadomość o towarze — {TOWAR_SLOWEM[towar]}
-        <textarea className="field min-h-16 text-sm" value={trescTowaru}
+        <textarea className="field min-h-20 text-sm xl:scroll-mb-[17rem]" value={trescTowaru}
           onChange={(e) => setTrescTowaru(e.target.value)} />
       </label>}
     </fieldset>}
 
-    <label className="flex flex-col gap-1 text-sm text-slate-600">
-      Wiadomość do klienta (wymagana)
-      <textarea rows={4} className="field resize-y text-tresc text-wertis-ink" value={wiadomosc}
-        onChange={(e) => setWiadomosc(e.target.value)} />
-      {/* Licznik tylko przy limicie — „0 znaków” pod każdym werdyktem niczego nie rozstrzygał. */}
-      {znakow > LIMIT_ZNAKOW - PROG_LICZNIKA && <span className={`text-xs font-semibold tabular-nums ${
-        zaDlugo ? "text-ranga-zle" : "text-ranga-uwaga"}`}>
-        {znakow} / {LIMIT_ZNAKOW}{zaDlugo ? ` — o ${znakow - LIMIT_ZNAKOW} za dużo` : ""}</span>}
-    </label>
-
     {/* ── ZGODA TO KLIKNIĘCIE W PODSUMOWANIE ──────────────────────────────
         Pole stoi w ramce „Allegro dostanie”, a całe zdanie jest jego
         etykietą. Agent potwierdza to, co czyta, a nie ogólne „na pewno?”. */}
+    {/* Zgoda i wysyłka stoją przy dolnej krawędzi kolumny, gdy formularz jest
+        dłuższy od ekranu. Agent widzi, co wyśle, bez przewijania. */}
+    <div className="flex flex-col gap-2.5 bg-white xl:sticky xl:bottom-0 xl:-mx-5 xl:-mb-4 xl:rounded-b-xl xl:px-5 xl:pb-3 xl:pt-2">
     <label className={`flex items-start gap-2.5 rounded-lg px-3 py-2.5 ${
       ton ? `${ton.tlo} ${ton.pismo} cursor-pointer` : "bg-slate-100 text-slate-700"}`}>
       <input type="checkbox" checked={zgoda} disabled={kod === null}
@@ -447,7 +540,8 @@ export function Werdykt({
       className={`h-12 rounded-lg font-bold disabled:opacity-60 ${ton ? ton.przycisk : "bg-slate-200 text-slate-700"}`}>
       {trwa ? "Wysyłam…" : kod === null ? "Wyślij do Allegro"
         : zatwierdz ? "Uznaj i wyślij do Allegro" : "Odrzuć i wyślij do Allegro"}</button>
-    <span className="text-center text-xs text-slate-600">Werdyktu nie da się cofnąć w Allegro.</span>
+    <span className="text-center text-xs text-slate-600">{brakuje && <b>{brakuje} </b>}Werdyktu nie da się cofnąć w Allegro.</span>
     {blad && <p className="text-sm font-semibold text-ranga-zle">{blad}</p>}
+    </div>
   </form>;
 }

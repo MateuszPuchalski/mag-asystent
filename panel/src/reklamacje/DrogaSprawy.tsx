@@ -163,7 +163,7 @@ export function krokiDrogi(s: DaneDrogi): KrokDrogi[] {
       : r.poTerminie
       ? sklej(r.decyzjaDo && `termin minął ${dzienMiesiac(r.decyzjaDo)}`)
       : sklej(r.decyzjaDo && `do ${dzienMiesiac(r.decyzjaDo)}`,
-          r.dniDoTerminu !== null && dniSlowo(r.dniDoTerminu));
+          r.dniDoTerminu !== null && (r.dniDoTerminu === 0 ? "dziś" : dniSlowo(r.dniDoTerminu)));
 
   /* Przed werdyktem do rozliczenia jest to, czego chce klient. Kod spoza
      słownika milczy, bo surowy kod w podpisie kroku nic agentowi nie mówi. */
@@ -251,6 +251,20 @@ const STAN_SLOWEM: Record<StanKroku, string> = {
   zrobiony: "zrobione", biezacy: "teraz", przyszly: "przed nami",
 };
 
+/**
+ * Podpis w liniach. Krok bez numeru pod spodem łamie się po pierwszym członie
+ * na dwie krótkie linie: zakup i tak ma dwie, więc droga nie rośnie, a sześć
+ * kroków mieści się w środkowej kolumnie laptopa bez przewijania.
+ */
+export function liniePodpisu(k: Pick<KrokDrogi, "klucz" | "podpis">): string[] {
+  if (!k.podpis) return [];
+  if (k.klucz === "zakup" || k.klucz === "doreczono") return [k.podpis];
+  /* Rozliczenie nie ma członów, więc łamie się na ostatnim słowie. */
+  if (k.klucz === "rozliczenie") return k.podpis.split(/ (?=\S+$)/);
+  const i = k.podpis.indexOf(" · ");
+  return i < 0 ? [k.podpis] : [k.podpis.slice(0, i), k.podpis.slice(i + 3)];
+}
+
 const wielka = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Długi numer skrócony w środku: początek i koniec rozpoznaje się na oko. */
@@ -314,8 +328,7 @@ function Dopisek({ k, dane, pytanie, bezNumerow, bezPrzesylki }: {
       <span className="text-ranga-zle">{pytanie.bladPrzesylki}</span>
       <SprawdzPaczke p={p} {...pytanie} /></span>;
   }
-  if (p.waybill === null && p.sprawdzonoAt !== null) return <SprawdzPaczke p={p} {...pytanie} />;
-  if (p.waybill === null) return null;
+  if (p.waybill === null) return <SprawdzPaczke p={p} {...pytanie} />;
   return <span className="inline-flex items-center gap-1">
     <Numer numer={p.waybill} nazwa="Przesyłka" tytulKopii="Kopiuj numer przesyłki" />
     <SprawdzPaczke p={p} {...pytanie} /></span>;
@@ -442,7 +455,7 @@ export function DrogaSprawy({ dane, biezaca, bezNumerow = false, bezPrzesylki = 
       const dopisek = <Dopisek k={k} dane={dane} pytanie={pytanie} bezNumerow={bezNumerow}
         bezPrzesylki={bezPrzesylki} />;
       return <li key={k.klucz} data-stan={k.stan} aria-current={k.stan === "biezacy" ? "step" : undefined}
-        className="flex min-w-[104px] flex-[1_0_auto] flex-col gap-1.5">
+        className="flex min-w-[58px] flex-[1_0_auto] flex-col gap-1.5">
         <span className="flex h-6 items-center" aria-hidden="true">
           {k.kwota
             ? <span className="flex h-6 flex-none items-center rounded-full bg-ranga-ok px-2 text-xs font-bold tabular-nums text-white">
@@ -451,7 +464,7 @@ export function DrogaSprawy({ dane, biezaca, bezNumerow = false, bezPrzesylki = 
                 <Ikona size={13} strokeWidth={2.5} /></span>}
           {!ostatni && <span className={LINIA(k.stan === "zrobiony")} />}
         </span>
-        <span className="flex flex-col whitespace-nowrap pr-2">
+        <span className="flex flex-col whitespace-nowrap pr-1">
           {/* Kroki reklamacji nie są przystankami (reklamacja stoi na pasku
               krokami, żeby nie dublować), więc z innego ekranu to jedyna
               droga do niej: łączem jest „Zgłoszenie”, jeden cel i jedna nazwa
@@ -464,11 +477,7 @@ export function DrogaSprawy({ dane, biezaca, bezNumerow = false, bezPrzesylki = 
                 {k.etykieta}</Link>
             : <span className={`text-sm ${NAPIS[k.stan]}`}>
                 {k.etykieta}<span className="sr-only">{k.kwota ? ` opłacony: ${k.kwota}` : ""}, {STAN_SLOWEM[k.stan]}</span></span>}
-          {k.podpis && <span className="text-xs text-slate-600">{k.podpis}
-            {/* Bez pytania o paczkę „sprawdź” staje w tej samej linii. */}
-            {k.klucz === "doreczono" && dane.przesylka?.sprawdzonoAt === null && !pytanie.bladPrzesylki
-              && pytanie.onSprawdzPrzesylke && <>{" · "}
-                <SprawdzPaczke p={dane.przesylka} {...pytanie} /></>}</span>}
+          {liniePodpisu(k).map((l) => <span key={l} className="text-xs text-slate-600">{l}</span>)}
           <span className="text-xs text-slate-600 empty:hidden">{dopisek}</span>
         </span>
       </li>;
