@@ -5401,7 +5401,7 @@ pokazały, że życzenie klienta odjeżdża z rozmową, a wysyłka stoi pod kraw
   w kolumnie laptopa.
 - **Pusta paczka i pusta notatka to jeden wiersz** z przyciskiem.
 
-### 25b.17. Werdykt na jednym ekranie (@wydanie)
+### 25b.17. Werdykt na jednym ekranie (0.662.0)
 
 Druga runda na zlecenie właściciela: „rebuild if needed". Zrzuty dłuższych
 spraw pokazały cztery miejsca, w których ekran nadal przeszkadzał.
