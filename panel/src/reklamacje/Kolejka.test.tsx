@@ -106,18 +106,20 @@ describe("Kolejka reklamacji", () => {
     expect(screen.getByText("bez terminu")).toBeInTheDocument();
   });
 
-  it("termin przekroczony liczy się w dniach, nie na minusie — „po” mówi nagłówek grupy", () => {
+  it("termin przekroczony mówi „po” na wierszu, bo nagłówek grupy odjeżdża", () => {
     render(<Kolejka reklamacje={[rek({ dniDoTerminu: -2, poTerminie: true })]}
       wybrana={null} onWybierz={() => {}} />);
     expect(screen.getByRole("heading", { name: "Po terminie · 1" })).toBeInTheDocument();
-    expect(screen.getByTitle("Termin decyzji: przekroczony")).toHaveTextContent(/^2 dni$/);
+    expect(screen.getByTitle("Termin decyzji: przekroczony")).toHaveTextContent(/^2 dni po$/);
   });
 
-  it("poza grupą przekroczony termin mówi „po” sam", () => {
-    render(<Kolejka reklamacje={[rek({ dniDoTerminu: -2, poTerminie: false })]}
-      wybrana={null} onWybierz={() => {}} />);
-    expect(screen.getByText("2 dni po")).toBeInTheDocument();
+  it("sprawa rozstrzygnięta i bez ruchu nie woła terminem ani grupą „Po terminie”", () => {
+    const po = { dniDoTerminu: -7, poTerminie: true };
+    const lista = [rek({ id: 1, kubelek: "zamknieta", ...po }), rek({ id: 2, kubelek: "bez_ruchu", ...po })];
+    expect(wGrupach(lista).map((r) => r.id)).toEqual([1, 2]);
+    render(<Kolejka reklamacje={lista} wybrana={null} nazwaGrupy="Wszystkie" onWybierz={() => {}} />);
     expect(screen.queryByRole("heading", { name: /Po terminie/ })).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/Termin decyzji/)).not.toBeInTheDocument();
   });
 
   it("plakietka terminu ma barwę pilności: czerwień od dnia terminu, bursztyn do trzech dni", () => {

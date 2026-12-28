@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowDownLeft, ArrowUpRight, Bot, Check, ChevronRight, Clock, Copy,
+  ArrowDownLeft, ArrowUp, ArrowUpRight, Bot, Check, ChevronRight, Clock, Copy,
   Package, PackageCheck, Ticket, type LucideIcon,
 } from "lucide-react";
 import type { WiadomoscReklamacji, ZalacznikReklamacji } from "../api/typy";
@@ -110,11 +110,12 @@ const wygladWiadomosci = (w: WiadomoscReklamacji): Wyglad => WYGLAD[w.autorRola 
   kto: w.autorRola ?? "Nieznany autor",
 };
 
-function Dymek({ prawa, tlo, kto, kiedy, zgloszenie = false, children }: {
+function Dymek({ prawa, tlo, kto, kiedy, zgloszenie, children }: {
   prawa: boolean; tlo: string; kto: string; kiedy: string | null;
-  zgloszenie?: boolean; children: React.ReactNode;
+  /** Dymek zgłoszenia oddaje swój element, bo pas nad rozmową do niego wraca. */
+  zgloszenie?: (el: HTMLLIElement | null) => void; children: React.ReactNode;
 }) {
-  return <li className={`flex min-w-0 max-w-[86%] flex-col gap-1 ${prawa ? "items-end self-end" : "items-start self-start"}`}>
+  return <li ref={zgloszenie} tabIndex={zgloszenie ? -1 : undefined} className={`flex min-w-0 max-w-[86%] flex-col gap-1 ${prawa ? "items-end self-end" : "items-start self-start"}`}>
     <span className="text-xs text-slate-600">
       <b className="font-semibold text-wertis-ink">{kto}</b>
       {kiedy && ` · ${chwila(kiedy)}`}{zgloszenie && " · zgłoszenie"}</span>
@@ -481,6 +482,43 @@ function TrescZgloszenia({ powod, tekst, reklamacjaId, zalaczniki }: {
   </>;
 }
 
+/* ── ZGŁOSZENIE POD RĘKĄ W DŁUGIEJ ROZMOWIE ──────────────────────────────────
+   Rozmowa otwiera się na końcu, a werdykt dotyczy zgłoszenia z początku.
+   Gdy jego dymek zniknie z kadru, nad rozmową staje jego skrót z liczbą
+   zdjęć. Kliknięcie wraca do dymka.
+
+   TO NIE JEST PRZYPIĘTA KARTA. Pas stoi tylko wtedy, gdy zgłoszenia nie
+   widać, więc to samo zdanie nigdy nie stoi na ekranie dwa razy. Leży NA
+   rozmowie, bo wsunięty nad nią spychałby najnowszą wiadomość pod krawędź. */
+function PasZgloszenia({ tekst, zalaczniki, onPokaz }: {
+  tekst: string | null; zalaczniki: ZalacznikReklamacji[]; onPokaz: () => void;
+}) {
+  const n = zalaczniki.length;
+  const pliki = zalaczniki.every((z) => z.podglad && !z.pdf)
+    ? ile(n, "zdjęcie", "zdjęcia", "zdjęć") : ile(n, "plik", "pliki", "plików");
+  return <button type="button" onClick={onPokaz} title="Wróć do zgłoszenia"
+    className="absolute inset-x-3 top-0 z-10 flex items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-sm shadow-md hover:bg-slate-50">
+    <span className="line-clamp-2 min-w-0 flex-1 text-slate-800">
+      <b className="font-semibold text-wertis-ink">Zgłoszenie: </b>{tekst ?? "klient nie opisał sprawy"}</span>
+    {n > 0 && <span className="shrink-0 font-semibold text-slate-700">{pliki}</span>}
+    <ArrowUp size={16} aria-hidden="true" className="shrink-0 text-slate-600" />
+  </button>;
+}
+
+/** Element dymka zgłoszenia i to, czy widać go w kadrze. Bez obserwatora uznajemy, że widać. */
+function useWKadrze() {
+  const [el, ustawEl] = useState<HTMLLIElement | null>(null);
+  const [widac, setWidac] = useState(true);
+  useEffect(() => {
+    setWidac(true);
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const o = new IntersectionObserver(([w]) => setWidac(w.isIntersecting));
+    o.observe(el);
+    return () => o.disconnect();
+  }, [el]);
+  return { el, ustawEl, widac };
+}
+
 /**
  * Liczba wiadomości w nagłówku, z kropką za nią; pusty napis bez rozmowy.
  *
@@ -530,6 +568,15 @@ export function Czat({ sprawa, czat, zalaczniki, edytor, zdarzenia = [], tytul =
   /* Osobny dymek, gdy rozmowa zgłoszenia nie niesie, a jest co pokazać. */
   const osobneZgloszenie = !wiadomoscZgloszenia
     && (opis !== null || zalaczniki.length > 0 || Boolean(sprawa.powod));
+  const zgloszenie = useWKadrze();
+  const trescZgloszenia = wiadomoscZgloszenia
+    ? rozbierzFormularz(wiadomoscZgloszenia.tresc)?.opis ?? wiadomoscZgloszenia.tresc : opis;
+  const plikiZgloszenia = [...zalaczniki, ...(wiadomoscZgloszenia?.zalaczniki ?? [])];
+  /* Fokus idzie za widokiem, bo pas znika razem z klikniętym przyciskiem. */
+  const pokazZgloszenie = () => {
+    zgloszenie.el?.scrollIntoView?.({ block: "start" });
+    zgloszenie.el?.focus({ preventScroll: true });
+  };
   const kupujacy = (w: WiadomoscReklamacji | null) => w?.autorLogin ?? sprawa.login ?? "Klient";
 
   const dodatki = (w: WiadomoscReklamacji) => <Kafle reklamacjaId={sprawa.id} lista={w.zalaczniki} />;
@@ -553,10 +600,9 @@ export function Czat({ sprawa, czat, zalaczniki, edytor, zdarzenia = [], tytul =
     const kto = w.autorRola === "SELLER" && w.wyslalNazwa
       ? `${wyglad.kto} · ${w.wyslalNazwa}` : wyglad.kto ?? kupujacy(w);
     if (w.id === wiadomoscZgloszenia?.id) {
-      const formularz = rozbierzFormularz(w.tresc);
-      return <Dymek key={w.id} {...wyglad} kto={kto} kiedy={w.utworzonoAt} zgloszenie>
+      return <Dymek key={w.id} {...wyglad} kto={kto} kiedy={w.utworzonoAt} zgloszenie={zgloszenie.ustawEl}>
         <TrescZgloszenia powod={sprawa.powod} reklamacjaId={sprawa.id}
-          tekst={tresc(formularz?.opis ?? w.tresc)} zalaczniki={[...zalaczniki, ...w.zalaczniki]} />
+          tekst={tresc(trescZgloszenia ?? w.tresc)} zalaczniki={plikiZgloszenia} />
       </Dymek>;
     }
     return <Dymek key={w.id} {...wyglad} kto={kto} kiedy={w.utworzonoAt}>
@@ -580,9 +626,12 @@ export function Czat({ sprawa, czat, zalaczniki, edytor, zdarzenia = [], tytul =
         Przewija się wyłącznie rozmowa z odpowiedzią. Wszystko, co ma stać
         w miejscu, jak werdykt reklamacji,
         rysuje ekran poza tym komponentem. */}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+    {!zgloszenie.widac && <PasZgloszenia tekst={trescZgloszenia} zalaczniki={plikiZgloszenia} onPokaz={pokazZgloszenie} />}
     <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 pb-5 pt-1">
       {(osobneZgloszenie || wpisy.length > 0) && <ol aria-label="Wiadomości" className="flex flex-col gap-3.5">
-        {osobneZgloszenie && <Dymek {...WYGLAD.BUYER} kto={kupujacy(null)} kiedy={sprawa.zgloszonoAt ?? null} zgloszenie>
+        {osobneZgloszenie && <Dymek {...WYGLAD.BUYER} kto={kupujacy(null)} kiedy={sprawa.zgloszonoAt ?? null}
+          zgloszenie={zgloszenie.ustawEl}>
           <TrescZgloszenia powod={sprawa.powod} reklamacjaId={sprawa.id} zalaczniki={zalaczniki}
             tekst={opis !== null ? tresc(opis)
               : <p className="text-tresc text-slate-700">Klient nie opisał sprawy własnymi słowami.</p>} />
@@ -598,6 +647,6 @@ export function Czat({ sprawa, czat, zalaczniki, edytor, zdarzenia = [], tytul =
           nieodwracalne ma stać w jednym miejscu. */}
       {edytor}
       <div ref={koniec} aria-hidden="true" />
-    </div>
+    </div></div>
   </div></Galeria>;
 }

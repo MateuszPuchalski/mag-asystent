@@ -11,7 +11,7 @@ import { tytulStatusu } from "./etap";
    a obok stoi jedyna czynność głowicy: wzięcie sprawy. Drugi mówi, w jakim
    jest stanie i CZYJA: login do skopiowania, profil i inne sprawy klienta.
    Stan stoi w drugim rzędzie, bo w pierwszym spychał przyciski do trzeciego
-   na ekranie laptopa.
+   na ekranie laptopa. Z tego samego powodu numer jest tam mniejszy.
 
    NUMER JEST DRZWIAMI DO ALLEGRO. Agent porównuje sprawę z Centrum Sprzedaży
    po numerze, więc numer sam otwiera ją w nowej karcie. Osobny przycisk obok
@@ -109,7 +109,7 @@ export function Glowica({
 
   return <div className="flex flex-col gap-2.5 px-5 py-4">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <h2 className="min-w-0 text-tytul font-bold text-slate-900">
+      <h2 className="min-w-0 text-naglowek font-bold text-slate-900 2xl:text-tytul">
         {r.link
           ? <a href={r.link} target="_blank" rel="noopener noreferrer" title="Otwórz tę reklamację w Allegro"
               className="inline-flex flex-wrap items-center gap-1.5 text-slate-900 hover:underline">

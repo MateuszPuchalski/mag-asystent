@@ -1030,7 +1030,7 @@ describe("Werdykt z ekranu", () => {
 
   it("uznanie niesie TOWAR tym samym żądaniem, z ostatnią NIE naszą wiadomością", async () => {
     pokaz("/obsluga/reklamacje/1");
-    await uznaj(/Towar do odesłania/);
+    await uznaj(/Do odesłania/);
     expect(bezOdswiezenia()).toEqual([`werdykt:${JSON.stringify({
       id: 1, werdykt: "ACCEPTED_REFUND", wiadomosc: "Zwracamy.", kwotaGrosze: null, wersja: 1,
       towar: {
@@ -1046,7 +1046,7 @@ describe("Werdykt z ekranu", () => {
       const pierwszy = pokaz("/obsluga/reklamacje/1");
       scena.wynikWerdyktu = WYNIK;
       scena.poWerdykcie = () => Object.assign(REKLAMACJE[0], uznana());
-      await uznaj(/Towar zostaje u klienta/);
+      await uznaj(/Zostaje u klienta/);
       await userEvent.click(screen.getByRole("button", { name: "Następna sprawa" }));
       expect(screen.queryByRole("region", { name: /^Reklamacja 111/ })).not.toBeInTheDocument();
       pierwszy.unmount();
@@ -1060,7 +1060,7 @@ describe("Werdykt z ekranu", () => {
     await zSprawa({}, async () => {
       scena.wynikWerdyktu = { ...WYNIK, towar: { blad: "Allegro nie przyjęło wiadomości o towarze" } };
       scena.poWerdykcie = () => Object.assign(REKLAMACJE[0], uznana());
-      await uznaj(/Towar zostaje u klienta/);
+      await uznaj(/Zostaje u klienta/);
       expect(screen.getByText(/Allegro nie przyjęło wiadomości o towarze/)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Uznaj…/ })).not.toBeInTheDocument();
       /* Kroku „Towar do odesłania?” po werdykcie nie ma — decyzja właściciela. */
@@ -1073,7 +1073,7 @@ describe("Werdykt z ekranu", () => {
     await zSprawa({}, async () => {
       scena.wynikWerdyktu = { ...WYNIK, towar: { status: "send_uncertain" } };
       scena.poWerdykcie = () => Object.assign(REKLAMACJE[0], uznana({ zwrotTowaru: "wymagany" }));
-      await uznaj(/Towar do odesłania/);
+      await uznaj(/Do odesłania/);
       expect(screen.getByText(/mogło nie dojść do kupującego.*Centrum Sprzedaży/)).toBeInTheDocument();
       expect(screen.queryByText(/zsynchronizuj/)).not.toBeInTheDocument();
     });
@@ -1085,7 +1085,7 @@ describe("Werdykt z ekranu", () => {
       scena.wynikWerdyktu = { ...WYNIK, status: "send_uncertain",
         towar: { pominiety: "Werdykt mógł nie dojść do Allegro, więc stanowiska o towarze nie wysłaliśmy" } };
       scena.poWerdykcie = () => Object.assign(REKLAMACJE[0], uznana({ werdyktStatus: "send_uncertain" }));
-      await uznaj(/Towar do odesłania/);
+      await uznaj(/Do odesłania/);
       expect(screen.getByText(/stanowiska o towarze nie wysłaliśmy/)).toBeInTheDocument();
       scena.mutacje = [];
       await userEvent.click(screen.getByRole("button", { name: "Sprawdź w Allegro teraz" }));
@@ -1101,7 +1101,7 @@ describe("Werdykt z ekranu", () => {
         nowaWiadomosc: { id: 7, tresc: "A co z paczką?", at: null, rola: "BUYER" },
       } } };
       scena.poWerdykcie = () => Object.assign(REKLAMACJE[0], uznana());
-      await uznaj(/Towar zostaje u klienta/);
+      await uznaj(/Zostaje u klienta/);
       const dialog = screen.getByRole("dialog", { name: "Wysyłka zatrzymana" });
       expect(within(dialog).getByText(/klient dopisał wiadomość/)).toBeInTheDocument();
       await userEvent.click(within(dialog).getByRole("checkbox"));

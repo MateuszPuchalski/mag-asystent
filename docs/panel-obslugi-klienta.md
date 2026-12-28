@@ -5401,6 +5401,24 @@ pokazały, że życzenie klienta odjeżdża z rozmową, a wysyłka stoi pod kraw
   w kolumnie laptopa.
 - **Pusta paczka i pusta notatka to jeden wiersz** z przyciskiem.
 
+### 25b.17. Werdykt na jednym ekranie (@wydanie)
+
+Druga runda na zlecenie właściciela: „rebuild if needed". Zrzuty dłuższych
+spraw pokazały cztery miejsca, w których ekran nadal przeszkadzał.
+
+- **Werdykt z życzenia klienta stoi gotowy w jednym wierszu.** To samo dotyczy
+  propozycji automatu i ponowienia. Listę rodzajów otwiera „Zmień”.
+- **Najpierw dwie decyzje, potem dwa teksty.** Pytanie „Co z towarem?” stoi
+  zaraz pod werdyktem jako dwa przyciski obok siebie. Domyślnego wyboru dalej
+  nie ma, a zgoda przed wysłaniem zostaje bez zmian.
+- **Zgłoszenie wraca, gdy zniknie z kadru.** Nad rozmową staje wtedy pas ze
+  zdaniem klienta i liczbą zdjęć. Kliknięcie prowadzi do dymka. To nie jest
+  przypięta karta z §25b.12, bo pasa nie ma, gdy dymek widać.
+- **Termin ma tylko sprawa do decyzji.** Rozstrzygnięte i Bez ruchu nie stoją
+  już w grupie „Po terminie”. Spóźniony wiersz mówi „1 dzień po”, a nie „1 dzień”.
+- **Droga sprawy mieści się na oknie 1440 px także po terminie** i po werdykcie
+  z Centrum Sprzedaży.
+
 ## 25c. Dyskusje
 
 Panel nie prowadzi dyskusji (`type: "DISPUTE"`). Allegro zakłada nowe sprawy

@@ -46,6 +46,8 @@ const napisz = async (tekst: string) => {
   await userEvent.clear(poleWiadomosci());
   await userEvent.type(poleWiadomosci(), tekst);
 };
+/** Werdykt z życzenia stoi gotowy w jednym wierszu, więc listę otwiera „Zmień”. */
+const otworzListe = () => userEvent.click(przycisk("Zmień rodzaj werdyktu"));
 const zgoda = () => screen.getByRole("checkbox", { name: /Allegro dostanie/ });
 const wyslij = () => przycisk(/wyślij do Allegro/i);
 
@@ -84,6 +86,7 @@ describe("Formularz: wybrana gałąź werdyktu", () => {
   it("„Uznaję” ma cztery wartości, „Odrzucam, bo” siedem — razem komplet Allegro, po jednej gałęzi", async () => {
     pokaz();
     await userEvent.click(przycisk("Uznaj…"));
+    await otworzListe();
     const uznaje = screen.getByRole("group", { name: "Uznaję" });
     expect(within(uznaje).getAllByRole("radio")).toHaveLength(4);
     expect(screen.queryByRole("group", { name: "Odrzucam, bo" })).not.toBeInTheDocument();
@@ -99,6 +102,11 @@ describe("Formularz: wybrana gałąź werdyktu", () => {
   it("uznanie startuje na życzeniu klienta, odmowa bez wyboru — powodu nie zgadujemy", async () => {
     pokaz({ oczekiwanie: "EXCHANGE" });
     await userEvent.click(przycisk("Uznaj…"));
+    /* Gotowy werdykt to jeden wiersz, a fokus czeka na pytaniu, które zostało. */
+    expect(screen.getByText("Wymiana na nowy")).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Naprawa" })).not.toBeInTheDocument();
+    expect(radio("Do odesłania")).toHaveFocus();
+    await otworzListe();
     expect(radio("Wymiana na nowy")).toBeChecked();
     expect(radio("Wymiana na nowy")).toHaveFocus();
     await userEvent.click(przycisk("Anuluj"));
@@ -113,6 +121,7 @@ describe("Formularz: wybrana gałąź werdyktu", () => {
     pokaz({ oczekiwanie: "REFUND", cenaParagonuGrosze: 8950, ilosc: 2 });
     await userEvent.click(przycisk("Uznaj…"));
     expect(screen.queryByLabelText("Kwota zwrotu")).not.toBeInTheDocument();
+    await otworzListe();
     await userEvent.click(radio("Częściowy zwrot pieniędzy"));
     expect(screen.getByLabelText("Kwota zwrotu")).toBeInTheDocument();
     expect(screen.getByText(/zapłacił 179,00/)).toBeInTheDocument();
@@ -121,7 +130,8 @@ describe("Formularz: wybrana gałąź werdyktu", () => {
   it("przycisk martwy bez wiadomości, kwoty, towaru i zgody; ładunek idzie w groszach", async () => {
     const { onWerdykt } = pokaz();
     await userEvent.click(przycisk("Uznaj…"));
-    expect(radio("Częściowy zwrot pieniędzy")).toBeChecked();
+    expect(screen.getByText("Częściowy zwrot pieniędzy")).toBeInTheDocument();
+    expect(screen.getByLabelText("Kwota zwrotu")).toHaveFocus();
     expect(screen.getByRole("button", { name: /Wpisz 50,00.*prosi klient/ })).toBeInTheDocument();
     expect(wyslij()).toBeDisabled();
     await napisz("Zwracamy 40 zł.");
@@ -129,7 +139,7 @@ describe("Formularz: wybrana gałąź werdyktu", () => {
     await userEvent.click(zgoda());
     /* Bez wyboru towaru przycisk stoi martwy nawet przy zgodzie. */
     expect(wyslij()).toBeDisabled();
-    await userEvent.click(radio(/Towar zostaje u klienta/));
+    await userEvent.click(radio(/Zostaje u klienta/));
     /* Wybór towaru zdjął zgodę — ona dotyczy obu decyzji naraz. */
     expect(zgoda()).not.toBeChecked();
     await userEvent.click(zgoda());
@@ -149,12 +159,12 @@ describe("Formularz: wybrana gałąź werdyktu", () => {
     const { onWerdykt } = pokaz();
     await userEvent.click(przycisk("Odrzuć…"));
     await userEvent.click(radio("Wada nieistotna"));
-    expect(screen.queryByRole("radio", { name: /Towar do odesłania/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Do odesłania/ })).not.toBeInTheDocument();
     await napisz("Wada nieistotna.");
     await userEvent.click(zgoda());
     expect(wyslij()).toHaveTextContent("Odrzuć i wyślij do Allegro");
     expect(wyslij().className).toContain("bg-ranga-zle");
-    expect(screen.getByText("Werdyktu nie da się cofnąć w Allegro.")).toBeInTheDocument();
+    expect(screen.getByText("Werdyktu nie cofniesz.")).toBeInTheDocument();
     await userEvent.click(wyslij());
     expect(onWerdykt).toHaveBeenCalledWith({
       werdykt: "REJECTED_MINOR_DEFECT", wiadomosc: "Wada nieistotna.", kwotaGrosze: null });
@@ -191,8 +201,9 @@ describe("Formularz: wybrana gałąź werdyktu", () => {
 describe("Zgoda nazywa werdykt i traci ważność razem z nim", () => {
   const doZgody = async () => {
     await userEvent.click(przycisk("Uznaj…"));
+    await otworzListe();
     await userEvent.click(radio("Naprawa"));
-    await userEvent.click(radio(/Towar do odesłania/));
+    await userEvent.click(radio(/Do odesłania/));
     await napisz("Naprawimy.");
     await userEvent.click(zgoda());
   };
@@ -201,6 +212,7 @@ describe("Zgoda nazywa werdykt i traci ważność razem z nim", () => {
     pokaz();
     await userEvent.click(przycisk("Uznaj…"));
     expect(zgoda()).toHaveAccessibleName(/Uznana — częściowy zwrot pieniędzy/);
+    await otworzListe();
     await userEvent.click(radio("Naprawa"));
     expect(zgoda()).toHaveAccessibleName(/Uznana — naprawa/);
     expect(zgoda()).not.toHaveAccessibleName(/częściowy/);
@@ -236,7 +248,7 @@ describe("Zgoda nazywa werdykt i traci ważność razem z nim", () => {
     await userEvent.click(przycisk("Uznaj…"));
     await napisz("Oddajemy część.");
     await userEvent.type(screen.getByLabelText("Kwota zwrotu"), "40,00");
-    await userEvent.click(radio(/Towar zostaje u klienta/));
+    await userEvent.click(radio(/Zostaje u klienta/));
     await userEvent.click(zgoda());
     expect(wyslij()).toBeEnabled();
     await userEvent.type(screen.getByLabelText("Kwota zwrotu"), "0");
@@ -263,19 +275,23 @@ describe("Towar wybiera się przy uznaniu", () => {
   it("dwa wybory, żaden zaznaczony — i nie ma ich przy odmowie", async () => {
     pokaz();
     await userEvent.click(przycisk("Uznaj…"));
-    expect(radio(/Towar do odesłania/)).not.toBeChecked();
-    expect(radio(/Towar zostaje u klienta/)).not.toBeChecked();
+    expect(radio(/Do odesłania/)).not.toBeChecked();
+    expect(radio(/Zostaje u klienta/)).not.toBeChecked();
+    await napisz("Zwracamy.");
+    await userEvent.type(screen.getByLabelText("Kwota zwrotu"), "40,00");
+    expect(screen.getByText("Wybierz, co z towarem.")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Wiadomość o towarze/)).not.toBeInTheDocument();
     await userEvent.click(przycisk("Zmień na odrzucenie"));
     await userEvent.click(radio("Inny powód"));
-    expect(screen.queryByRole("radio", { name: /Towar do odesłania/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Do odesłania/ })).not.toBeInTheDocument();
   });
 
   it("wybór daje zdanie startowe do poprawki, a podsumowanie nazywa OBA wybory", async () => {
     const { onWerdykt } = pokaz();
     await userEvent.click(przycisk("Uznaj…"));
+    await otworzListe();
     await userEvent.click(radio("Naprawa"));
-    await userEvent.click(radio(/Towar do odesłania/));
+    await userEvent.click(radio(/Do odesłania/));
     const pole = screen.getByLabelText(/Wiadomość o towarze/);
     expect((pole as HTMLTextAreaElement).value).toMatch(/odesłanie reklamowanego towaru/);
     await userEvent.clear(pole);
@@ -293,14 +309,15 @@ describe("Towar wybiera się przy uznaniu", () => {
   it("klik w wybór, który już jest zaznaczony, nie kasuje poprawionej wiadomości ani zgody", async () => {
     pokaz();
     await userEvent.click(przycisk("Uznaj…"));
+    await otworzListe();
     await userEvent.click(radio("Naprawa"));
-    await userEvent.click(radio(/Towar do odesłania/));
+    await userEvent.click(radio(/Do odesłania/));
     const pole = screen.getByLabelText(/Wiadomość o towarze/);
     await userEvent.clear(pole);
     await userEvent.type(pole, "Odeślij na Ogrodową 1.");
     await napisz("Naprawimy.");
     await userEvent.click(zgoda());
-    await userEvent.click(radio(/Towar do odesłania/));
+    await userEvent.click(radio(/Do odesłania/));
     expect(pole).toHaveValue("Odeślij na Ogrodową 1.");
     expect(zgoda()).toBeChecked();
   });
@@ -308,8 +325,9 @@ describe("Towar wybiera się przy uznaniu", () => {
   it("pusta wiadomość o towarze trzyma przycisk martwy", async () => {
     pokaz();
     await userEvent.click(przycisk("Uznaj…"));
+    await otworzListe();
     await userEvent.click(radio("Naprawa"));
-    await userEvent.click(radio(/Towar zostaje u klienta/));
+    await userEvent.click(radio(/Zostaje u klienta/));
     await userEvent.clear(screen.getByLabelText(/Wiadomość o towarze/));
     await napisz("Naprawimy.");
     await userEvent.click(zgoda());
@@ -319,7 +337,7 @@ describe("Towar wybiera się przy uznaniu", () => {
   it("rozmowa zamknięta przez Allegro: zamiast wyboru zdanie, a werdykt idzie bez towaru", async () => {
     const { onWerdykt } = pokaz({ czatAktywny: false, oczekiwanie: "REPAIR" });
     await userEvent.click(przycisk("Uznaj…"));
-    expect(screen.queryByRole("radio", { name: /Towar do odesłania/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Do odesłania/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Allegro zamknęło rozmowę/)).toBeInTheDocument();
     await napisz("Naprawimy, proszę odesłać.");
     await userEvent.click(zgoda());
@@ -331,7 +349,7 @@ describe("Towar wybiera się przy uznaniu", () => {
   it("gdy los towaru ZAPADŁ w Centrum Sprzedaży, formularz o niego nie pyta", async () => {
     pokaz({ zwrotWymagany: true, oczekiwanie: "REPAIR" });
     await userEvent.click(przycisk("Uznaj…"));
-    expect(screen.queryByRole("radio", { name: /Towar do odesłania/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Do odesłania/ })).not.toBeInTheDocument();
   });
 });
 
@@ -377,7 +395,8 @@ describe("Po werdykcie (makieta „Stany”)", () => {
     expect(screen.getByText("Werdykt nie przeszedł")).toBeInTheDocument();
     expect(screen.getByText(/Allegro odpowiedziało 400/)).toBeInTheDocument();
     await userEvent.click(przycisk("Spróbuj jeszcze raz"));
-    expect(radio("Wada nieistotna")).toBeChecked();
+    expect(screen.getByText("Wada nieistotna")).toBeInTheDocument();
+    expect(zgoda()).toHaveAccessibleName(/Odrzucona — wada nieistotna/);
     expect(screen.getByLabelText("Wiadomość do klienta (wymagana)")).toHaveValue("Wada nieistotna.");
     await userEvent.click(zgoda());
     await userEvent.click(wyslij());
@@ -427,7 +446,7 @@ describe("Po terminie decyzji", () => {
     expect(within(karta).getByText(/Bez odpowiedzi w 14 dni/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Odrzuć/ })).not.toBeInTheDocument();
     await userEvent.click(przycisk("Uznaj — zwrot pieniędzy"));
-    expect(radio("Zwrot pieniędzy")).toBeChecked();
+    expect(zgoda()).toHaveAccessibleName(/Uznana — zwrot pieniędzy/);
   });
 
   it("gwarancja: termin minął, ale skutku rękojmi nie obiecujemy — zostają oba przyciski", () => {
@@ -471,6 +490,7 @@ describe("Gotowa wiadomość uznania", () => {
     await userEvent.click(przycisk(/Wpisz 50,00/));
     expect(poleWiadomosci()).toHaveValue(
       "Dzień dobry, uznajemy reklamację 123/2026. Zwrócimy część zapłaconej kwoty: 50,00 zł.");
+    await otworzListe();
     await userEvent.click(radio("Wymiana na nowy"));
     expect(poleWiadomosci()).toHaveValue("Dzień dobry, uznajemy reklamację 123/2026. Wymienimy towar na nowy.");
   });
@@ -479,6 +499,7 @@ describe("Gotowa wiadomość uznania", () => {
     pokaz();
     await userEvent.click(przycisk("Uznaj…"));
     await napisz("Moje słowa.");
+    await otworzListe();
     await userEvent.click(radio("Naprawa"));
     expect(poleWiadomosci()).toHaveValue("Moje słowa.");
   });
@@ -508,7 +529,8 @@ describe("propozycja automatu", () => {
     const { onWerdykt } = pokaz({}, { automat });
     expect(screen.getByText(/Automat uznałby: częściowy zwrot pieniędzy/)).toBeInTheDocument();
     await userEvent.click(przycisk("Uznaj — częściowy zwrot…"));
-    expect(radio("Częściowy zwrot pieniędzy")).toBeChecked();
+    expect(zgoda()).toHaveAccessibleName(/Uznana — częściowy zwrot pieniędzy/);
+    expect(zgoda()).not.toBeChecked();
     expect(screen.getByDisplayValue("50,00")).toBeInTheDocument();
     expect(onWerdykt).not.toHaveBeenCalled();
   });

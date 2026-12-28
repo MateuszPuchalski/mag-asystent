@@ -26,8 +26,9 @@ import { mojaSprawa } from "../sprawy/Moje";
    bez obrazu, żeby wiersze nie skakały pod kursorem.
 
    PO TERMINIE NIESIE NAGŁÓWEK GRUPY. Sprawy po terminie decyzji stoją
-   pierwsze, pod jednym nagłówkiem z ich liczbą, a wiersz mówi już tylko
-   „ile dni”. Osobnego filtra „po terminie” nie ma, bo grupa już je zbiera. Kolejność
+   pierwsze, pod jednym nagłówkiem z ich liczbą.
+   TERMIN MA TYLKO SPRAWA, KTÓRA CZEKA NA DECYZJĘ. Przy rozstrzygniętej zegar
+   nic nie mierzy, a czerwone „7 dni” wołałoby do pracy, której nie ma. Osobnego filtra „po terminie” nie ma, bo grupa już je zbiera. Kolejność
    grup liczy `wGrupach`, a ekran chodzi strzałkami po tej samej tablicy.   */
 
 export const KUBELKI: Array<{ id: KubelekReklamacji; etykieta: string; pytanie: string }> = [
@@ -96,9 +97,13 @@ export function kwotaWiersza(r: Reklamacja): number | null {
   return r.kwotaGrosze !== undefined ? r.kwotaGrosze : r.oczekiwanaKwotaGrosze;
 }
 
+/** Czy termin decyzji jeszcze o czymś mówi: po werdykcie i bez ruchu już nie. */
+const czekaNaDecyzje = (r: Reklamacja) => r.kubelek === "decyzja";
+const poTerminie = (r: Reklamacja) => czekaNaDecyzje(r) && r.poTerminie;
+
 /** Kolejność listy: najpierw sprawy po terminie decyzji, potem reszta, każda grupa w swoim porządku. */
 export function wGrupach(lista: Reklamacja[]): Reklamacja[] {
-  return [...lista.filter((r) => r.poTerminie), ...lista.filter((r) => !r.poTerminie)];
+  return [...lista.filter(poTerminie), ...lista.filter((r) => !poTerminie(r))];
 }
 
 /** Inicjały prowadzącego — „A. Lewandowska” daje „AL”. */
@@ -114,11 +119,12 @@ export function inicjaly(imie: string): string {
  * każdej sprawy, a puste miejsce w kolumnie pilności czytałoby się jako „zdąży
  * się” — czyli odwrotnie, niż trzeba.
  *
- * W GRUPIE PO TERMINIE wystarczy „ile”: słowo „po” stoi już w nagłówku grupy.
+ * „PO” STOI NA WIERSZU, nie tylko w nagłówku grupy. Nagłówek odjeżdża przy
+ * przewijaniu, a „1 dzień” znaczyłoby wtedy raz „minął”, a raz „został”.
  * Barwa idzie za pilnością: czerwień od dnia terminu, bursztyn przy trzech
  * dniach, bo tyle trwa zebranie dowodów od klienta.
  */
-function Termin({ dni, wGrupie }: { dni: number | null; wGrupie: boolean }) {
+function Termin({ dni }: { dni: number | null }) {
   const pigulka = "shrink-0 rounded-full px-2 text-xs font-bold leading-5 tabular-nums";
   if (dni === null) {
     return <span className={`${pigulka} bg-slate-100 text-ranga-nic`}
@@ -127,7 +133,7 @@ function Termin({ dni, wGrupie }: { dni: number | null; wGrupie: boolean }) {
   const ton = dni <= 0 ? "bg-red-50 text-ranga-zle"
     : dni <= 3 ? "bg-orange-50 text-ranga-uwaga" : "bg-slate-100 text-ranga-nic";
   const ileDni = dniSlowo(Math.abs(dni));
-  const tekst = dni < 0 ? (wGrupie ? ileDni : `${ileDni} po`) : dni === 0 ? "dziś" : ileDni;
+  const tekst = dni < 0 ? `${ileDni} po` : dni === 0 ? "dziś" : ileDni;
   return <span className={`${pigulka} ${ton}`}
     title={`Termin decyzji: ${dni < 0 ? "przekroczony" : "za " + dniSlowo(dni)}`}>{tekst}</span>;
 }
@@ -210,7 +216,7 @@ export function Kolejka({ reklamacje, wybrana, zKubelkiem = false, onWybierz, mo
             <span className="ml-auto flex shrink-0 items-center gap-2">
               {zKubelkiem && <span className="text-podpis font-semibold text-slate-600">
                 {KUBELKI.find((k) => k.id === r.kubelek)?.etykieta}</span>}
-              <Termin dni={r.dniDoTerminu} wGrupie={r.poTerminie} />
+              {czekaNaDecyzje(r) && <Termin dni={r.dniDoTerminu} />}
             </span>
           </span>
           {/* Nazwa w DWÓCH liniach: nazwy części bywają długie, a koniec
@@ -243,8 +249,8 @@ export function Kolejka({ reklamacje, wybrana, zKubelkiem = false, onWybierz, mo
     </li>;
   };
 
-  const po = reklamacje.filter((r) => r.poTerminie);
-  const reszta = reklamacje.filter((r) => !r.poTerminie);
+  const po = reklamacje.filter(poTerminie);
+  const reszta = reklamacje.filter((r) => !poTerminie(r));
   /* Dwie listy pod dwoma nagłówkami, nie nagłówek wciśnięty w jedną: lista
      niesie wyłącznie swoje pozycje, a czytnik ogłasza grupę i jej liczbę. */
   return <div>
