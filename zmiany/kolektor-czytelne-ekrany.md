@@ -3,9 +3,9 @@ rodzaj: minor
 tytul: czytelne liczby, adresy i przyciski na ekranach kolektora
 ---
 
-**Duża liczba nie ucina się na karcie towaru.** Podpis stoi teraz nad liczbą,
-a rezerwacja i stan łączny mają własny wiersz. Przesunięcie z przyjęć (MGP)
-dostało pełny przycisk.
+**Karta towaru ma więcej miejsca na liczby.** Podpis stoi teraz nad dużą
+liczbą, a rezerwacja i stan łączny mają własny wiersz. Przesunięcie z przyjęć
+(MGP) dostało pełny przycisk zamiast drobnego napisu.
 
 **Kosz i karton rozkłada się jak dostawę.** Adres stoi na ciemnym kaflu
 z przyciskiem WPISZ. Ilość jest większa i nigdy się nie łamie.

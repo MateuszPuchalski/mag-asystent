@@ -125,9 +125,8 @@ fun ProductHero(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            /* Podpis NAD liczbą, nie obok: pastylka adresu zostawia tej kolumnie
-               około 130 dp, a liczba czterocyfrowa z podpisem w jednym rzędzie
-               łamała go na pojedyncze litery. */
+            /* Podpis NAD liczbą, nie obok: „+ DODAJ ADRES" zostawia tej kolumnie
+               około 130 dp i podpis obok liczby czterocyfrowej się łamał. */
             Column(Modifier.weight(1f)) {
                 Text("DOSTĘPNE", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = InkSoft)
                 Row(verticalAlignment = Alignment.Bottom) {
