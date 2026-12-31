@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.kosze
 
+import pl.wertis.kolektor.ui.components.KafelAdresu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -377,9 +378,9 @@ fun KoszScreen(graph: AppGraph) {
                 if (pominietych > 0) append(" · POMINIĘTE $pominietych")
                 if (komplet) append(" · KOMPLET")
             },
-            fontSize = 11.sp,
+            fontFamily = BarlowCond,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
             color = if (komplet) Success else InkSoft,
         )
 
@@ -609,7 +610,15 @@ private fun PozycjaRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!zwiniety) {
-                    Text(p.nazwa, fontSize = 12.sp, color = InkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    /* Wskazana pozycja ma dwa wiersze nazwy: rozmiar towaru stoi
+                       zwykle na jej końcu, a to on odróżnia kartoteki. */
+                    Text(
+                        p.nazwa,
+                        fontSize = 13.sp,
+                        color = InkMute,
+                        maxLines = if (wskazana) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 /* „Na później" mówi, DLACZEGO ta pozycja stoi na końcu listy.
                    Bez tego zdania wyglądałaby na przeoczoną. */
@@ -670,7 +679,7 @@ private fun PozycjaRow(
                     fontFamily = if (wyjatkowaIlosc) BarlowCond else null,
                     fontSize = when {
                         zwiniety -> 12.sp
-                        wyjatkowaIlosc -> 18.sp
+                        wyjatkowaIlosc -> if (wskazana) 24.sp else 18.sp
                         else -> 14.sp
                     },
                     fontWeight = if (wyjatkowaIlosc) FontWeight.ExtraBold else FontWeight.Bold,
@@ -679,6 +688,9 @@ private fun PozycjaRow(
                         wyjatkowaIlosc -> AmberInk
                         else -> Ink
                     },
+                    // liczba nie łamie się po cyfrze: 200 czytałoby się jako 20
+                    maxLines = 1,
+                    softWrap = false,
                     /* Wiersz zwinięty pastylki nie dostaje: praca jest zrobiona,
                        a pasek ma zostać paskiem. Liczba zostaje na nim widoczna,
                        bo to po niej sprawdza się kompletność kosza. */
@@ -694,7 +706,7 @@ private fun PozycjaRow(
                 )
                 /* Adres, pod który towar MA trafić — a po odłożeniu ten faktyczny.
                    Wskazana pozycja pastylki NIE dostaje: ten sam adres stoi
-                   oczko niżej w 28 sp i dwa razy tego samego nie czyta się lepiej.
+                   oczko niżej w 32 sp i dwa razy tego samego nie czyta się lepiej.
                    Ta sama reguła co przy rozwiniętym wierszu dostawy. */
                 if (!wskazana) {
                     LokPastylka(p.lokFaktyczna ?: p.lokOczekiwana, przygaszona = zwiniety)
@@ -740,7 +752,7 @@ private fun PanelPozycji(
     val done = p.status == "done"
     val pominieta = p.status == "skipped"
     /* Pole wpisywania adresu OTWIERANE NA ŻĄDANIE (0.126.0). Adres stoi
-       oczko wyżej w 28 sp, więc pole pokazywało go DRUGI raz i kosztowało
+       oczko wyżej w 32 sp, więc pole pokazywało go DRUGI raz i kosztowało
        56 dp z panelu, który zajmował 81 % listy. Skan regału jest tu drogą
        podstawową; klawiatura wchodzi przy zniszczonej etykiecie.
 
@@ -761,47 +773,32 @@ private fun PanelPozycji(
            czyli tyle co dwa przyciski. Panel dalej oddycha, tylko ciaśniej. */
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
+        /* Zdanie tylko przy pozycji ZROBIONEJ: przy czekającej mówi to samo
+           kafel adresu pod spodem. */
+        if (done || pominieta) Text(
             when {
                 /* Zamknięte przez biuro mówi to wprost: odłożenie dalej działa
                    (towar mógł się znaleźć), ale sprawa nie wisi. */
                 pominieta && p.zalatwioneAt != null -> "POMINIĘTA · BIURO ZAMKNĘŁO SPRAWĘ"
                 pominieta -> "POMINIĘTA — ODŁOŻENIE COFNIE POMINIĘCIE"
-                done -> "ODŁOŻONA — MOŻESZ POPRAWIĆ ADRES ALBO COFNĄĆ"
-                else -> "ODŁÓŻ NA"
+                else -> "ODŁOŻONA — MOŻESZ POPRAWIĆ ADRES ALBO COFNĄĆ"
             },
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
             color = InkSoft,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                p.lokOczekiwana ?: "BEZ ADRESU",
-                fontFamily = BarlowCond,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 28.sp,
-                color = if (p.lokOczekiwana == null) AmberInk else Ink,
+        /* Wejście do klawiatury stoi PRZY adresie, który ma zastąpić, i znika,
+           gdy pole i tak jest otwarte. */
+        KafelAdresu(p.lokOczekiwana?.takeIf { it.isNotBlank() }, onWpisz = if (pokazPole) null else ({ recznie = true }))
+        if (pokazPole) {
+            WertisTextField(
+                value = adres,
+                onValueChange = onAdres,
+                placeholder = "np. A01-02-03",
+                leadingIcon = WIcons.Scan,
+                onDone = onOdloz,
             )
-            /* Wejście do klawiatury stoi PRZY adresie, który ma zastąpić —
-               tam pada pytanie „a jeśli etykieta jest zdarta". Znika, gdy pole
-               i tak jest otwarte, żeby nie zapraszać drugi raz do tego samego. */
-            if (!pokazPole) {
-                Text(
-                    "wpisz ręcznie",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = InkSoft,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { recznie = true }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                )
-            }
         }
         /* POZOSTAŁE PÓŁKI TEGO TOWARU (0.118.0). Kartoteka trzyma kilka adresów,
            a kolektor pokazywał tu wyłącznie pierwszy — pickingowy. Przy zwrocie
@@ -819,7 +816,7 @@ private fun PanelPozycji(
         if (innePolki.isNotEmpty()) {
             Text(
                 "LEŻY TAKŻE NA — DOTKNIJ, ABY WPISAĆ",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
                 color = InkSoft,
@@ -857,18 +854,9 @@ private fun PanelPozycji(
         p.zlotaStrefa?.let { z ->
             Text(
                 "Strefa złota: ${z.zbiorekNaDzien} zbiórek dziennie · poziomy ${z.poziomy}",
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 color = AmberInk,
                 fontWeight = FontWeight.SemiBold,
-            )
-        }
-        if (pokazPole) {
-            WertisTextField(
-                value = adres,
-                onValueChange = onAdres,
-                placeholder = "np. A01-02-03",
-                leadingIcon = WIcons.Scan,
-                onDone = onOdloz,
             )
         }
         PrimaryButton(
@@ -931,7 +919,7 @@ private fun KafelStanu(s: StanMagazynu) {
         )
         Text(
             s.kod,
-            fontSize = 10.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.6.sp,
             color = if (zwroty) AmberInk else InkSoft,

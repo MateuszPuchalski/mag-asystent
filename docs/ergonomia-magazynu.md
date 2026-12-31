@@ -226,14 +226,11 @@ linii albo tuż nad łańcuchem. Bez powodu bramka jest czerwona.
 Zwolnienie ma być trudniejsze od poprawki, ale możliwe. Punkt 4 sam dopuszcza
 ruch bardziej świadomy przy czynności rzadkiej albo groźnej.
 
-Dziś zwolnienia są trzy. Krzyżyk usuwający pozycję z kartonu jest mniejszy
+Dziś zwolnienia są dwa. Krzyżyk usuwający pozycję z kartonu jest mniejszy
 celowo, bo kasuje pracę i stoi tuż przy poprawianiu ilości.
 
 Krzyżyk zwijający wiersz dostawy jest drogą drugą, a nie jedyną. Ten sam skutek
 daje powtórny tap w cały pasek.
-
-Wejście w przesunięcie z MGP zostaje na 40 dp, bo pełne 48 rozpycha nagłówek
-karty towaru. Było tam kiedyś 15 dp, więc 40 dp to i tak jest naprawa.
 
 ## Zasada rozstrzygająca
 

@@ -63,14 +63,14 @@ fun CollapsibleSection(
         ) {
             Text(
                 label.uppercase(),
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
                 color = InkSoft,
             )
             Text(
                 summary,
-                fontSize = 11.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = InkMute,
                 textAlign = TextAlign.End,

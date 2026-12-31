@@ -96,6 +96,7 @@ import pl.wertis.kolektor.core.text.formatQty
 import pl.wertis.kolektor.core.text.iloscZJednostka
 import pl.wertis.kolektor.core.text.iloscZWpisu
 import pl.wertis.kolektor.core.text.jednostka
+import pl.wertis.kolektor.core.text.odmiana
 import pl.wertis.kolektor.net.apiCall
 import pl.wertis.kolektor.scan.ScanHandlerEffect
 import pl.wertis.kolektor.ui.przesuniecie.PrzesuniecieSheet
@@ -108,6 +109,7 @@ import pl.wertis.kolektor.core.net.TowarDoPomiaru
 import pl.wertis.kolektor.core.wymiary.pomiarPrzedOdlozeniem
 import pl.wertis.kolektor.core.wymiary.pomiarWymuszony
 import pl.wertis.kolektor.core.wymiary.wymaganePola
+import pl.wertis.kolektor.ui.components.KafelAdresu
 import pl.wertis.kolektor.ui.components.LoadingRow
 import pl.wertis.kolektor.ui.components.LokPastylka
 import pl.wertis.kolektor.ui.components.MinTap
@@ -847,12 +849,12 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                                 fontSize = 17.sp,
                                 color = if (v.progress.remaining == 0 && bezZastrzezen) Success else Ink,
                             )
-                            Text("${v.progress.done}/${v.progress.total}", fontSize = 11.sp, color = InkMute)
+                            Text("${v.progress.done}/${v.progress.total}", fontSize = 13.sp, color = InkMute)
                         }
                         // wyjątki na tej dostawie nie mają prawa zniknąć z oczu (D8)
                         if (v.progress.problems > 0) {
                             Text(
-                                "${v.progress.problems} ${if (v.progress.problems == 1) "pozycja z problemem" else "pozycje z problemem"}",
+                                "${v.progress.problems} ${odmiana(v.progress.problems, "pozycja", "pozycje", "pozycji")} z problemem",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Destructive,
@@ -931,7 +933,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                         ) {
                             Text(
                                 "Skaner milczy, dopóki piszesz",
-                                fontSize = 11.sp,
+                                fontSize = 13.sp,
                                 color = AmberInk,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
@@ -946,7 +948,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                             } else {
                                 "${uporzadkowane.size} z ${v.lines.size} poz."
                             },
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             color = InkMute,
                         )
                         OutlineButton(
@@ -1026,7 +1028,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                             Icon(WIcons.Alert, null, tint = AmberInk, modifier = Modifier.size(15.dp))
                             Text(
                                 "BEZ LOKALIZACJI (${bezLok.size})",
-                                fontSize = 11.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.1.sp,
                                 color = AmberInk,
@@ -1634,7 +1636,7 @@ private fun LineRow(
                                 iloscZJednostka(line.qtyDoc, line.unit) +
                                     if (line.status == "partial") " · odłożono ${formatQty(line.qtyDone)}" else ""
                             },
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             fontWeight = if (problem) FontWeight.Bold else FontWeight.Normal,
                             color = if (problem) Destructive else InkMute,
                         )
@@ -1808,63 +1810,16 @@ private fun PanelOdkladania(
            się jako 20. Kolejność jest kolejnością pracy: najpierw dokąd idę,
            potem ile kładę. */
 
-        /* KAFEL CIEMNY — dokąd to idzie. Biel na ciemnym i 32 sp, bo adres
-           czyta się z odległości ramienia, idąc do regału. */
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Ink)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                /* Przy pozycji odkładanej po kawałku pokazujemy adres, pod
-                   którym reszta partii już leży — a nie pustkę ze snapshotu. */
-                val adres = adresWiersza(line.locExpected, line.locActual)
-                Text(
-                    adres ?: "BRAK LOKALIZACJI",
-                    fontFamily = BarlowCond,
-                    fontWeight = FontWeight.ExtraBold,
-                    // brak adresu to zdanie, nie kod: przy 32 sp wypchnąłby WPISZ
-                    fontSize = if (adres != null) 32.sp else 22.sp,
-                    color = CardWhite,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(WIcons.Pin, null, tint = Amber, modifier = Modifier.size(14.dp))
-                    Text("skanuj regał", fontSize = 13.sp, color = CardWhite.copy(alpha = 0.8f), maxLines = 1)
-                }
-            }
-            /* Ręczny wpis stoi przy adresie, bo zniszczona etykieta nie może
-               blokować pozycji. Przycisk pojawia się wyłącznie, gdy serwer na
-               to pozwala (`allowManual`): inaczej nikt nie szuka wyjścia,
-               którego nie ma. */
-            if (allowManual && !manualOpen) {
-                Text(
-                    "WPISZ",
-                    fontFamily = BarlowCond,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = Amber,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(1.5.dp, Amber.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                        .heightIn(min = MinTap)
-                        .clickable(onClick = onManualOpen)
-                        .padding(horizontal = 14.dp)
-                        .wrapContentHeight(),
-                )
-            }
-        }
+        /* Dokąd to idzie. Przy pozycji odkładanej po kawałku pokazujemy adres,
+           pod którym reszta partii już leży, a nie pustkę ze snapshotu.
+
+           WPISZ pojawia się wyłącznie, gdy serwer na to pozwala
+           (`allowManual`): inaczej nikt nie szuka wyjścia, którego nie ma. */
+        KafelAdresu(
+            adresWiersza(line.locExpected, line.locActual),
+            brak = "BRAK LOKALIZACJI",
+            onWpisz = if (allowManual && !manualOpen) onManualOpen else null,
+        )
 
         /* PODPOWIEDŹ PRZESLOTOWANIA (0.71.0) — ta sama linia, co na karcie
            towaru, i celowo TEN SAM tekst z `:core`. Dwa zdania o tej samej
@@ -1922,7 +1877,7 @@ private fun PanelOdkladania(
                     )
                     PrimaryButton("OK") { onRecznie(manual) }
                 }
-                Text("Bez spacji · ręczne wpisywanie = ryzyko literówek", fontSize = 11.sp, color = InkMute)
+                Text("Bez spacji · ręczne wpisywanie = ryzyko literówek", fontSize = 13.sp, color = InkMute)
             }
         }
         /* KAFEL BIAŁY — ile sztuk idzie TERAZ. Domyślnie cała reszta, bo tak
@@ -2082,7 +2037,7 @@ private fun PanelOdkladania(
                 }
                 Text(
                     "Cała ilość na tę półkę, nie różnica. Reszta partii zostaje na liście.",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = InkMute,
                 )
             }
@@ -2328,7 +2283,7 @@ private fun EanConflictSheet(
                         } else {
                             "spoza dokumentu → ${c.locExpected ?: "—"}"
                         },
-                        fontSize = 11.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (c.inDocument) AmberInk else InkMute,
                     )
@@ -2542,22 +2497,22 @@ private fun NotatkaCard(n: NotatkaDostawy, onOdpowiedz: () -> Unit) {
             )
             Text(
                 if (czeka) "NOTATKA BIURA · ODPOWIEDZ" else "NOTATKA BIURA",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.1.sp,
                 color = if (czeka) AmberInk else InkMute,
             )
         }
         Text(n.tresc, fontSize = 14.sp, color = Ink)
-        Text("${n.createdBy} · ${n.createdAt.take(10)}", fontSize = 11.sp, color = InkMute)
+        Text("${n.createdBy} · ${n.createdAt.take(10)}", fontSize = 13.sp, color = InkMute)
         n.odpowiedz?.let { o ->
             Text("Odpowiedź: $o", fontSize = 13.sp, color = InkSoft)
-            Text("${n.odpBy.orEmpty()}", fontSize = 11.sp, color = InkMute)
+            Text("${n.odpBy.orEmpty()}", fontSize = 13.sp, color = InkMute)
         }
         if (czeka) {
             Text(
                 "Dostawy nie da się zamknąć bez odpowiedzi.",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = AmberInk,
             )
         }
@@ -2589,7 +2544,7 @@ private fun OdpowiedzSheet(
             // pytanie zostaje na ekranie razem z polem — odpowiada się NA COŚ,
             // a przewijanie w górę po treść kosztuje przy palecie więcej niż tutaj
             Text(notatka.tresc, fontSize = 14.sp, color = Ink)
-            Text("${notatka.createdBy} · ${notatka.createdAt.take(10)}", fontSize = 11.sp, color = InkMute)
+            Text("${notatka.createdBy} · ${notatka.createdAt.take(10)}", fontSize = 13.sp, color = InkMute)
 
             WertisTextField(
                 value = tekst,
@@ -2598,7 +2553,7 @@ private fun OdpowiedzSheet(
             )
             Text(
                 "Odpowiedzi nie da się później podmienić — nowe ustalenie to nowa notatka.",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = InkMute,
             )
             PrimaryButton(
@@ -2683,7 +2638,7 @@ private fun KorektaSheet(
                     Text(
                         if (wpis == null) "z ${formatQty(line.qtyDoc)} na dokumencie · dotknij, aby wpisać"
                         else "z ${formatQty(line.qtyDoc)} na dokumencie",
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         color = InkMute,
                     )
                 }

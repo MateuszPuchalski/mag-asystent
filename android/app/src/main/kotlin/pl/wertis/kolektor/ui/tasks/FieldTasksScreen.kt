@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.tasks
 
+import pl.wertis.kolektor.ui.theme.BarlowCond
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,7 +109,7 @@ private fun PrzeliczenieZBiura(task: ZadanieTerenowe, onLiczenie: () -> Unit) {
     ) {
         Text(task.symbol ?: "Przelicz towar", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink)
         task.nazwaTowaru?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = InkSoft) }
-        task.lokalizacja?.takeIf { it.isNotBlank() }?.let { Text("Półka: $it", color = AmberInk, fontWeight = FontWeight.Bold) }
+        task.lokalizacja?.takeIf { it.isNotBlank() }?.let { Text("Półka: $it", color = Ink, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp) }
         // liczenie startuje od etykiety regału, więc karta mówi, od czego zacząć
         Text("Na miejscu zeskanuj etykietę regału, potem ten towar", fontSize = 13.sp, color = Ink)
         PrimaryButton("POLICZ W EKRANIE LICZENIE", modifier = Modifier.fillMaxWidth(), onClick = onLiczenie)
@@ -189,7 +190,7 @@ private fun FieldTaskCard(
                         Text(it, fontSize = 13.sp, color = InkSoft)
                     }
                 }
-                if (task.priorytet == "pilny") Text("PILNE", color = Destructive, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                if (task.priorytet == "pilny") Text("PILNE", color = Destructive, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
         /* Bez towaru plakietka pilności nie ma się przy czym zaczepić, więc
@@ -198,9 +199,9 @@ private fun FieldTaskCard(
            dostawa"). */
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(task.instrukcja, fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
-            if (task.priorytet == "pilny" && task.symbol == null) Text("PILNE", color = Destructive, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            if (task.priorytet == "pilny" && task.symbol == null) Text("PILNE", color = Destructive, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
-        task.lokalizacja?.takeIf { it.isNotBlank() }?.let { Text("Półka: $it", color = AmberInk, fontWeight = FontWeight.Bold) }
+        task.lokalizacja?.takeIf { it.isNotBlank() }?.let { Text("Półka: $it", color = Ink, fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp) }
         // WIEK, NIE ZNACZNIK. Zadanie sprzed trzech dni wyglądało dokładnie tak
         // samo jak sprzed trzech minut, a lista jest posortowana od najstarszych
         // — bez tej liczby porządek listy był niewidoczny i wyglądał na losowy.
@@ -211,7 +212,7 @@ private fun FieldTaskCard(
         // podaje terminu. Wyróżniony jest więc sam wiek, przy każdym zadaniu:
         // to fakt. „Za późno" byłoby werdyktem, którego nikt nie wydał.
         task.zleconeOdMs?.let {
-            Text("${wiekZlecenia(it)} temu", fontSize = 11.sp, color = Ink, fontWeight = FontWeight.Bold)
+            Text("${wiekZlecenia(it)} temu", fontSize = 13.sp, color = Ink, fontWeight = FontWeight.Bold)
         }
         if (task.status == "nowe") PrimaryButton("WEŹ ZADANIE", modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = onTake)
         else {
@@ -227,7 +228,7 @@ private fun FieldTaskCard(
         if (task.zalaczniki.isNotEmpty()) {
             Text(
                 "Wysłane zdjęcia: ${task.zalaczniki.size}",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = InkMute,
             )
         }

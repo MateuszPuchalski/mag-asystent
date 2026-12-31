@@ -50,4 +50,12 @@ class QtyTest {
         assertNull(iloscZWpisu("500", maks = 100.0))
         assertEquals(100.0, iloscZWpisu("100", maks = 100.0)!!, 0.0)
     }
+
+    @Test fun `rzeczownik zgadza sie z liczba`() {
+        fun b(n: Int) = odmiana(n, "błąd", "błędy", "błędów")
+        assertEquals("błąd", b(1))
+        listOf(2, 4, 22, 104).forEach { assertEquals("błędy", b(it)) }
+        // nastki i zero biorą dopełniacz, choć 12 kończy się na 2
+        listOf(0, 5, 11, 12, 14, 21, 112).forEach { assertEquals("błędów", b(it)) }
+    }
 }

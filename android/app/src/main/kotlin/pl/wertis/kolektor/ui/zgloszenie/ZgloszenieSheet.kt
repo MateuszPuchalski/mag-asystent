@@ -311,7 +311,7 @@ fun ZgloszenieSheet(
                     unfocusedContainerColor = CardWhite,
                 ),
             )
-            Text("Skan kodu dopisze go do opisu.", fontSize = 11.5.sp, color = InkMute)
+            Text("Skan kodu dopisze go do opisu.", fontSize = 13.sp, color = InkMute)
 
             OutlineButton(
                 text = when {

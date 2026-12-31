@@ -163,7 +163,7 @@ fun SetupScreen(graph: AppGraph) {
                 val blad = if (pokazBledy) bladKonta(k) else null
                 blad?.let {
                     Spacer(Modifier.height(6.dp))
-                    Text(opisBledu(it), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Amber)
+                    Text(opisBledu(it), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AmberInk)
                 }
 
                 if (konta.size > 1) {
@@ -188,9 +188,9 @@ fun SetupScreen(graph: AppGraph) {
             Text(
                 "Potrzebne jest co najmniej jedno konto administratora — bez niego " +
                     "nikt nie założy konta biura ani nie zresetuje hasła.",
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = Amber,
+                color = AmberInk,
             )
         }
 

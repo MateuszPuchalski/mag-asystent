@@ -268,7 +268,7 @@ fun ZdjecieSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("ZDJĘCIE KARTOTEKI", fontSize = 11.sp, color = InkMute, fontWeight = FontWeight.Bold)
+            Text("ZDJĘCIE KARTOTEKI", fontSize = 13.sp, color = InkMute, fontWeight = FontWeight.Bold)
             Text(sym, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
             if (nazwa.isNotBlank()) Text(nazwa, fontSize = 13.sp, color = InkSoft)
 

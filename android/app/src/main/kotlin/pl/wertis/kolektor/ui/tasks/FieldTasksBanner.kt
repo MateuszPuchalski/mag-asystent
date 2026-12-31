@@ -1,5 +1,8 @@
 package pl.wertis.kolektor.ui.tasks
 
+import androidx.compose.ui.Alignment
+import pl.wertis.kolektor.ui.components.MinTap
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,7 +27,7 @@ fun FieldTasksBanner(graph: AppGraph, open: () -> Unit) {
             delay(30_000)
         }
     }
-    if (count > 0) Row(Modifier.fillMaxWidth().background(AmberBg).clickable(onClick = open).padding(horizontal = 14.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    if (count > 0) Row(Modifier.fillMaxWidth().background(AmberBg).heightIn(min = MinTap).clickable(onClick = open).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("ZADANIA Z BIURA", color = AmberInk, fontWeight = FontWeight.Bold)
         Text(count.toString(), color = AmberInk, fontWeight = FontWeight.Bold)
     }

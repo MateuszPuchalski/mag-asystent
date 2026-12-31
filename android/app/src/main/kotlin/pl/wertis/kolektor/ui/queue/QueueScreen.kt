@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.queue
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,9 +183,9 @@ private fun QueueRow(item: QueueItem, onRetry: () -> Unit, onCancel: () -> Unit)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(item.label, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink, maxLines = 1)
+                    Text(item.label, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (item.detail.isNotEmpty()) {
-                        Text(item.detail, fontSize = 12.sp, color = InkSoft, maxLines = 2)
+                        Text(item.detail, fontSize = 13.sp, color = InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -197,13 +198,13 @@ private fun QueueRow(item: QueueItem, onRetry: () -> Unit, onCancel: () -> Unit)
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         bIcon?.let { Icon(it, null, tint = fg, modifier = Modifier.size(12.dp)) }
-                        Text(statusLabel(item.status), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg)
+                        Text(statusLabel(item.status), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg)
                     }
-                    Text(item.time, fontSize = 10.sp, color = InkMute)
+                    Text(item.time, fontSize = 12.sp, color = InkMute)
                 }
             }
             item.errMsg?.let {
-                Text(it, fontSize = 12.sp, color = Destructive)
+                Text(it, fontSize = 14.sp, color = Destructive)
             }
             when (item.status) {
                 QueueStatus.ERROR -> OutlineButton("PONÓW", modifier = Modifier.fillMaxWidth(), onClick = onRetry)

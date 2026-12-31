@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.delivery
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -153,7 +155,7 @@ fun DeliveryDocumentsScreen(graph: AppGraph) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "FAKTURY ZAKUPU · OSTATNIE ${r.dniWstecz} DNI",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
                     color = InkSoft,
@@ -180,6 +182,7 @@ fun DeliveryDocumentsScreen(graph: AppGraph) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DocRow(graph: AppGraph, d: DeliveryDocument, onClick: () -> Unit) {
     val stan = stanDokumentu(d)
@@ -260,12 +263,18 @@ private fun DocRow(graph: AppGraph, d: DeliveryDocument, onClick: () -> Unit) {
             kafelekStanu()
         }
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            /* Plakietki schodzą POD numer, gdy brakuje miejsca. W zwykłym rzędzie
+               „DO ZAMKNIĘCIA" dostawało resztkę szerokości i łamało się po
+               kilka liter. */
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
                 Text(
                     d.nrPelny,
                     fontFamily = BarlowCond,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    fontSize = 17.sp,
                     color = if (complete) InkMute else Ink,
                 )
                 /* Wiersz z kompletem pozycji wygląda inaczej niż wszystkie
@@ -275,7 +284,7 @@ private fun DocRow(graph: AppGraph, d: DeliveryDocument, onClick: () -> Unit) {
                 if (doZamkniecia) {
                     Text(
                         "DO ZAMKNIĘCIA",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp,
                         color = AmberInk,
@@ -292,7 +301,7 @@ private fun DocRow(graph: AppGraph, d: DeliveryDocument, onClick: () -> Unit) {
                 if (d.wPrzyjeciach) {
                     Text(
                         "przyjęcia",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = AmberInk,
                         modifier = Modifier
@@ -305,7 +314,7 @@ private fun DocRow(graph: AppGraph, d: DeliveryDocument, onClick: () -> Unit) {
                     // bufor nie blokuje pracy (D1) — informacja, nie ostrzeżenie
                     Text(
                         "bufor",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = AmberInk,
                         modifier = Modifier
@@ -315,10 +324,10 @@ private fun DocRow(graph: AppGraph, d: DeliveryDocument, onClick: () -> Unit) {
                     )
                 }
             }
-            Text(d.dostawca, fontSize = 12.sp, color = InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(d.dostawca, fontSize = 14.sp, color = InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "${d.dataWyst} · ${d.positions} poz.",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = InkMute,
             )
             if (d.linesTotal > 0) {
@@ -330,7 +339,7 @@ private fun DocRow(graph: AppGraph, d: DeliveryDocument, onClick: () -> Unit) {
                 if (d.linesTotal > 0) "${d.linesDone}/$total" else "$total poz.",
                 fontFamily = BarlowCond,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 color = if (complete) Success else Ink,
             )
         }

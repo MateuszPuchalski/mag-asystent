@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.chrome
 
+import pl.wertis.kolektor.core.text.odmiana
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +128,7 @@ fun OfflineBanner(count: Int, onFlush: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (count == 1) "1 operacja czeka na sieć" else "$count operacje czekają na sieć",
+            "$count ${odmiana(count, "operacja czeka", "operacje czekają", "operacji czeka")} na sieć",
             color = AmberInk,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,

@@ -42,7 +42,6 @@ import pl.wertis.kolektor.ui.components.LoadingRow
 import pl.wertis.kolektor.ui.components.OutlineButton
 import pl.wertis.kolektor.ui.components.WertisTextField
 import pl.wertis.kolektor.ui.components.WIcons
-import pl.wertis.kolektor.ui.theme.Amber
 import pl.wertis.kolektor.ui.theme.AmberBg
 import pl.wertis.kolektor.ui.theme.AmberInk
 import pl.wertis.kolektor.ui.theme.BarlowCond
@@ -131,7 +130,7 @@ fun PrzyjeciaScreen(graph: AppGraph) {
     ) {
         Text(
             "NUMER Z KARTKI PRZY KOSZU",
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
             color = InkSoft,
@@ -151,7 +150,7 @@ fun PrzyjeciaScreen(graph: AppGraph) {
         if (kosze.isNotEmpty()) {
             Text(
                 "KOSZE W ROZKŁADANIU",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
                 color = InkSoft,
@@ -161,7 +160,7 @@ fun PrzyjeciaScreen(graph: AppGraph) {
 
         Text(
             "PRZYJĘCIA NA REGAŁ ZWROTÓW",
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
             color = InkSoft,
@@ -230,11 +229,11 @@ private fun PrzyjecieRowView(p: PrzyjecieRow, onClick: () -> Unit) {
         }
         Text(
             opisStanu(p),
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = if (p.stan == "w_rozkladaniu") FontWeight.Bold else FontWeight.Normal,
             color = when {
                 p.stan == "rozlozony" -> Success
-                p.stan == "w_rozkladaniu" -> Amber
+                p.stan == "w_rozkladaniu" -> AmberInk
                 puste -> Destructive
                 else -> InkSoft
             },
@@ -284,6 +283,6 @@ private fun KoszRowView(k: KoszRow, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text("${k.odlozonych}/${k.pozycji} poz.", fontSize = 13.sp, color = InkSoft)
+        Text("${k.odlozonych}/${k.pozycji} poz.", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
     }
 }

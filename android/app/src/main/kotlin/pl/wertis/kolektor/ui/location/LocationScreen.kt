@@ -104,7 +104,7 @@ fun LocationScreen(graph: AppGraph) {
                     letterSpacing = 1.sp,
                     color = Ink,
                 )
-                Text("czekam na skan…", fontSize = 11.sp, color = InkMute)
+                Text("czekam na skan…", fontSize = 13.sp, color = InkMute)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WertisTextField(
@@ -128,7 +128,7 @@ fun LocationScreen(graph: AppGraph) {
             }
             Text(
                 "Ręczne wpisanie ma sens przy zdartej etykiecie — skan jest pewniejszy.",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = InkMute,
             )
         }
@@ -194,7 +194,7 @@ fun LocationScreen(graph: AppGraph) {
         item(key = "podpowiedz") {
             Text(
                 "skan innej etykiety = przełącz podgląd · skan towaru = karta",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = InkMute,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
