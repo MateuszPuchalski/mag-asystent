@@ -308,7 +308,7 @@ export function problemyKopii(
   const r = stan.rekoncyliacja;
   if (r && r.rozjazdow > 0) {
     problemy.push(
-      `Nocna rekoncyliacja z ${dataLokalna(r.at)} znalazła ${r.rozjazdow} rozjazdów z Subiektem. `
+      `Rekoncyliacja z ${dataLokalna(r.at)} znalazła ${r.rozjazdow} rozjazdów z Subiektem. `
         + `Raport: ${r.plik ?? "brak pliku"}; podgląd na żywo pod GET /api/reconcile.`,
     );
   }

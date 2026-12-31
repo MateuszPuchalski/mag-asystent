@@ -74,3 +74,36 @@ test("zaległa kopia, która padła, nie zatrzymuje startu i mówi o sobie w zdr
   assert.equal(nadrobKopie("mssql", "2026-09-28T06:00:00.000Z"), null);
   assert.equal(czytajStan().blad?.rodzaj, "noc");
 });
+
+test("zaległa rekoncyliacja: raz na dobę, po oknie nocnym, tylko na bazie firmy", async () => {
+  const { nadrobRekoncyliacje, przebiegNocny } = await import("./przebieg-nocny.js");
+  const { czytajStan } = await import("./kopie-bazy.js");
+
+  const rano = "2026-10-01T06:20:00.000Z";
+  assert.equal(nadrobRekoncyliacje(rano, "seeded", rano), null, "demo nie ma czego porównywać");
+  assert.equal(nadrobRekoncyliacje(rano, "mssql", "2026-09-30T22:10:00.000Z"), null,
+    "tuż po północy robota należy jeszcze do nocnego przebiegu");
+  assert.equal(nadrobRekoncyliacje(rano, "mssql", rano), 0);
+  assert.equal(czytajStan().rekoncyliacja?.at, rano);
+  assert.equal(nadrobRekoncyliacje(rano, "mssql", "2026-10-01T06:21:00.000Z"), null,
+    "następny import tego dnia nie powtarza");
+
+  assert.equal(przebiegNocny("2026-10-02T00:30:00.000Z").rozjazdow, 0);
+  assert.equal(nadrobRekoncyliacje(rano, "mssql", "2026-10-02T06:20:00.000Z"), null, "noc już ją zrobiła");
+});
+
+test("adres zapisany po ruszeniu importu nie jest rozjazdem, także z wcześniejszym zapisem", async () => {
+  const { db } = await import("../db/db.js");
+  const { reconcile } = await import("./reconcile.js");
+  const temu = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+  db().prepare("INSERT INTO sgt_towar (tw_id, symbol, nazwa, lokalizacja) VALUES (901,'T-901','Towar','A1')").run();
+  const zapis = db().prepare(`INSERT INTO sfera_queue(type, payload, status, label, detail, tw_id, created_by, created_at, processed_at)
+    VALUES ('set_location', ?, 'done', 'x', 'x', 901, 'test', ?, ?)`);
+  const adresy = (d: string | null) => reconcile(d).rozjazdy.filter((r) => r.rodzaj === "lokalizacja").length;
+
+  zapis.run(JSON.stringify({ newValue: "B2" }), temu(60), temu(60));
+  assert.equal(adresy(temu(10)), 1, "zapis sprzed importu, którego Subiekt nie ma, to rozjazd");
+  zapis.run(JSON.stringify({ newValue: "C3" }), temu(5), temu(5));
+  assert.equal(adresy(temu(10)), 0, "świeższy zapis wyłącza kartotekę do następnego razu");
+  assert.equal(adresy(null), 1, "bez granicy kontrola działa jak w nocy");
+});
