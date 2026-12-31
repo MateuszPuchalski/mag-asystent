@@ -139,6 +139,10 @@ fun ProductScreen(graph: AppGraph) {
     var zapisywany by remember { mutableStateOf<String?>(null) }
     /** Otwarte przesunięcie: skąd i ile wolno stamtąd wziąć. */
     var przesun by remember(id) { mutableStateOf<Zrodlo?>(null) }
+    /* Serwer bez magazynu odpadu nie ma dokąd wysłać, więc nie ma przycisku. */
+    val jestOdpad by produceState(graph.magazynyRepo.cached().orEmpty().any { it.odpad }) {
+        value = graph.magazynyRepo.get().orEmpty().any { it.odpad }
+    }
     /** Arkusz nadania kodu kreskowego (0.37.0). */
     var eanOtwarty by remember(id) { mutableStateOf(false) }
     /** Arkusz dodania zdjęcia kartoteki (0.88.0). */
@@ -478,6 +482,17 @@ fun ProductScreen(graph: AppGraph) {
             ) { pomiarOtwarty = true }
         }
 
+        /* Z HALI, bo tam towar się psuje, a hala nie ma na karcie kafla, z
+           którego dałoby się go wysłać. Z innego magazynu odpad wybiera się
+           w jego arkuszu. Bez rezerwacji: zarezerwowanych sztuk Subiekt nie
+           przesunie i odmówiłby dopiero w kolejce. */
+        val naOdpad = p.mag.avail - p.mag.pendingOut
+        if (jestOdpad && naOdpad > 0) {
+            OutlineButton("NA ODPAD", modifier = Modifier.fillMaxWidth()) {
+                przesun = Zrodlo(null, "MAG", naOdpad, naOdpad = true)
+            }
+        }
+
         HistoriaSekcja(history, "hist" in otwarte) { toggle("hist") }
         MagazynySekcja(p, "mag" in otwarte, { toggle("mag") }) { magId, rola, dostepne ->
             przesun = Zrodlo(magId, rola, dostepne)
@@ -507,6 +522,7 @@ fun ProductScreen(graph: AppGraph) {
             magFrom = z.magId,
             magFromRola = z.rola,
             dostepne = z.dostepne,
+            naOdpad = z.naOdpad,
             onDone = { przesun = null },
             onCancel = { przesun = null },
         )
@@ -569,7 +585,12 @@ fun ProductScreen(graph: AppGraph) {
 }
 
 /** Skąd wychodzi przesunięcie: kafel zna `magId`, kafle ról znają tylko rolę. */
-private data class Zrodlo(val magId: Long?, val rola: String?, val dostepne: Double)
+private data class Zrodlo(
+    val magId: Long?,
+    val rola: String?,
+    val dostepne: Double,
+    val naOdpad: Boolean = false,
+)
 
 /**
  * Pastylka pustego stanu — od razu czynność, nie komunikat.

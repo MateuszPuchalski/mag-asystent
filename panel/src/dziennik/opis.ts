@@ -27,7 +27,7 @@ const OPISY: Record<string, (d: Dane) => string> = {
     d.action === "replace" ? "zamiast poprzedniej" : d.action === "add" ? "dopisana" : ""),
   location_removed: (d) => zloz(`zdjęta ${tekst(d.value)}`, d.result ? `zostaje ${tekst(d.result)}` : ""),
   location_mismatch: (d) => `miała być ${tekst(d.expected)}, jest ${tekst(d.actual)}`,
-  przesuniecie: (d) => zloz(szt(d.qty), `${tekst(d.kodFrom)} → ${tekst(d.kodTo)}`, tekst(d.location)),
+  przesuniecie: (d) => zloz(szt(d.qty), `${tekst(d.kodFrom)} → ${tekst(d.kodTo)}`, tekst(d.location), cytat(d.powod)),
   putaway_line_done: (d) => zloz(szt(d.qty), d.lineId != null ? `pozycja ${tekst(d.lineId)}` : ""),
   ean_conflict: (d) => `${tekst(d.ean)} → ${Array.isArray(d.candidates) ? d.candidates.join(", ") : ""}`,
   ean_conflict_autoresolved: (d) => `${tekst(d.ean)} → ${Array.isArray(d.candidates) ? d.candidates.join(", ") : ""}`,

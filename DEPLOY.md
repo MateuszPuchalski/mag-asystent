@@ -849,7 +849,7 @@ przed pierwszą pracą na produkcji:
 | `DOK_STATUS_ZD_OTWARTE` | które zamówienia uznajemy za otwarte | zamknięte zamówienie wisi na karcie |
 | `MM_ZWROTY_DNI_WSTECZ` | okno importu przesunięć na regał zwrotów (§6a) | starszy kosz z kartką nie otworzy się numerem |
 | `MAG_ID_ZWROTY` | magazyn, na który biuro wystawia MM ZWROTY (§6a) | lista przyjęć pusta, bez błędu |
-| `MAG_ID_ODP` | magazyn odpadu dla oceny „utylizacja" | brak wpisu wyłącza koszyk odpadu |
+| `MAG_ID_ODP` | magazyn odpadu dla oceny „utylizacja" i przycisku NA ODPAD | brak wpisu wyłącza koszyk odpadu i przycisk |
 | `MAG_ID_SERWIS` | magazyn na braki w dostawie | brak wpisu wyłącza przesunięcie braku |
 | `DOK_SPRZEDAZ_DNI_WSTECZ` | okno importu dokumentów sprzedaży (domyślnie 90) | starsza sprzedaż nie pokaże się przy zwrocie ani w reklamacji; poniżej 90 przekrój towaru liczy krótsze okno |
 | `MSSQL_SPRZEDAZ_NR_ORYG_COLUMN` | kolumna z numerem obcym na dokumencie | dokument wskaże człowiek, nie automat |

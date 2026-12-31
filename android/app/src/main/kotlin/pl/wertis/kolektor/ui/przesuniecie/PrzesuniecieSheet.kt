@@ -46,6 +46,7 @@ import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.product.MiniaturaTowaru
 import pl.wertis.kolektor.core.net.MagazynInfo
 import pl.wertis.kolektor.core.net.PrzesuniecieBody
+import pl.wertis.kolektor.core.przesuniecie.POWOD_MAX
 import pl.wertis.kolektor.core.przesuniecie.przesuniecieBlocker
 import pl.wertis.kolektor.core.przesuniecie.pytamyOPolke
 import pl.wertis.kolektor.core.loc.normalizeLoc
@@ -113,6 +114,12 @@ fun PrzesuniecieSheet(
     qtyInit: Double? = null,
     /** Pozycja dostawy — serwer odłoży ją przy okazji przesunięcia. */
     lineId: Long? = null,
+    /**
+     * Wejście przyciskiem NA ODPAD: cel jest rozstrzygnięty, więc arkusz nie
+     * pyta „Dokąd?". Lista magazynów w tym miejscu byłaby pytaniem o coś, co
+     * człowiek przed chwilą powiedział.
+     */
+    naOdpad: Boolean = false,
     onDone: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -125,6 +132,7 @@ fun PrzesuniecieSheet(
     var magTo by remember { mutableStateOf<Long?>(null) }
     var qty by remember { mutableStateOf(qtyInit?.let { formatQty(it) } ?: "") }
     var location by remember { mutableStateOf<String?>(null) }
+    var powod by remember { mutableStateOf("") }
     /** Czy `location` pochodzi z ręcznego wpisu — do raportu etykiet. */
     var locationReczna by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -142,18 +150,24 @@ fun PrzesuniecieSheet(
         magazynyWszystkie = lista
         val z = magFrom ?: lista.firstOrNull { it.rola == magFromRola }?.magId
         zrodlo = z
-        magazyny = lista.filter { !it.ukryty && it.magId != z }
+        /* Pozycja dostawy nie idzie na odpad: odłożenie wymaga półki na hali,
+           a uszkodzenie zgłasza się dostawcy przyciskiem PROBLEM. */
+        magazyny = lista.filter {
+            it.magId != z && if (it.odpad) lineId == null && (naOdpad || !it.ukryty) else !it.ukryty
+        }
         magMag = lista.firstOrNull { it.rola == "MAG" }?.magId
         // MAG na wierzchu i wybrany z góry: to cel każdego realnego przesunięcia
-        magTo = magMag ?: magazyny.firstOrNull()?.magId
+        magTo = if (naOdpad) magazyny.firstOrNull { it.odpad }?.magId
+        else magMag ?: magazyny.firstOrNull()?.magId
     }
 
     val zrodloKod = magazynyWszystkie.firstOrNull { it.magId == zrodlo }?.kod
     val hala = magMag
     val qtyValue = qty.replace(',', '.').toDoubleOrNull()
     val pytamy = hala != null && pytamyOPolke(magTo, hala)
+    val celOdpad = magazyny.any { it.magId == magTo && it.odpad }
     val blocker = hala?.let {
-        przesuniecieBlocker(zrodlo, magTo, qtyValue, dostepne, location, it)
+        przesuniecieBlocker(zrodlo, magTo, qtyValue, dostepne, location, it, celOdpad, powod)
     }
 
     /* Skan półki. `ScannerBus` to stos, więc ostatnio zarejestrowany handler
@@ -189,6 +203,7 @@ fun PrzesuniecieSheet(
                             location = location.takeIf { pytamy },
                             lineId = lineId,
                             recznie = (locationReczna && pytamy).takeIf { it },
+                            powod = powod.trim().takeIf { celOdpad },
                         )
                     )
                 }
@@ -219,7 +234,7 @@ fun PrzesuniecieSheet(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(WIcons.Box, null, tint = AmberInk, modifier = Modifier.size(20.dp))
                 Text(
-                    "Przesuń stan",
+                    if (naOdpad) "Na odpad" else "Przesuń stan",
                     fontFamily = BarlowCond,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 20.sp,
@@ -246,8 +261,8 @@ fun PrzesuniecieSheet(
                 }
             }
 
-            Text("Dokąd?", fontSize = 12.5.sp, color = InkSoft)
-            magazyny.chunked(2).forEach { rzad ->
+            if (!naOdpad) Text("Dokąd?", fontSize = 12.5.sp, color = InkSoft)
+            if (!naOdpad) magazyny.chunked(2).forEach { rzad ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     rzad.forEach { m ->
                         MagTile(m, selected = m.magId == magTo, modifier = Modifier.weight(1f)) {
@@ -333,6 +348,12 @@ fun PrzesuniecieSheet(
                         }
                     }
                 }
+            } else if (celOdpad) {
+                WertisTextField(
+                    value = powod,
+                    onValueChange = { powod = it.take(POWOD_MAX) },
+                    placeholder = "Dlaczego na odpad?",
+                )
             } else if (magTo != null) {
                 Text(
                     "Adres w kartotece opisuje regał na hali, więc przy tym magazynie nie ma czego zeskanować.",
@@ -346,7 +367,11 @@ fun PrzesuniecieSheet(
             }
 
             PrimaryButton(
-                text = if (busy) "PRZESUWAM…" else "PRZESUŃ",
+                text = when {
+                    busy -> "PRZESUWAM…"
+                    celOdpad -> "PRZESUŃ NA ODPAD"
+                    else -> "PRZESUŃ"
+                },
                 enabled = blocker == null && !busy,
                 tall = true,
                 modifier = Modifier.fillMaxWidth(),

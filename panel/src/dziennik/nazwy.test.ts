@@ -41,6 +41,8 @@ describe("opis zdarzenia", () => {
       .toBe("miała być G01-02-03, jest G01-02-07");
     expect(opisZdarzenia("przesuniecie", '{"qty":40,"kodFrom":"MGP","kodTo":"MAG","location":"J02-02-03"}'))
       .toBe("40 szt. · MGP → MAG · J02-02-03");
+    expect(opisZdarzenia("przesuniecie", '{"qty":2,"kodFrom":"MAG","kodTo":"ODP","location":null,"powod":"pęknięta obudowa"}'))
+      .toBe("2 szt. · MAG → ODP · „pęknięta obudowa”");
   });
 
   it("odrzucone żądanie mówi trasą i powodem z kluczy serwera", () => {

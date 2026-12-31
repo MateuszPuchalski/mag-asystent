@@ -58,6 +58,8 @@ data class MagazynInfo(
     /** "MAG" | "MGP" | "ZWROTY" | null — z rolą nie da się ukryć. */
     val rola: String? = null,
     val ukryty: Boolean = false,
+    /** Magazyn odpadu — cel, przy którym trzeba napisać dlaczego. */
+    val odpad: Boolean = false,
 )
 
 @Serializable
@@ -178,6 +180,8 @@ data class PrzesuniecieBody(
     val lineId: Long? = null,
     /** Kod półki WPISANY z ręki — zasila raport etykiet do przedruku. */
     val recznie: Boolean? = null,
+    /** Dlaczego na odpad. Przy innym celu pole nie leci. */
+    val powod: String? = null,
 )
 
 @Serializable

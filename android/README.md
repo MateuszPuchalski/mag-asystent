@@ -180,6 +180,7 @@ Jedna pozycja to jedna rzecz do sprawdzenia. Nawias nazywa regresję.
 - [ ] kafel magazynu i „MGP N — PRZESUŃ” otwierają arkusz przesunięcia,
 - [ ] przy celu MAG przycisk czeka na skan półki,
 - [ ] zmiana magazynu docelowego czyści zeskanowany kod,
+- [ ] NA ODPAD na karcie nie puszcza bez powodu, a powód widać w kolejce,
 - [ ] offline przesunięcie mówi o braku sieci i nie idzie do bufora,
 - [ ] w kolejce `set_location` ma niższy numer niż `mm`,
 - [ ] kontener z MGP ma pastylkę „przyjęcia” i przycisk „PRZESUŃ NA HALĘ”.
