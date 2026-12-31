@@ -15,7 +15,7 @@
  "android/app/src/main/kotlin/pl/wertis/kolektor/ui/chrome/Chrome.kt": 2,
  "android/app/src/main/kotlin/pl/wertis/kolektor/ui/components/Common.kt": 2,
  "android/app/src/main/kotlin/pl/wertis/kolektor/ui/delivery/DeliveryDocumentsScreen.kt": 4,
- "android/app/src/main/kotlin/pl/wertis/kolektor/ui/delivery/DeliveryLinesScreen.kt": 25,
+ "android/app/src/main/kotlin/pl/wertis/kolektor/ui/delivery/DeliveryLinesScreen.kt": 23,
  "android/app/src/main/kotlin/pl/wertis/kolektor/ui/delivery/LogoDostawcy.kt": 2,
  "android/app/src/main/kotlin/pl/wertis/kolektor/ui/delivery/ProblemSheet.kt": 1,
  "android/app/src/main/kotlin/pl/wertis/kolektor/ui/karton/KartonScreen.kt": 2,

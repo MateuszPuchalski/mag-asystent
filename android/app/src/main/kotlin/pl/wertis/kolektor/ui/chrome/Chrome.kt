@@ -368,7 +368,8 @@ private fun TabItem(label: String, icon: ImageVector, active: Boolean, modifier:
             fontFamily = BarlowCond,
             fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
             fontSize = 12.5.sp,
-            letterSpacing = 0.4.sp,
+            // bez rozstrzelenia: pogrubione DOSTAWY nachodziły na ZWROTY obok
+            letterSpacing = 0.sp,
             color = if (active) AmberInk else InkSoft,
             /* Przy pięciu zakładkach napis stoi na granicy szerokości. Drugi
                wiersz podniósłby pasek i przesunął cele pod kciukiem. */
