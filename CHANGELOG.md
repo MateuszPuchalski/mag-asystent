@@ -10,6 +10,19 @@ z wersją monorepo" — i właśnie tak przestał być zgodny: `0.3.0` przetrwa�
 sześć zmergowanych zmian, w tym takie, które wymagały nowego uprawnienia SQL.
 Komentarz nie jest mechanizmem.
 
+## 0.663.0 — 31 grudnia 2026
+
+**Kolektor pokazuje całą ilość.** Przy rozkładaniu dostawy liczba 200 potrafiła
+wyświetlić się jako 20. Zapis był poprawny, mylił tylko ekran. Ilość ma teraz
+całą szerokość karty.
+
+**Adres półki stoi nad ilością i jest większy.** Pod nim ilość z większymi
+przyciskami − i +. Liczba w ramce to pole: dotknij jej, żeby wpisać ilość.
+
+**Kod półki wpisuje się dużym przyciskiem WPISZ.** Wcześniej był to drobny napis,
+trudny do trafienia w rękawicy. Rozwinięta pozycja pokazuje też nazwę towaru
+w dwóch wierszach, bo rozmiar stoi zwykle na jej końcu.
+
 ## 0.662.0 — 28 grudnia 2026
 
 **Werdykt mieści się na jednym ekranie.** Uznanie zgodne z życzeniem klienta stoi gotowe w jednym wierszu, a zmienisz je przyciskiem „Zmień”. Pod nim jest pytanie o towar, a niżej obie wiadomości do klienta.
