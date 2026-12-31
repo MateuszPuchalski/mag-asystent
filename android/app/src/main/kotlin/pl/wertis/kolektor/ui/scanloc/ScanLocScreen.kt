@@ -199,7 +199,7 @@ fun ScanLocScreen(graph: AppGraph) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.padding(top = 6.dp),
             ) {
-                Text("TERAZ:", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = InkMute, modifier = Modifier.align(Alignment.CenterVertically))
+                Text("TERAZ:", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = InkMute, modifier = Modifier.align(Alignment.CenterVertically))
                 if (p.locs.isEmpty()) {
                     Text("brak lokalizacji", fontSize = 13.sp, color = InkMute)
                 } else {
@@ -208,7 +208,9 @@ fun ScanLocScreen(graph: AppGraph) {
                             c,
                             fontFamily = BarlowCond,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            softWrap = false,
                             color = if (i == 0) Color.White else Ink,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -248,7 +250,7 @@ fun ScanLocScreen(graph: AppGraph) {
                 letterSpacing = 1.sp,
                 color = Ink,
             )
-            Text("czekam na skan…", fontSize = 11.sp, color = InkMute)
+            Text("czekam na skan…", fontSize = 13.sp, color = InkMute)
         }
 
         if (locInfo?.allowManual != false) {
@@ -281,7 +283,7 @@ fun ScanLocScreen(graph: AppGraph) {
                         )
                         PrimaryButton("OK") { handleCode(manual, recznie = true) }
                     }
-                    Text("Bez spacji · ręczne wpisywanie = ryzyko literówek", fontSize = 11.sp, color = InkMute)
+                    Text("Bez spacji · ręczne wpisywanie = ryzyko literówek", fontSize = 13.sp, color = InkMute)
                 }
             }
         }

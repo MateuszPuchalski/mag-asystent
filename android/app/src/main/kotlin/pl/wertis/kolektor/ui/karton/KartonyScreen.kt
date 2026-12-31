@@ -118,7 +118,7 @@ fun KartonyScreen(graph: AppGraph) {
         } else {
             Text(
                 "KARTONY W ROBOCIE",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
                 color = InkSoft,
@@ -164,7 +164,7 @@ private fun KartonRowView(k: KoszRow, onClick: () -> Unit) {
             )
             Text(
                 podpisKartonu(k.status, k.pozycji, k.odlozonych),
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 color = InkMute,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

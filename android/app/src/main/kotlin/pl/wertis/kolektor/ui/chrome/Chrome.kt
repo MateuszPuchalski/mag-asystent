@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.chrome
 
+import pl.wertis.kolektor.core.text.odmiana
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -56,7 +57,7 @@ import pl.wertis.kolektor.ui.theme.Ink
 import pl.wertis.kolektor.ui.theme.InkSoft
 import pl.wertis.kolektor.ui.theme.PillRest
 import pl.wertis.kolektor.ui.theme.ShadowInk
-import pl.wertis.kolektor.ui.theme.Success
+import pl.wertis.kolektor.ui.theme.SuccessNaCiemnym
 
 /* ── Pasek górny: logo · tytuł · awatar · pastylka Sfery ──────────────────────
    WSTECZ STĄD ZNIKŁO. Siedziało w lewym górnym rogu, czyli w miejscu, którego
@@ -176,7 +177,7 @@ fun SferaPill(summary: QueueSummary?, onClick: () -> Unit) {
 
     val bg: Color; val fg: Color; val label: String; val icon: ImageVector?
     when {
-        errors > 0 -> { bg = Destructive; fg = CardWhite; label = if (errors == 1) "1 błąd" else "$errors błędy"; icon = WIcons.Alert }
+        errors > 0 -> { bg = Destructive; fg = CardWhite; label = "$errors ${odmiana(errors, "błąd", "błędy", "błędów")}"; icon = WIcons.Alert }
         pending > 0 -> { bg = Amber; fg = Ink; label = "$pending w kolejce"; icon = WIcons.Clock }
         // spoczynek: uniesiona grafitowa powierzchnia z obrysem — nie grafit-na-grafit
         else -> { bg = PillRest; fg = CardWhite; label = "Sfera"; icon = null }
@@ -215,8 +216,8 @@ fun SferaPill(summary: QueueSummary?, onClick: () -> Unit) {
                 Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(Success)
-                    .border(3.dp, Success.copy(alpha = 0.25f), CircleShape),
+                    .background(SuccessNaCiemnym)
+                    .border(3.dp, SuccessNaCiemnym.copy(alpha = 0.25f), CircleShape),
             )
         }
         Text(label, color = fg, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
@@ -416,7 +417,7 @@ fun WersjaBar(wersjaAplikacji: String, wersjaSerwera: String?, onDotkniecie: (()
     ) {
         Text(
             opis,
-            fontSize = 9.5.sp,
+            fontSize = 11.sp,
             letterSpacing = 0.4.sp,
             color = if (rozjazd) AmberInk else InkMute,
         )

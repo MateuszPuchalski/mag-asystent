@@ -144,7 +144,7 @@ fun EanSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("KOD KRESKOWY", fontSize = 11.sp, color = InkMute, fontWeight = FontWeight.Bold)
+            Text("KOD KRESKOWY", fontSize = 13.sp, color = InkMute, fontWeight = FontWeight.Bold)
             Text(sym, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
             if (nazwa.isNotBlank()) Text(nazwa, fontSize = 13.sp, color = InkSoft)
 

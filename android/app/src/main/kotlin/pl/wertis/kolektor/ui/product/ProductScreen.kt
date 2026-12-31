@@ -1,5 +1,8 @@
 package pl.wertis.kolektor.ui.product
 
+import androidx.compose.ui.text.style.TextOverflow
+import pl.wertis.kolektor.ui.components.MinTap
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -334,14 +337,16 @@ fun ProductScreen(graph: AppGraph) {
                     "+ DODAJ",
                     fontFamily = BarlowCond,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     color = AmberInk,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .border(1.5.dp, AmberLine, RoundedCornerShape(50))
                         .background(AmberBgSoft)
+                        .heightIn(min = MinTap)
                         .clickable { graph.nav.openScanLoc() }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .padding(horizontal = 14.dp)
+                        .wrapContentHeight(),
                 )
                 /* Licznik znaków po prawej stronie rzędu. Pole lokalizacji
                    w Subiekcie ma 50 znaków i jest to twardy błąd zapisu, nie
@@ -350,25 +355,46 @@ fun ProductScreen(graph: AppGraph) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     Text(
                         "${locStr.length}/$LOC_LIMIT zn.",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (locStr.length > 42) MaterialTheme.colorScheme.error else InkMute,
                     )
                 }
             }
             chipMenu?.let { code ->
-                Row(
+                /* DWA RZĘDY: adres z krzyżykiem, pod nim przyciski. W jednym
+                   rzędzie adres dostawał resztkę szerokości i łamał się,
+                   a to on mówi, KTÓRĄ półkę człowiek zaraz usunie. */
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .border(1.dp, BorderCol, RoundedCornerShape(10.dp))
                         .background(CardWhite)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("Lokalizacja", fontSize = 13.sp, color = Ink, modifier = Modifier.weight(1f))
-                    Text(code, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            code,
+                            fontFamily = BarlowCond,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 22.sp,
+                            color = Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            WIcons.Close,
+                            contentDescription = "Zamknij",
+                            tint = InkMute,
+                            // padding PO clickable = obszar dotyku; ikona zostaje 18 dp,
+                            // ale cel rośnie do 48 — krzyżyk 18 dp w rękawicy to loteria
+                            modifier = Modifier.clickable { chipMenu = null }.padding(15.dp).size(18.dp),
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     /* PODSTAWOWA = pierwsza z listy (`locs.ts`), czyli ta, którą
                        kolektor pokazuje w nagłówku i po której idzie pobranie.
                        Towar leżący w dwóch miejscach zmienia „główne" wraz
@@ -380,7 +406,7 @@ fun ProductScreen(graph: AppGraph) {
                        podstawowy nie jest: „ustaw jako podstawową" przy już
                        podstawowej byłaby akcją bez skutku. */
                     if (code != adres.kod) {
-                        OutlineButton("PODSTAWOWA", enabled = !saving) {
+                        OutlineButton("PODSTAWOWA", modifier = Modifier.weight(1f), enabled = !saving) {
                             scope.launch {
                                 try {
                                     apiCall {
@@ -395,7 +421,7 @@ fun ProductScreen(graph: AppGraph) {
                             }
                         }
                     }
-                    OutlineButton("USUŃ", danger = true, enabled = !saving) {
+                    OutlineButton("USUŃ", modifier = Modifier.weight(1f), danger = true, enabled = !saving) {
                         scope.launch {
                             try {
                                 apiCall { graph.api.setLocation(id, SetLocationBody(LocAction.REMOVE, value = code)) }
@@ -413,14 +439,7 @@ fun ProductScreen(graph: AppGraph) {
                             }
                         }
                     }
-                    Icon(
-                        WIcons.Close,
-                        contentDescription = "Zamknij",
-                        tint = InkMute,
-                        // padding PO clickable = obszar dotyku; ikona zostaje 18 dp,
-                        // ale cel rośnie do 48 — krzyżyk 18 dp w rękawicy to loteria
-                        modifier = Modifier.clickable { chipMenu = null }.padding(15.dp).size(18.dp),
-                    )
+                    }
                 }
             }
         }

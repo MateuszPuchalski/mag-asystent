@@ -6,7 +6,8 @@ import androidx.compose.ui.graphics.Color
 
 val Amber = Color(0xFFF7A600)
 val AmberDark = Color(0xFFD98E00)
-val AmberInk = Color(0xFFB87C00)
+/** Bursztynowy TUSZ. 5,6:1 na `AmberBg`: jaśniejszy ginął w słońcu przy bramie. */
+val AmberInk = Color(0xFF855800)
 val AmberBg = Color(0xFFFFF3D6)
 val AmberBgSoft = Color(0xFFFFF6E3)
 val AmberLine = Color(0xFFF0D9A6)
@@ -30,4 +31,7 @@ val ShadowInk = Color(0xFF2A2A2C)
 val PillRest = Color(0xFF3B3B41)
 
 val Destructive = Color(0xFFB33A3A)
-val Success = Color(0xFF4C9A52)
+/** 5,1:1 na bieli, bo bywa kolorem napisu, nie tylko ikony. */
+val Success = Color(0xFF2E7D36)
+/** Kropka „Sfera działa" na ciemnym pasku: tam tusz byłby niewidoczny. */
+val SuccessNaCiemnym = Color(0xFF4C9A52)

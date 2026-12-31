@@ -77,7 +77,7 @@ fun LocChoiceSheet(
             ) { onPick(LocChoice(LocAction.REPLACE, code)) }
             Text(
                 "usuniesz: ${product.locs.joinToString(", ")} · zostanie: $code",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = InkSoft,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),

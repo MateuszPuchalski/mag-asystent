@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.home
 
+import pl.wertis.kolektor.ui.theme.BarlowCond
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -179,8 +180,6 @@ fun HomeScreen(graph: AppGraph) {
                 )
             }
         } else {
-            Text("Dane na żywo z serwera (odczyt SQL z Subiekta)", fontSize = 11.sp, color = InkMute)
-
             /* Liczenie cykliczne stoi tutaj, a nie w pasku zakładek: pasek
                nie zniesie szóstej. To praca w przerwach zwykłej roboty,
                więc wchodzi się do niej z ekranu, na który się wraca. */
@@ -216,13 +215,13 @@ fun HomeScreen(graph: AppGraph) {
                            kartę tego towaru otwierano chwilę wcześniej. */
                         MiniaturaTowaru(graph, r.id, 36.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(r.sym, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink)
+                            Text(r.sym, fontFamily = BarlowCond, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink)
                             // sam symbol słabo działa jako pamięć podręczna —
                             // „który to był W32-…?" rozstrzyga dopiero nazwa
                             if (r.name.isNotBlank()) {
                                 Text(
                                     r.name,
-                                    fontSize = 11.sp,
+                                    fontSize = 13.sp,
                                     color = InkSoft,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -238,7 +237,7 @@ fun HomeScreen(graph: AppGraph) {
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Icon(WIcons.Pin, null, tint = AmberInk, modifier = Modifier.size(13.dp))
-                            Text(r.loc, fontSize = 12.sp, color = InkSoft)
+                            Text(r.loc, fontFamily = BarlowCond, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink, maxLines = 1, softWrap = false)
                         }
                     }
                 }

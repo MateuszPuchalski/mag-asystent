@@ -54,3 +54,15 @@ fun iloscZWpisu(tekst: String, maks: Double = MAKS_ILOSC_WPISU): Double? {
     if (v.isNaN() || v.isInfinite() || v < 0.0 || v > maks) return null
     return v
 }
+
+/**
+ * Forma rzeczownika po liczbie: 1 błąd, 2 błędy, 5 błędów, 22 błędy, 12 błędów.
+ *
+ * Jedno miejsce, bo dwie formy z `if (n == 1)` dawały „4 nierozwiązanych
+ * wyjątków" na pasku widocznym z każdego ekranu.
+ */
+fun odmiana(n: Int, jeden: String, kilka: String, wiele: String): String = when {
+    n == 1 -> jeden
+    n % 10 in 2..4 && n % 100 !in 12..14 -> kilka
+    else -> wiele
+}

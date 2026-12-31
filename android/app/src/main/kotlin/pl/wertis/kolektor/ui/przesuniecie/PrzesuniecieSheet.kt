@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.przesuniecie
 
+import pl.wertis.kolektor.core.text.jednostka
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -236,8 +237,9 @@ fun PrzesuniecieSheet(
                     Text(name, fontSize = 12.sp, color = InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${iloscZJednostka(dostepne, unit)} dostępne w ${zrodloKod ?: "źródle"}",
-                        fontSize = 11.5.sp,
-                        color = InkMute,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Ink,
                     )
                 }
             }
@@ -258,13 +260,25 @@ fun PrzesuniecieSheet(
                 }
             }
 
-            WertisTextField(
-                value = qty,
-                onValueChange = { qty = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                placeholder = "Ile sztuk",
-                keyboardType = KeyboardType.Number,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                WertisTextField(
+                    value = qty,
+                    onValueChange = { qty = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                    placeholder = "Ile (${jednostka(unit)})",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f),
+                    duzaLiczba = true,
+                )
+                /* Najczęściej jedzie CAŁOŚĆ, a system zna tę liczbę: jedno
+                   dotknięcie zamiast przepisywania z wiersza wyżej. */
+                if (dostepne > 0 && qtyValue != dostepne) {
+                    OutlineButton("CAŁOŚĆ: ${formatQty(dostepne)}") { qty = formatQty(dostepne) }
+                }
+            }
 
             /* Adres w kartotece Subiekta to JEDNO pole na towar, bez wymiaru
                magazynu — opisuje regał na hali. Przy innym celu nie ma czego
@@ -313,14 +327,14 @@ fun PrzesuniecieSheet(
                                 )
                                 PrimaryButton("OK") { przyjmij() }
                             }
-                            Text("Bez spacji · ręczne wpisywanie = ryzyko literówek", fontSize = 11.sp, color = InkMute)
+                            Text("Bez spacji · ręczne wpisywanie = ryzyko literówek", fontSize = 13.sp, color = InkMute)
                         }
                     }
                 }
             } else if (magTo != null) {
                 Text(
                     "Adres w kartotece opisuje regał na hali, więc przy tym magazynie nie ma czego zeskanować.",
-                    fontSize = 11.5.sp,
+                    fontSize = 13.sp,
                     color = InkMute,
                 )
             }
@@ -381,7 +395,7 @@ private fun MagTile(m: MagazynInfo, selected: Boolean, modifier: Modifier, onCli
             color = if (selected) AmberInk else Ink,
         )
         if (m.nazwa.isNotBlank()) {
-            Text(m.nazwa, fontSize = 10.5.sp, color = InkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(m.nazwa, fontSize = 12.sp, color = InkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

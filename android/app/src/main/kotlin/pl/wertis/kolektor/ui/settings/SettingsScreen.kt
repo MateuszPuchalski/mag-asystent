@@ -111,7 +111,7 @@ fun SettingsScreen(graph: AppGraph) {
                             is SessionState.Aktywna -> s.role
                             SessionState.Brak -> "zaloguj się, żeby zacząć"
                         },
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         color = InkSoft,
                     )
                 }
@@ -148,7 +148,7 @@ fun SettingsScreen(graph: AppGraph) {
         SectionCard {
             Text(
                 "Adres serwera aplikacji (API). Fabrycznie serwer magazynu; emulator: http://10.0.2.2:3001.",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = InkMute,
             )
             Row(
@@ -220,7 +220,7 @@ fun SettingsScreen(graph: AppGraph) {
 
         Text(
             "WERTIS Kolektor ${BuildConfig.VERSION_NAME} · natywna aplikacja Android",
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             color = InkMute,
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
@@ -269,7 +269,7 @@ private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (B
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text(sub, fontSize = 11.sp, color = InkMute)
+            Text(sub, fontSize = 13.sp, color = InkMute)
         }
         Switch(
             checked = checked,
@@ -315,7 +315,7 @@ private fun MagazynySekcja(graph: AppGraph) {
         Text(
             "Magazyny odznaczone nie pojawiają się na karcie towaru. Ustawienie dotyczy " +
                 "WSZYSTKICH kolektorów.",
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             color = InkMute,
         )
 
@@ -339,7 +339,7 @@ private fun MagazynySekcja(graph: AppGraph) {
                     Text(
                         if (zRola) "${m.nazwa} · prowadzi rozkładanie, zawsze widoczny"
                         else m.nazwa,
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         color = InkMute,
                     )
                 }
@@ -393,7 +393,7 @@ private fun MagazynySekcja(graph: AppGraph) {
         }
 
         blad?.let {
-            Text(it, fontSize = 11.sp, color = AmberInk, modifier = Modifier.padding(top = 6.dp))
+            Text(it, fontSize = 13.sp, color = AmberInk, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

@@ -1,5 +1,8 @@
 package pl.wertis.kolektor.ui.problems
 
+import pl.wertis.kolektor.core.text.odmiana
+import pl.wertis.kolektor.ui.components.MinTap
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -142,7 +145,7 @@ fun ProblemsScreen(graph: AppGraph) {
             SectionLabel("ROZSTRZYGNIĘTE PRZEZ BIURO (${rozstrzygniete.size})")
             Text(
                 "Co biuro postanowiło z tym, co zgłosiliście w ostatnim tygodniu.",
-                fontSize = 11.5.sp,
+                fontSize = 13.sp,
                 color = InkSoft,
             )
             rozstrzygniete.forEach { p -> RozstrzygnieteCard(p) }
@@ -153,7 +156,7 @@ fun ProblemsScreen(graph: AppGraph) {
             SectionLabel("KOLIZJE KODÓW (${c.size})")
             Text(
                 "Ten sam kod na kilku kartotekach zatrzymuje pracę w alejce — do naprawy w Subiekcie.",
-                fontSize = 11.5.sp,
+                fontSize = 13.sp,
                 color = InkSoft,
             )
             c.forEach { row -> ConflictCard(graph, row) }
@@ -206,7 +209,7 @@ private fun RozstrzygnieteCard(p: ProblemView) {
                 p.docNumber,
                 p.createdBy?.let { "zgłosił(a): $it" },
             ).joinToString(" · "),
-            fontSize = 11.5.sp,
+            fontSize = 13.sp,
             color = InkMute,
         )
     }
@@ -231,7 +234,7 @@ private fun ProblemCard(p: ProblemView, onResolve: () -> Unit) {
                 Box(
                     Modifier.clip(RoundedCornerShape(6.dp)).background(AmberBg).padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
-                    Text("ZDJĘCIE", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = AmberInk)
+                    Text("ZDJĘCIE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AmberInk)
                 }
             }
         }
@@ -244,7 +247,7 @@ private fun ProblemCard(p: ProblemView, onResolve: () -> Unit) {
                 p.qty?.let { iloscZJednostka(it, p.unit) },
                 p.createdBy,
             ).joinToString(" · "),
-            fontSize = 11.5.sp,
+            fontSize = 13.sp,
             color = InkMute,
         )
         p.opis?.takeIf { it.isNotBlank() }?.let {
@@ -269,9 +272,9 @@ private fun ConflictCard(graph: AppGraph, row: EanConflictRow) {
     ) {
         Text(row.ean, fontFamily = BarlowCond, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
         Text(
-            "${row.twIds.size} kartoteki · ${row.hits} trafień" +
+            "${row.twIds.size} ${odmiana(row.twIds.size, "kartoteka", "kartoteki", "kartotek")} · ${row.hits} ${odmiana(row.hits, "trafienie", "trafienia", "trafień")}" +
                 if (row.autoResolved > 0) " · ${row.autoResolved} rozstrzygnięte kontekstem" else "",
-            fontSize = 11.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = AmberInk,
         )
@@ -299,14 +302,14 @@ private fun ConflictCard(graph: AppGraph, row: EanConflictRow) {
                 color = if (nieudana) Destructive else Success,
             )
             r.notatka?.takeIf { it.isNotBlank() }?.let { nota ->
-                Text("$nota · ${r.przez}", fontSize = 11.5.sp, color = InkSoft)
+                Text("$nota · ${r.przez}", fontSize = 13.sp, color = InkSoft)
             }
         }
         /* Kartoteki po ludzku: symbol i nazwa, nie surowe tw_Id — z gołego
            identyfikatora nie da się rozpoznać, o które towary chodzi.
            Starszy serwer nie wysyła `towary` — wtedy zostaje dawna linia. */
         if (row.towary.isEmpty()) {
-            Text("tw_Id: ${row.twIds.joinToString(", ")}", fontSize = 11.sp, color = InkMute)
+            Text("tw_Id: ${row.twIds.joinToString(", ")}", fontSize = 13.sp, color = InkMute)
         } else {
             row.towary.forEach { t ->
                 Row(
@@ -326,7 +329,7 @@ private fun ConflictCard(graph: AppGraph, row: EanConflictRow) {
                     if (t.name.isNotBlank()) {
                         Text(
                             t.name,
-                            fontSize = 11.5.sp,
+                            fontSize = 13.sp,
                             color = InkSoft,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -357,7 +360,7 @@ private fun ResolveSheet(problem: ProblemView, onConfirm: (String?) -> Unit, onC
         Column(Modifier.fillMaxWidth().cardSurface().padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(ProblemType.labelOf(problem.typ), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Destructive)
             problem.sym?.let { Text("$it · ${problem.name.orEmpty()}", fontSize = 12.5.sp, color = InkSoft) }
-            problem.docNumber?.let { Text(it, fontSize = 11.5.sp, color = InkMute) }
+            problem.docNumber?.let { Text(it, fontSize = 13.sp, color = InkMute) }
         }
         WertisTextField(
             value = note,
@@ -383,6 +386,7 @@ fun ProblemsBanner(count: Int, onOpen: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .background(Destructive)
+            .heightIn(min = MinTap)
             .clickable(onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -390,12 +394,12 @@ fun ProblemsBanner(count: Int, onOpen: () -> Unit) {
     ) {
         Icon(WIcons.Alert, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(16.dp))
         Text(
-            if (count == 1) "1 nierozwiązany wyjątek" else "$count nierozwiązanych wyjątków",
+            "$count ${odmiana(count, "nierozwiązany wyjątek", "nierozwiązane wyjątki", "nierozwiązanych wyjątków")}",
             color = androidx.compose.ui.graphics.Color.White,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
         )
-        Text("POKAŻ", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("POKAŻ", color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }

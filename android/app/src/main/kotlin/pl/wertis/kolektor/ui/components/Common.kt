@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.components
 
+import pl.wertis.kolektor.ui.theme.Barlow
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -110,6 +112,8 @@ fun WertisTextField(
     onNext: (() -> Unit)? = null,
     /** Zmiana fokusu — ekran bywa musi wiedzieć, że skaner właśnie milczy. */
     onFokus: (Boolean) -> Unit = {},
+    /** Pole na ILOŚĆ: duże cyfry, bo pomyłkę o rząd wielkości widać dopiero z ręki. */
+    duzaLiczba: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     OutlinedTextField(
@@ -122,7 +126,11 @@ fun WertisTextField(
                 WedgeKeySource.ustawFokus(it.isFocused)
                 onFokus(it.isFocused)
             },
-        placeholder = { Text(placeholder, color = InkMute) },
+        // rozmiar wprost: podpowiedź ma się zmieścić także w polu z dużymi cyframi
+        placeholder = { Text(placeholder, color = InkMute, fontFamily = Barlow, fontWeight = FontWeight.Normal, fontSize = 16.sp) },
+        textStyle = if (duzaLiczba) {
+            LocalTextStyle.current.copy(fontFamily = BarlowCond, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, color = Ink)
+        } else LocalTextStyle.current,
         leadingIcon = leadingIcon?.let { { Icon(it, null, tint = InkMute, modifier = Modifier.size(18.dp)) } },
         singleLine = true,
         shape = RoundedCornerShape(12.dp),
@@ -242,7 +250,7 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 fun SectionLabel(text: String) {
     Text(
         text.uppercase(),
-        fontSize = 11.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.2.sp,
         color = InkSoft,
@@ -309,16 +317,28 @@ fun ProductRowCard(graph: AppGraph, row: ProductRow, onClick: () -> Unit) {
     ) {
         MiniaturaTowaru(graph, row.id, 40.dp)
         Column(Modifier.weight(1f)) {
-            Text(row.sym, fontFamily = BarlowCond, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
+            Text(row.sym, fontFamily = BarlowCond, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink)
+            /* Dwa wiersze: rozmiar towaru stoi zwykle na końcu nazwy, a to on
+               odróżnia sąsiednie kartoteki. */
             Text(
                 row.name,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 color = InkSoft,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (row.locs.isNotEmpty()) {
-                Text(row.locs.joinToString(" "), fontSize = 11.sp, color = InkMute, maxLines = 1)
+                /* Wielokropek obowiązkowy: adres ucięty bez śladu czyta się jak
+                   prawdziwy adres innej półki. */
+                Text(
+                    row.locs.joinToString(" · "),
+                    fontFamily = BarlowCond,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             // wypełniane wyłącznie przy zawartości regału — read-model pokazałby
             // stan sprzed zmiany, więc bez tego wiersz milczy o tym, co się dzieje
@@ -333,13 +353,15 @@ fun ProductRowCard(graph: AppGraph, row: ProductRow, onClick: () -> Unit) {
                 formatQty(row.mag),
                 fontFamily = BarlowCond,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp,
+                fontSize = 22.sp,
                 color = Ink,
+                maxLines = 1,
+                softWrap = false,
             )
             if (row.mgp > 0) {
                 Text(
                     "MGP ${formatQty(row.mgp)}",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AmberInk,
                     modifier = Modifier
@@ -356,7 +378,7 @@ fun ProductRowCard(graph: AppGraph, row: ProductRow, onClick: () -> Unit) {
 private fun PendingHereNote(text: String, alarm: Boolean) {
     Text(
         text,
-        fontSize = 11.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = if (alarm) Destructive else AmberInk,
         maxLines = 1,
@@ -491,10 +513,75 @@ fun LokPastylka(code: String?, przygaszona: Boolean) {
             brak -> AmberInk
             else -> Ink
         },
+        // adres nie łamie się na myślnikach: połowa kodu to inna półka
+        maxLines = 1,
+        softWrap = false,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .border(1.5.dp, if (wyroznij) AmberLine else CardBorder, RoundedCornerShape(50))
             .background(if (wyroznij) AmberBg else CardWhite)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
+}
+
+/**
+ * Ciemny kafel adresu: dokąd idzie towar trzymany w ręce.
+ *
+ * Biel na ciemnym i 32 sp, bo adres czyta się z odległości ramienia, idąc do
+ * regału. Ten sam kształt co przy rozkładaniu dostawy: ręce mają go znajdować
+ * bez patrzenia, niezależnie od tego, skąd towar przyjechał.
+ *
+ * @param onWpisz wejście do klawiatury przy zdartej etykiecie; `null` chowa
+ *   przycisk, gdy pole i tak stoi otwarte.
+ */
+@Composable
+fun KafelAdresu(adres: String?, brak: String = "BEZ ADRESU", onWpisz: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Ink)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                adres ?: brak,
+                fontFamily = BarlowCond,
+                fontWeight = FontWeight.ExtraBold,
+                // brak adresu to zdanie, nie kod: przy 32 sp wypchnąłby przycisk
+                fontSize = if (adres != null) 32.sp else 22.sp,
+                color = CardWhite,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(WIcons.Pin, null, tint = Amber, modifier = Modifier.size(14.dp))
+                Text("skanuj regał", fontSize = 13.sp, color = CardWhite.copy(alpha = 0.8f), maxLines = 1)
+            }
+        }
+        if (onWpisz != null) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.5.dp, Amber.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                    .heightIn(min = MinTap)
+                    .clickable(onClick = onWpisz)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "WPISZ",
+                    fontFamily = BarlowCond,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Amber,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
 }

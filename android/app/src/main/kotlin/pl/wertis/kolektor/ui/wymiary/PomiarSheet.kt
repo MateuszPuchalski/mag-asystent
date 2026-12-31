@@ -191,7 +191,7 @@ fun PomiarSheet(
                 // powód blokady na górze: bez niego arkusz wygląda jak przeszkoda bez celu
                 Text(
                     "ZWAŻ I ZMIERZ PRZED ODŁOŻENIEM",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = Destructive,
                     fontWeight = FontWeight.Bold,
                 )
@@ -201,7 +201,7 @@ fun PomiarSheet(
                     color = InkSoft,
                 )
             } else {
-                Text("ZWAŻ I ZMIERZ", fontSize = 11.sp, color = InkMute, fontWeight = FontWeight.Bold)
+                Text("ZWAŻ I ZMIERZ", fontSize = 13.sp, color = InkMute, fontWeight = FontWeight.Bold)
             }
             Text(towar.symbol, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
             if (towar.nazwa.isNotBlank()) Text(towar.nazwa, fontSize = 13.sp, color = InkSoft)

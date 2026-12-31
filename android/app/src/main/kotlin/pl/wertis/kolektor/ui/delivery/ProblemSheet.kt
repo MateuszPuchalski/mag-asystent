@@ -295,7 +295,7 @@ fun ProblemSheet(
                     Text(line.name, fontSize = 12.sp, color = InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${iloscZJednostka(line.qtyDoc, line.unit)} wg dokumentu · ${line.locExpected ?: "BRAK LOKALIZACJI"}",
-                        fontSize = 11.5.sp,
+                        fontSize = 13.sp,
                         color = InkMute,
                     )
                 }
@@ -348,6 +348,7 @@ fun ProblemSheet(
                 onValueChange = { qty = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                 placeholder = etykietaIlosci(chosen),
                 keyboardType = KeyboardType.Number,
+                duzaLiczba = true,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -506,7 +507,7 @@ private fun TypeTile(type: ProblemType, selected: Boolean, modifier: Modifier, o
         )
         // ilości wymaga każda kategoria, więc podpisujemy tylko to, co wyróżnia
         if (type.photoRequired) {
-            Text("wymaga zdjęcia", fontSize = 10.5.sp, color = InkMute)
+            Text("wymaga zdjęcia", fontSize = 12.sp, color = InkMute)
         }
     }
 }

@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.product
 
+import pl.wertis.kolektor.ui.components.MinTap
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,15 +69,15 @@ fun HistoriaSekcja(history: List<MovementEntry>?, otwarta: Boolean, onToggle: ()
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         h.detail.ifEmpty { h.type },
-                        fontSize = 11.5.sp,
+                        fontSize = 13.sp,
                         color = InkSoft,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         "${h.user} · ${dataKrotka(h.at)} ${czasKrotki(h.at)}",
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         color = InkMute,
                     )
                 }
@@ -153,13 +155,13 @@ fun ZamiennikiSekcja(
             // ale to one idą w rozmowę z dostawcą
             Text(
                 "Numery obce: " + p.zamienniki.obce.joinToString(" · "),
-                fontSize = 11.5.sp,
+                fontSize = 13.sp,
                 color = InkMute,
-                lineHeight = 15.sp,
+                lineHeight = 17.sp,
             )
         }
         if (p.desc.isNotBlank()) {
-            Text("Opis: ${p.desc}", fontSize = 11.5.sp, color = InkMute, lineHeight = 15.sp)
+            Text("Opis: ${p.desc}", fontSize = 13.sp, color = InkMute, lineHeight = 17.sp)
         }
     }
 }
@@ -189,6 +191,7 @@ private fun MagazynRow(
         modifier = Modifier
             .fillMaxWidth()
             .cardSurface(background = CardWhite, borderColor = CardBorder)
+            .heightIn(min = MinTap)
             // pusty magazyn nie ma czego oddać, więc nie udaje przycisku
             .let { if (onTap != null && !pusty) it.clickable(onClick = onTap) else it }
             .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -197,13 +200,13 @@ private fun MagazynRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 kod,
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (pusty) InkMute else Ink,
             )
             val podpis = if (wDrodze > 0) "$nazwa · ⏳ ${formatQty(wDrodze)} w drodze" else nazwa
             if (podpis.isNotBlank()) {
-                Text(podpis, fontSize = 11.sp, color = InkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(podpis, fontSize = 13.sp, color = InkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Text(
@@ -217,7 +220,7 @@ private fun MagazynRow(
         // zostawiała tu samą liczbę, a wiersz obok niej miał już swoją
         Text(
             jednostka(unit),
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = InkMute,
             modifier = Modifier.padding(start = 3.dp),

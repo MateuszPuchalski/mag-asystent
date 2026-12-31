@@ -105,6 +105,7 @@ internal fun KrokIlosci(
                 keyboardType = KeyboardType.Decimal,
                 imeAction = ImeAction.Done,
                 onDone = onZapisz,
+                duzaLiczba = true,
             )
             Text(jednostka(unit), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = InkSoft)
         }

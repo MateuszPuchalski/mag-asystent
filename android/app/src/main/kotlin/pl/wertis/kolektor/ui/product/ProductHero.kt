@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.product
 
+import pl.wertis.kolektor.ui.components.OutlineButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -88,7 +89,7 @@ fun ProductHero(
                 )
                 Text(
                     p.name,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 17.sp,
                     color = InkSoft,
@@ -107,7 +108,7 @@ fun ProductHero(
                    kod albo drogę do jego nadania. */
                 Text(
                     if (p.ean.isEmpty()) "EAN —  ✎ NADAJ KOD" else "EAN ${p.ean}",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = if (p.ean.isEmpty()) AmberInk else InkMute,
                     fontWeight = if (p.ean.isEmpty()) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier
@@ -124,8 +125,13 @@ fun ProductHero(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            /* Podpis NAD liczbą, nie obok: „+ DODAJ ADRES" zostawia tej kolumnie
+               około 130 dp i podpis obok liczby czterocyfrowej się łamał. */
             Column(Modifier.weight(1f)) {
+                Text("DOSTĘPNE", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = InkSoft)
                 Row(verticalAlignment = Alignment.Bottom) {
+                    /* Bez zawijania i z wielokropkiem: ucięta liczba wygląda
+                       jak prawdziwa, więc 200 czytałoby się jako 20. */
                     Text(
                         formatQty(p.mag.avail),
                         fontFamily = BarlowCond,
@@ -133,51 +139,43 @@ fun ProductHero(
                         fontSize = 44.sp,
                         lineHeight = 44.sp,
                         color = Ink,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Text(
-                        "${jednostka(p.unit)} dostępne",
-                        fontSize = 12.sp,
+                        jednostka(p.unit),
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = InkMute,
+                        color = InkSoft,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(start = 5.dp, bottom = 7.dp),
                     )
                 }
-                /* Rezerwacja, stan łączny i strefa przyjęć w jednej linijce.
-                   Wszystkie trzy odpowiadają na pytanie zadane dopiero wtedy,
-                   gdy wielka liczba nie zgadza się z półką — więc mają być
-                   czytelne, a nie widoczne z drugiego końca alejki. MGP jest
-                   pogrubione i bursztynowe, bo jako jedyne z tej trójki
-                   oznacza czynność: towar leży w przyjęciach, idź po niego.
-                   Od 0.22.0 ta czynność jest wykonalna jednym dotknięciem —
-                   wcześniej trzeba było otworzyć sesję kontenerową. */
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "rez. ${formatQty(p.mag.rez)} · razem ${formatQty(p.mag.stan)}",
-                        fontSize = 11.sp,
-                        color = InkSoft,
-                    )
-                    if (p.mgp.stan > 0) {
-                        /* Jedyne wejście w przesunięcie z MGP było celem
-                           wysokim na 15 dp — tekst 11 sp bez żadnego marginesu.
-                           40 dp to kompromis: rękawica trafia, a nagłówek nie
-                           puchnie o pełne 48. */
-                        Text(
-                            " · MGP ${formatQty(p.mgp.stan)} — PRZESUŃ",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AmberInk,
-                            // ergonomia: cel 40 dp świadomie — pełne 48 rozpycha
-                            // nagłówek karty, a wejście w przesunięcie jest rzadkie
-                            modifier = if (onPrzesunZMgp == null) Modifier
-                            else Modifier
-                                .heightIn(min = 40.dp)
-                                .clickable(onClick = onPrzesunZMgp)
-                                .wrapContentHeight(),
-                        )
-                    }
-                }
             }
             adres()
+        }
+        /* Rezerwacja i stan łączny na CAŁĄ szerokość karty. Odpowiadają na
+           pytanie zadawane dopiero wtedy, gdy duża liczba nie zgadza się
+           z półką, więc są drugorzędne, ale mają być czytelne. */
+        Text(
+            "zarezerwowane ${formatQty(p.mag.rez)} · razem ${formatQty(p.mag.stan)}",
+            fontSize = 13.sp,
+            color = InkSoft,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        /* MGP osobno, bo jako jedyne z tej trójki oznacza CZYNNOŚĆ: towar leży
+           w przyjęciach, idź po niego. Wiersz stoi tylko przy niezerowym
+           stanie, więc nie kosztuje wysokości na co dzień. */
+        if (p.mgp.stan > 0) {
+            val napis = "W PRZYJĘCIACH (MGP): ${formatQty(p.mgp.stan)}"
+            if (onPrzesunZMgp == null) {
+                Text(napis, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AmberInk, modifier = Modifier.padding(top = 4.dp))
+            } else {
+                OutlineButton("$napis — PRZESUŃ", modifier = Modifier.fillMaxWidth().padding(top = 8.dp), onClick = onPrzesunZMgp)
+            }
         }
     }
 }
@@ -238,7 +236,7 @@ fun FaktyCard(p: ProductCard, onDostawa: ((WDostawie) -> Unit)? = null) {
         if (p.zamowione.any { it.szacunek }) {
             Text(
                 "Ilości zamówień są górnym oszacowaniem — serwer nie odjął tego, co już przyjechało.",
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = InkMute,
             )
         }
@@ -275,10 +273,10 @@ private fun FaktLinia(
         Icon(ikona, null, tint = tint, modifier = Modifier.size(15.dp).padding(top = 1.dp))
         Text(
             tekst,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontWeight = waga,
             color = tint,
-            lineHeight = 16.sp,
+            lineHeight = 18.sp,
             maxLines = 2,
             modifier = if (onTap != null) Modifier.weight(1f) else Modifier,
         )

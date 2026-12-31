@@ -1,5 +1,10 @@
 package pl.wertis.kolektor.ui.karton
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import pl.wertis.kolektor.ui.theme.AmberLine
+import pl.wertis.kolektor.ui.components.MinTap
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -198,6 +203,7 @@ fun KartonScreen(graph: AppGraph) {
                 )
                 graph.nav.go(Screen.KARTONY)
             } catch (e: Exception) {
+                graph.feedback.beep(false)
                 graph.effects.toast(e.message ?: "Nie udało się anulować kartonu")
             }
         }
@@ -206,6 +212,7 @@ fun KartonScreen(graph: AppGraph) {
     fun zapiszIlosc(pozycjaId: Long, tekst: String) {
         val ile = iloscZWpisu(tekst)
         if (ile == null || ile <= 0.0) {
+            graph.feedback.beep(false)
             graph.effects.toast("Ilość musi być liczbą większą od zera")
             return
         }
@@ -216,6 +223,8 @@ fun KartonScreen(graph: AppGraph) {
                 graph.feedback.beep(true)
                 reload++
             } catch (e: Exception) {
+                // błąd słychać: człowiek patrzy w pudło, nie na ekran
+                graph.feedback.beep(false)
                 graph.effects.toast(e.message ?: "Nie udało się zmienić ilości")
             }
         }
@@ -228,6 +237,7 @@ fun KartonScreen(graph: AppGraph) {
                 edytowana = null
                 reload++
             } catch (e: Exception) {
+                graph.feedback.beep(false)
                 graph.effects.toast(e.message ?: "Nie udało się usunąć pozycji")
             }
         }
@@ -285,14 +295,14 @@ fun KartonScreen(graph: AppGraph) {
     ) {
         Text(
             "KARTON ${k.kod} · ZBIÓRKA · ${k.pozycje.size} POZ.",
-            fontSize = 11.sp,
+            fontFamily = BarlowCond,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
             color = InkSoft,
         )
         Text(
             "Skanuj towar — każdy skan to jedna sztuka. Wpisując, wybierz z listy.",
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             color = InkMute,
         )
         Row(
@@ -341,6 +351,7 @@ fun KartonScreen(graph: AppGraph) {
                         graph.feedback.beep(true)
                         reload++
                     } catch (e: Exception) {
+                        graph.feedback.beep(false)
                         graph.effects.toast(e.message ?: "Nie udało się zatwierdzić")
                     }
                 }
@@ -363,7 +374,7 @@ fun KartonScreen(graph: AppGraph) {
             if (wyniki.isNotEmpty()) {
                 Text(
                     "WYNIKI (${wyniki.size})${if (szuka) " …" else ""}",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
                     color = InkSoft,
@@ -383,7 +394,7 @@ fun KartonScreen(graph: AppGraph) {
                 wyniki.forEach { row -> ProductRowCard(graph, row) { dodajZListy(row) } }
                 Text(
                     "ZAWARTOŚĆ KARTONU",
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
                     color = InkSoft,
@@ -523,12 +534,14 @@ private fun ZbieranaPozycja(
                     p.symbol,
                     fontFamily = BarlowCond,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     color = Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     p.nazwa,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = InkMute,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -545,8 +558,8 @@ private fun ZbieranaPozycja(
                     }
                     Text(
                         podpisPolek(p.lokOczekiwana, p.lokalizacje),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = Ink,
                         /* Jedna linia z wielokropkiem: adres stoi NA POCZĄTKU,
                            więc ucięty licznik („+2 pó…") kosztuje mniej niż
@@ -558,16 +571,24 @@ private fun ZbieranaPozycja(
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(AmberBg)
-                    .clickable(onClick = onEdytuj)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    // ramka mówi „to jest pole", bez zdania z instrukcją
+                    .border(1.5.dp, AmberLine, RoundedCornerShape(10.dp))
+                    .heightIn(min = MinTap)
+                    .clickable(onClickLabel = "Popraw ilość", onClick = onEdytuj)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     iloscZJednostka(p.ilosc, p.unit),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = AmberInk,
+                    fontFamily = BarlowCond,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    color = Ink,
+                    // liczba nie łamie się po cyfrze: 200 czytałoby się jako 20
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
             // ergonomia: cel 40 dp świadomie — kasowanie wiersza ma być trudniejsze
@@ -589,6 +610,9 @@ private fun ZbieranaPozycja(
             }
         }
         if (edytowana) {
+            // fokus od razu: dotknięcie liczby już powiedziało „chcę wpisać"
+            val fokus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { fokus.requestFocus() } }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -599,10 +623,11 @@ private fun ZbieranaPozycja(
                     onValueChange = onWpis,
                     placeholder = "ile sztuk (maks ${MAKS_ILOSC_WPISU.toInt()})",
                     keyboardType = KeyboardType.Number,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusRequester(fokus),
                     onDone = onZapisz,
+                    duzaLiczba = true,
                 )
-                OutlineButton("ZAPISZ") { onZapisz() }
+                PrimaryButton("ZAPISZ") { onZapisz() }
             }
         }
     }

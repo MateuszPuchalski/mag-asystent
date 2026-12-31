@@ -252,7 +252,7 @@ fun SplashScreen(graph: AppGraph) {
         )
 
         Spacer(Modifier.weight(1f))
-        Text("wersja ${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = InkMute)
+        Text("wersja ${BuildConfig.VERSION_NAME}", fontSize = 13.sp, color = InkMute)
     }
 }
 
@@ -280,7 +280,7 @@ private fun AdresSerwera(
                 StanSerwera.SPRAWDZAM -> "Sprawdzam serwer $zapisany…"
                 else -> "Serwer: $zapisany"
             },
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             color = InkMute,
             textAlign = TextAlign.Center,
         )
@@ -299,7 +299,7 @@ private fun AdresSerwera(
     Text(
         "Fabrycznie wpisany jest serwer magazynu. Inny adres podaje się jako " +
             "http://<IP>:3001; w emulatorze hostem jest 10.0.2.2.",
-        fontSize = 11.sp,
+        fontSize = 13.sp,
         color = InkMute,
         textAlign = TextAlign.Center,
     )
