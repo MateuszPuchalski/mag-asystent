@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.delivery
 
+import pl.wertis.kolektor.ui.components.BrakDanych
+import pl.wertis.kolektor.core.net.zdanieBledu
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
@@ -42,9 +44,9 @@ import pl.wertis.kolektor.core.delivery.StanDokumentu
 import pl.wertis.kolektor.core.delivery.stanDokumentu
 import pl.wertis.kolektor.core.delivery.uporzadkujDokumenty
 import pl.wertis.kolektor.core.net.DeliveryDocument
-import pl.wertis.kolektor.core.net.DeliveryDocumentsResponse
 import pl.wertis.kolektor.core.text.filtrujSzukaniem
 import pl.wertis.kolektor.net.apiCall
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.components.LoadingRow
 import pl.wertis.kolektor.ui.components.OutlineButton
 import pl.wertis.kolektor.ui.components.WIcons
@@ -94,21 +96,36 @@ fun DeliveryDocumentsScreen(graph: AppGraph) {
     var reload by remember { mutableStateOf(0) }
     // posiew z cache: powrót na listę rysuje ostatni znany stan od razu,
     // świeży dociąga w tle — bez „Wczytywanie…" przy każdym wejściu
+    var blad by remember { mutableStateOf<String?>(null) }
     val odpowiedz by produceState(graph.cards.peekDocuments(), reload) {
         value = try {
-            apiCall { graph.api.deliveryDocuments() }.also { graph.cards.putDocuments(it) }
-        } catch (_: Exception) {
-            value ?: DeliveryDocumentsResponse()
+            apiCall { graph.api.deliveryDocuments() }.also { graph.cards.putDocuments(it) }.also { blad = null }
+        } catch (e: Exception) {
+            // stara lista zostaje, a brak listy to nie „brak dostaw"
+            blad = zdanieBledu(e, "Serwer nie oddał listy dostaw")
+            value
         }
     }
 
+    fun ponow() {
+        blad = null
+        reload++
+    }
+
+    /** Dokument w trakcie otwierania — drugie stuknięcie otwierałoby go dwa razy. */
+    var otwierany by remember { mutableStateOf(false) }
+
     fun open(d: DeliveryDocument) {
+        if (otwierany) return
+        otwierany = true
         scope.launch {
             try {
                 val r = apiCall { graph.api.openDelivery(d.dokId) }
                 graph.nav.openDelivery(r.deliveryId)
             } catch (e: Exception) {
-                graph.effects.toast(e.message ?: "Nie udało się otworzyć dostawy")
+                graph.zglosBlad(e, "Nie udało się otworzyć dostawy")
+            } finally {
+                otwierany = false
             }
         }
     }
@@ -119,7 +136,7 @@ fun DeliveryDocumentsScreen(graph: AppGraph) {
 
     val r = odpowiedz
     if (r == null) {
-        LoadingRow("Wczytywanie dostaw…")
+        blad?.let { BrakDanych(it, Modifier.padding(12.dp)) { ponow() } } ?: LoadingRow("Wczytywanie dostaw…")
         return
     }
 
@@ -160,6 +177,7 @@ fun DeliveryDocumentsScreen(graph: AppGraph) {
                     letterSpacing = 1.2.sp,
                     color = InkSoft,
                 )
+                blad?.let { BrakDanych("$it. Lista może być nieaktualna.") { ponow() } }
                 WertisTextField(
                     value = szukane,
                     onValueChange = { szukane = it },

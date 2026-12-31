@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.location
 
+import pl.wertis.kolektor.ui.components.BrakDanych
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -144,7 +145,9 @@ fun LocationScreen(graph: AppGraph) {
                 .also { graph.cards.putLocation(code, it) }
         }
     }.collectAsState(initial = Poll(seed, loading = seed == null))
-    val contents: List<ProductRow>? = poll.data ?: if (poll.loading) null else emptyList()
+    /* Brak odpowiedzi NIE jest pustym regałem. „Nic tu nie powinno leżeć"
+       pokazane przy zerwanym Wi-Fi odsyłało od półki pełnej towaru. */
+    val contents: List<ProductRow>? = poll.data
 
     /* Leniwa: regał miewa do dwustu towarów, każdy ze zdjęciem, a na ekranie
        mieści się kilka. Zwykła kolumna składała wszystkie i prosiła o wszystkie
@@ -166,7 +169,10 @@ fun LocationScreen(graph: AppGraph) {
         }
 
         when {
-            contents == null -> item(key = "stan") { LoadingRow() }
+            contents == null -> item(key = "stan") {
+                // bez przycisku: ekran pyta serwer sam co dwie sekundy
+                poll.error?.let { BrakDanych("$it. Nie wiem, co leży na tym regale — pytam dalej.") } ?: LoadingRow()
+            }
             // pusty regał to poprawna odpowiedź, nie awaria — magazynier skanuje
             // półkę także po to, żeby sprawdzić, czy jest wolna
             contents.isEmpty() -> item(key = "stan") {

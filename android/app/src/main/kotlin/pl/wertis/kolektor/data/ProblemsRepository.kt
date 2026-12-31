@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.data
 
+import pl.wertis.kolektor.core.net.zdanieBledu
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,6 @@ class ProblemsRepository(private val api: ApiService, private val scope: Corouti
         refreshNow()
         null
     } catch (e: Exception) {
-        e.message ?: "Nie udało się zamknąć wyjątku"
+        zdanieBledu(e, "Nie udało się zamknąć wyjątku")
     }
 }

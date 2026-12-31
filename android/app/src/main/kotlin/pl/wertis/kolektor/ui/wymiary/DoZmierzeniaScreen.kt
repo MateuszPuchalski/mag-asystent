@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.theme.BorderCol
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -356,8 +357,7 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
                 graph.feedback.beep(true)
                 graph.effects.toast("Cofnięte — do Subiekta nic nie poszło")
             } catch (e: ApiError) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Serwer nie cofnął pomiaru")
+                graph.zglosBlad(e, "Serwer nie cofnął pomiaru")
                 if (e.status == 409 && doCofniecia?.queueId == d.queueId) doCofniecia = null
             } catch (e: Exception) {
                 graph.feedback.beep(false)
@@ -393,8 +393,8 @@ fun DoZmierzeniaScreen(graph: AppGraph) {
                     fontWeight = FontWeight.Bold,
                     color = Ink,
                 )
-                Text("Skan towaru otwiera pomiar.", fontSize = 12.sp, color = InkMute)
-                bladListy?.let { Text(it, fontSize = 12.sp, color = AmberInk, fontWeight = FontWeight.SemiBold) }
+                Text("Skan towaru otwiera pomiar.", fontSize = 14.sp, color = InkMute)
+                bladListy?.let { Text(it, fontSize = 14.sp, color = AmberInk, fontWeight = FontWeight.SemiBold) }
             }
         }
         item(key = "filtry") { FiltryListy(filtr, pilneRazem, ::zmienFiltr, ::skanujKod) }

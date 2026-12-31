@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.problems
 
+import pl.wertis.kolektor.ui.components.LoadingRow
+import pl.wertis.kolektor.ui.components.BrakDanych
 import pl.wertis.kolektor.core.text.odmiana
 import pl.wertis.kolektor.ui.components.MinTap
 import androidx.compose.foundation.layout.heightIn
@@ -82,7 +84,15 @@ fun ProblemsScreen(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     var resolving by remember { mutableStateOf<ProblemView?>(null) }
 
-    LaunchedEffect(Unit) { graph.problemsRepo.refreshNow() }
+    val pobrane by graph.problemsRepo.loaded.collectAsStateWithLifecycle()
+    /** Pytanie do serwera w toku — dopiero po nim brak listy znaczy brak połączenia. */
+    var pytam by remember { mutableStateOf(true) }
+    var proba by remember { mutableStateOf(0) }
+    LaunchedEffect(proba) {
+        pytam = true
+        graph.problemsRepo.refreshNow()
+        pytam = false
+    }
 
     /* Osobne pobranie, nie rozszerzenie repozytorium: `problemsRepo` niesie
        LICZNIK na pasku każdego ekranu, a rozstrzygnięte nie są zaległością
@@ -110,6 +120,7 @@ fun ProblemsScreen(graph: AppGraph) {
                 scope.launch {
                     val err = graph.problemsRepo.resolve(p.id, note)
                     if (err != null) {
+                        graph.feedback.beep(false)
                         graph.effects.toast(err)
                     } else {
                         graph.feedback.beep(true)
@@ -127,7 +138,10 @@ fun ProblemsScreen(graph: AppGraph) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (problems.isEmpty()) {
+        if (!pobrane) {
+            // zielony ptaszek bez odpowiedzi serwera byłby obietnicą bez pokrycia
+            if (pytam) LoadingRow() else BrakDanych("Brak połączenia z serwerem. Nie wiem, czy są wyjątki.") { proba++ }
+        } else if (problems.isEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().cardSurface().padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,

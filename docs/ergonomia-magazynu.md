@@ -196,6 +196,7 @@ Kolumna **stan** mówi prawdę o dziś, nie o planie.
 | etykiety do przedruku | `/api/metrics`, udział wejść ręcznych per regał | mierzone |
 | towary bez czytelnego kodu | `/api/metrics`, udział wejść ręcznych per towar | mierzone |
 | cele dotyku poniżej 48 dp | `tools/ergonomia_check.py` | bramkowane |
+| błędy bez dźwięku i wibracji | `tools/ergonomia_check.py` | bramkowane |
 | liczba spojrzeń na ekran | — | niemierzone |
 | droga na zmianie, nawroty | — | niemierzone |
 | liczba schyleń i sięgnięć | — | niemierzone |
@@ -208,9 +209,9 @@ przy liczeniu sztuk to błąd ilościowy, który wychodzi dopiero przy remanenci
 
 ## Co pilnuje skrypt, a co człowiek
 
-`tools/ergonomia_check.py` mierzy JEDNĄ rzecz: cele dotyku na kolektorze.
-Skrypt szuka łańcuchów `Modifier` z `clickable`, które same ustawiają wysokość
-poniżej 48 dp.
+`tools/ergonomia_check.py` mierzy DWIE rzeczy na kolektorze. Pierwsza to cele
+dotyku: łańcuchy `Modifier` z `clickable`, które same ustawiają wysokość poniżej
+48 dp. Druga to nieme błędy: blok `catch`, który pokazuje toast bez sygnału.
 
 Reszty dekalogu nie mierzy nikt automatycznie. Liczba decyzji, kolejność
 informacji i koszt ruchu zostają do przeglądu przez człowieka.

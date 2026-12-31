@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.queue
 
+import pl.wertis.kolektor.ui.chrome.zglosBlad
+import pl.wertis.kolektor.ui.components.BrakDanych
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +98,7 @@ private fun badgeIcon(s: QueueStatus): ImageVector? = when (s) {
 @Composable
 fun QueueScreen(graph: AppGraph) {
     val queue by graph.queueRepo.queue.collectAsStateWithLifecycle()
+    val serwerMilczy by graph.queueRepo.serwerMilczy.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
 
@@ -111,7 +114,9 @@ fun QueueScreen(graph: AppGraph) {
         modifier = Modifier.fillMaxSize(),
     ) {
         if (items == null) {
-            LoadingRow()
+            // pętla kolejki pyta co 1,5 s, więc wystarczy powiedzieć, na co czeka ekran
+            if (serwerMilczy) BrakDanych("Brak połączenia z serwerem. Nie wiem, co czeka na zapis — pytam dalej.", Modifier.padding(12.dp))
+            else LoadingRow()
         } else if (items.isEmpty()) {
             Text(
                 "Kolejka pusta — wszystko zapisane w Subiekcie",
@@ -133,9 +138,10 @@ fun QueueScreen(graph: AppGraph) {
                             scope.launch {
                                 try {
                                     apiCall { graph.api.retry(item.id) }
+                                    graph.feedback.beep(true)
                                     graph.queueRepo.refreshNow()
                                 } catch (e: Exception) {
-                                    graph.effects.toast(if (e is ApiError) e.message ?: "Błąd" else "Błąd połączenia")
+                                    graph.zglosBlad(e, "Nie udało się ponowić")
                                 }
                             }
                         },
@@ -144,11 +150,13 @@ fun QueueScreen(graph: AppGraph) {
                                 try {
                                     apiCall { graph.api.cancel(item.id) }
                                     graph.queueRepo.refreshNow()
+                                    graph.feedback.beep(true)
                                     graph.effects.toast("Anulowano")
                                 } catch (e: Exception) {
-                                    graph.effects.toast(
-                                        if (e is ApiError && e.status == 409) "Worker już zabrał zadanie" else "Błąd połączenia"
-                                    )
+                                    if (e is ApiError && e.status == 409) {
+                                        graph.feedback.beep(false)
+                                        graph.effects.toast("Za późno — ten zapis już idzie do Subiekta")
+                                    } else graph.zglosBlad(e, "Nie udało się anulować")
                                 }
                             }
                         },

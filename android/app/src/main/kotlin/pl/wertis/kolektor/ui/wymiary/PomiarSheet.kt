@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.wymiary
 
+import pl.wertis.kolektor.ui.chrome.KomunikatWArkuszu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -179,6 +180,7 @@ fun PomiarSheet(
             shouldDismissOnBackPress = !wymuszony && !cokolwiekWpisane(wpisy),
         ),
     ) {
+        KomunikatWArkuszu()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

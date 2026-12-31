@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.scan
 
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.AppGraph
 import pl.wertis.kolektor.core.net.ScanResult
 import pl.wertis.kolektor.core.nav.Screen
@@ -72,9 +73,8 @@ suspend fun routeScan(
                 graph.effects.toast("Nieznany kod kreskowy: ${r.code}")
             }
         }
-    } catch (_: Exception) {
-        graph.feedback.beep(false)
-        graph.effects.toast("Błąd połączenia z serwerem")
+    } catch (e: Exception) {
+        graph.zglosBlad(e, "Serwer nie rozpoznał kodu — zeskanuj jeszcze raz")
     }
 }
 

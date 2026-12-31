@@ -1,7 +1,10 @@
 package pl.wertis.kolektor.ui.karton
 
+import pl.wertis.kolektor.ui.components.BrakDanych
+import pl.wertis.kolektor.core.net.zdanieBledu
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.theme.AmberLine
 import pl.wertis.kolektor.ui.components.MinTap
 import androidx.compose.foundation.border
@@ -148,11 +151,14 @@ fun KartonScreen(graph: AppGraph) {
         }
     }
 
+    /** Dlaczego nie ma zawartości — bez tego ekran „wczytywał się" bez końca. */
+    var bladWczytania by remember(id) { mutableStateOf<String?>(null) }
     LaunchedEffect(id, reload) {
         try {
             karton = apiCall { graph.api.kosz(id) }.kosz
         } catch (e: Exception) {
-            graph.effects.toast(e.message ?: "Nie udało się wczytać kartonu")
+            bladWczytania = zdanieBledu(e, "Nie udało się wczytać kartonu")
+            graph.zglosBlad(e, "Nie udało się wczytać kartonu")
         }
     }
 
@@ -176,8 +182,7 @@ fun KartonScreen(graph: AppGraph) {
                     reload++
                 }
             } catch (e: Exception) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się dodać towaru")
+                graph.zglosBlad(e, "Nie udało się dodać towaru")
             }
         }
     }
@@ -203,8 +208,7 @@ fun KartonScreen(graph: AppGraph) {
                 )
                 graph.nav.go(Screen.KARTONY)
             } catch (e: Exception) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się anulować kartonu")
+                graph.zglosBlad(e, "Nie udało się anulować kartonu")
             }
         }
     }
@@ -224,8 +228,7 @@ fun KartonScreen(graph: AppGraph) {
                 reload++
             } catch (e: Exception) {
                 // błąd słychać: człowiek patrzy w pudło, nie na ekran
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się zmienić ilości")
+                graph.zglosBlad(e, "Nie udało się zmienić ilości")
             }
         }
     }
@@ -237,8 +240,7 @@ fun KartonScreen(graph: AppGraph) {
                 edytowana = null
                 reload++
             } catch (e: Exception) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się usunąć pozycji")
+                graph.zglosBlad(e, "Nie udało się usunąć pozycji")
             }
         }
     }
@@ -262,7 +264,12 @@ fun KartonScreen(graph: AppGraph) {
     }
 
     if (k == null) {
-        LoadingRow("Wczytywanie kartonu…")
+        bladWczytania?.let {
+            BrakDanych(it, Modifier.padding(12.dp)) {
+                bladWczytania = null
+                reload++
+            }
+        } ?: LoadingRow("Wczytywanie kartonu…")
         return
     }
     if (fazaKartonu(k.status) != FazaKartonu.ZBIORKA) {
@@ -351,8 +358,7 @@ fun KartonScreen(graph: AppGraph) {
                         graph.feedback.beep(true)
                         reload++
                     } catch (e: Exception) {
-                        graph.feedback.beep(false)
-                        graph.effects.toast(e.message ?: "Nie udało się zatwierdzić")
+                        graph.zglosBlad(e, "Nie udało się zatwierdzić")
                     }
                 }
             }

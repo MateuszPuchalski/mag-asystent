@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.home
 
+import pl.wertis.kolektor.ui.components.BrakDanych
+import pl.wertis.kolektor.core.net.zdanieBledu
 import pl.wertis.kolektor.ui.theme.BarlowCond
 import android.os.SystemClock
 import androidx.compose.foundation.background
@@ -81,11 +83,31 @@ fun HomeScreen(graph: AppGraph) {
     var query by remember { mutableStateOf(graph.nav.pendingSearch.orEmpty()) }
     var results by remember { mutableStateOf<List<ProductRow>>(emptyList()) }
     var fetching by remember { mutableStateOf(false) }
+    /** Tekst, na który odpowiadają `results` — wyniki do innego tekstu są cudze. */
+    var wynikiDla by remember { mutableStateOf("") }
+    var bladSzukania by remember { mutableStateOf<String?>(null) }
     val recent by graph.recent.recent.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     // licznik szybkich znaków (skaner-klawiatura pisze <50 ms/znak)
     val fast = remember { object { var last = 0L; var count = 0 } }
+
+    suspend fun szukaj(tekst: String) {
+        fetching = true
+        bladSzukania = null
+        try {
+            results = apiCall { graph.api.search(tekst) }.results
+            wynikiDla = tekst
+        } catch (e: Exception) {
+            /* Wyniki do POPRZEDNIEGO tekstu znikają. Zostawione pod nowym
+               otwierały enterem cudzy towar i wyglądały jak odpowiedź. */
+            bladSzukania = zdanieBledu(e, "Serwer nie odpowiedział na szukanie")
+            results = emptyList()
+            wynikiDla = tekst
+        } finally {
+            fetching = false
+        }
+    }
 
     val queryFlow = remember { MutableStateFlow(graph.nav.pendingSearch.orEmpty()) }
     LaunchedEffect(Unit) {
@@ -94,16 +116,11 @@ fun HomeScreen(graph: AppGraph) {
             val trimmed = q.trim()
             if (trimmed.isEmpty()) {
                 results = emptyList()
+                wynikiDla = ""
+                bladSzukania = null
                 return@collectLatest
             }
-            fetching = true
-            try {
-                results = apiCall { graph.api.search(trimmed) }.results
-            } catch (_: Exception) {
-                /* offline — zostaw poprzednie wyniki */
-            } finally {
-                fetching = false
-            }
+            szukaj(trimmed)
         }
     }
 
@@ -135,7 +152,13 @@ fun HomeScreen(graph: AppGraph) {
             // która etykieta jest nieczytelna i wymaga przedruku
             scope.launch { handleScan(v, manual = !zeSkanera) }
         } else {
-            results.firstOrNull()?.let { openRow(it) }
+            /* Enter szybszy niż odpowiedź otwierał pierwszy wynik do tekstu
+               SPRZED chwili. Czekamy na wynik tego, co stoi w polu. */
+            if (wynikiDla == v) results.firstOrNull()?.let { openRow(it) }
+            else scope.launch {
+                szukaj(v)
+                if (wynikiDla == v && query.trim() == v) results.firstOrNull()?.let { openRow(it) }
+            }
         }
     }
 
@@ -170,9 +193,11 @@ fun HomeScreen(graph: AppGraph) {
                 results.forEach { row ->
                     ProductRowCard(graph, row) { openRow(row) }
                 }
+            } else if (bladSzukania != null && !fetching) {
+                BrakDanych(bladSzukania.orEmpty()) { scope.launch { szukaj(q) } }
             } else {
                 Text(
-                    if (fetching) "Szukam…" else "Brak wyników dla „$q”",
+                    if (fetching || wynikiDla != q) "Szukam…" else "Brak wyników dla „$q”",
                     color = InkMute,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
