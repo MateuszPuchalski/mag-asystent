@@ -14,6 +14,7 @@ import path from "node:path";
    z sieci hali trafia wprost tutaj.                                          */
 
 process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "wertis-przes-")), "t.db");
+process.env.MAG_ID_ODP = "9";
 
 let db: typeof import("../db/db.js").db;
 let nowIso: typeof import("../db/db.js").nowIso;
@@ -43,6 +44,7 @@ beforeEach(() => {
   insMag.run(config.magId.MGP, "MGP", "Strefa przyjęć");
   insMag.run(config.magId.ZWROTY, "ZWROTY", "Zwroty od klientów");
   insMag.run(90, "SERWIS", "Warsztat");
+  insMag.run(9, "ODP", "Odpad");
 
   db()
     .prepare(
@@ -190,6 +192,55 @@ test("skan półki, którą towar już ma, jest dowodem, nie zapisem", () => {
     zadania().map((z) => z.type),
     ["mm"]
   );
+});
+
+/* ── Odpad ───────────────────────────────────────────────────────────────── */
+
+const naOdpad = (wejscie: Partial<Parameters<typeof P.przesunStan>[0]> = {}) =>
+  przesun({ magFrom: config.magId.MAG, magTo: 9, location: null, powod: "pęknięta obudowa", ...wejscie });
+
+test("na odpad bez powodu nie przechodzi, także z samymi spacjami", () => {
+  for (const powod of [undefined, null, "", "  \n "]) {
+    const r = naOdpad({ powod });
+    assert.ok("error" in r);
+    assert.match(r.error, /dlaczego/);
+  }
+  assert.equal(zadania().length, 0, "odmowa nie zostawia dokumentu w kolejce");
+});
+
+test("powód stoi w opisie zadania i w dzienniku, a treść MM się nie zmienia", () => {
+  assert.ok("ok" in naOdpad({ powod: "  pęknięta\nobudowa " }));
+  const q = db().prepare("SELECT label, detail, payload FROM sfera_queue").get() as {
+    label: string; detail: string; payload: string;
+  };
+  assert.equal(q.label, "Na odpad · W32-0401");
+  assert.equal(q.detail, "2 szt MAG→ODP · pęknięta obudowa");
+  // worker Sfery czyta payload, więc nowe pole byłoby zmianą jego kontraktu
+  assert.deepEqual(JSON.parse(q.payload), {
+    magFrom: config.magId.MAG, magTo: 9, items: [{ twId: TW, qty: 2 }],
+  });
+  const e = db().prepare("SELECT payload FROM events WHERE type='przesuniecie'").get() as { payload: string };
+  assert.equal(JSON.parse(e.payload).powod, "pęknięta obudowa");
+});
+
+test("powód ponad limit odpada, zamiast zostać po cichu ucięty", () => {
+  const r = naOdpad({ powod: "x".repeat(P.POWOD_MAX + 1) });
+  assert.ok("error" in r);
+});
+
+test("odpad ukryty na karcie dalej przyjmuje towar", () => {
+  db().prepare("INSERT INTO magazyn_widocznosc(mag_id, ukryty) VALUES (9, 1)").run();
+  assert.ok("ok" in naOdpad());
+});
+
+test("pozycja dostawy nie idzie na odpad — uszkodzenie zgłasza się dostawcy", () => {
+  const r = naOdpad({ magFrom: config.magId.MGP, lineId });
+  assert.ok("error" in r);
+  assert.match(r.error, /PROBLEM/);
+});
+
+test("zwykłe przesunięcie nie pyta o powód", () => {
+  assert.ok("ok" in przesun({ magFrom: config.magId.MAG, magTo: 90, location: null }));
 });
 
 /* ── Niezmiennik kolejności ──────────────────────────────────────────────── */

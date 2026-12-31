@@ -58,6 +58,14 @@ class PrzesuniecieModelTest {
         assertTrue(pytamyOPolke(MAG, MAG))
     }
 
+    @Test fun `na odpad bez powodu nie przechodzi`() {
+        fun odpad(powod: String) =
+            przesuniecieBlocker(MAG, 9L, 2.0, 10.0, null, MAG, naOdpad = true, powod = powod)
+        assertNotNull(odpad(""))
+        assertNotNull(odpad("   "))
+        assertNull(odpad("pęknięta obudowa"))
+    }
+
     /** Kolejność komunikatów jest treścią: pierwszy jest tym, który człowiek zobaczy. */
     @Test fun `brak magazynu pyta o magazyn, nie o ilosc`() {
         assertEquals("Wybierz magazyn docelowy", blocker(magTo = null, qty = null))

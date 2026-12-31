@@ -81,9 +81,9 @@ Kolektor przy rozkładaniu:
 `server/src/services/przesuniecie.ts`, arkusz
 `android/app/…/ui/przesuniecie/PrzesuniecieSheet.kt`.
 
-Jedyne miejsce, w którym powstaje dokument MM. Wychodzi z trzech miejsc: kafla
-magazynu na karcie towaru, podlinijki „MGP N" w nagłówku karty oraz z wiersza
-kontenera na liście dostawy.
+Jedyne miejsce, w którym powstaje dokument MM. Z karty towaru wychodzi trzema
+drogami: kaflem magazynu, podlinijką „MGP N" w nagłówku i przyciskiem NA ODPAD.
+Czwarta droga to wiersz kontenera na liście dostawy.
 
 1. **Ile wolno** — stan magazynu źródłowego minus przesunięcia, które już
    czekają w kolejce. Kolejka jest zarazem rezerwacją.
@@ -93,6 +93,12 @@ kontenera na liście dostawy.
 4. **Zapis** — `set_location` do kolejki, a dopiero po nim `mm` (patrz
    niezmiennik niżej). Skan półki, którą towar już ma, jest dowodem, nie
    zapisem.
+
+**Na odpad** idzie ta sama droga, z magazynem `MAG_ID_ODP` jako celem. Powód
+jest obowiązkowy, do 200 znaków. Widać go w kolejce, w historii towaru
+i w dzienniku. Na dokumencie MM w Subiekcie go nie ma. Przycisk NA ODPAD bierze
+towar z hali i pokazuje się tylko przy ustawionym `MAG_ID_ODP`. Pozycja dostawy
+na odpad nie idzie, bo uszkodzenie zgłasza się dostawcy.
 
 Przesunięcie **nie ma bufora offline**. Walidacja „dostępne minus w drodze"
 liczy się na serwerze w chwili zapisu. Operacja odtworzona po dwóch godzinach

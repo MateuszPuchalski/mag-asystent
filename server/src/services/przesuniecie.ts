@@ -26,7 +26,12 @@ export interface PrzesuniecieInput {
   lineId?: number | null;
   /** Kod półki WPISANY z ręki — zasila raport etykiet do przedruku. */
   recznie?: boolean;
+  /** Dlaczego towar tam idzie. Wymagany przy magazynie odpadu. */
+  powod?: string | null;
 }
+
+/** Tyle mieści się w wierszu kolejki i historii bez zasłaniania reszty. */
+export const POWOD_MAX = 200;
 
 export interface PrzesuniecieWynik {
   ok: true;
@@ -64,7 +69,10 @@ export function przesunStan(
      (patrz `magazyny.ts`), więc filtr po stronie kolektora znaczyłby, że jedna
      osoba może przesunąć tam, gdzie druga nawet nie widzi magazynu. */
   if (zrodlo.ukryty) return { error: `Magazyn ${zrodlo.kod} jest ukryty w ustawieniach` };
-  if (cel.ukryty) return { error: `Magazyn ${cel.kod} jest ukryty w ustawieniach` };
+  /* Odpad przyjmuje także ukryty. Ukrycie zdejmuje jego stan z karty, a nie
+     zabrania wyrzucać: na odpad prowadzi osobny przycisk i osobny numer
+     w konfiguracji, więc nikt nie trafi tam przez pomyłkę z listy. */
+  if (cel.ukryty && !cel.odpad) return { error: `Magazyn ${cel.kod} jest ukryty w ustawieniach` };
 
   if (!Number.isFinite(input.qty) || input.qty <= 0) {
     return { error: "Ilość musi być większa od zera" };
@@ -95,6 +103,20 @@ export function przesunStan(
   if (kod) {
     const locErr = validateDeliveryLocation(kod);
     if (locErr) return { error: locErr };
+  }
+
+  /* Powód jest OBOWIĄZKOWY przy odpadzie, bo po miesiącu nikt nie odtworzy,
+     czemu sprawny z nazwy towar zszedł ze sprzedaży. Białe znaki sklejamy:
+     tekst staje w jednym wierszu kolejki. */
+  const powod = input.powod?.replace(/\s+/g, " ").trim() || null;
+  if (cel.odpad && !powod) return { error: "Napisz, dlaczego towar idzie na odpad" };
+  if (powod && powod.length > POWOD_MAX) {
+    return { error: `Powód może mieć najwyżej ${POWOD_MAX} znaków` };
+  }
+  /* Odłożenie pozycji dostawy wymaga półki na hali, a odpad jej nie ma.
+     Uszkodzenie z dostawy ma własną drogę: zgłoszenie idzie do dostawcy. */
+  if (cel.odpad && input.lineId) {
+    return { error: "Uszkodzony towar z dostawy zgłoś przyciskiem PROBLEM" };
   }
 
   const queueIds: number[] = [];
@@ -154,8 +176,10 @@ export function przesunStan(
            czeka: przesunięcie na nieksięgowanym dokumencie nie ma prawa
            wejść. */
         sourceDocId: input.lineId ? dokumentLinii(input.lineId) : null,
-        label: `Przesunięcie · ${towar.symbol}`,
-        detail: `${input.qty} szt ${zrodlo.kod}→${cel.kod}`,
+        label: `${cel.odpad ? "Na odpad" : "Przesunięcie"} · ${towar.symbol}`,
+        /* Powód w opisie zadania, bo ten sam opis pokazują kolejka i historia
+           towaru. Kto pyta „czemu tego nie ma", trafia właśnie tam. */
+        detail: `${input.qty} szt ${zrodlo.kod}→${cel.kod}${powod ? ` · ${powod}` : ""}`,
       })
     );
   });
@@ -181,6 +205,7 @@ export function przesunStan(
     dostepnePrzed,
     location: kod,
     lineId: input.lineId ?? null,
+    ...(powod ? { powod } : {}),
     queueIds,
   });
   return { ok: true, queueIds, dostepnePrzed };

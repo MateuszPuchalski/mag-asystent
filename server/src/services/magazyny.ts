@@ -23,6 +23,12 @@ export interface Magazyn {
   nazwa: string;
   rola: RolaMagazynu;
   ukryty: boolean;
+  /**
+   * Magazyn odpadu (`MAG_ID_ODP`). Osobna flaga, nie rola: rola chowa magazyn
+   * z listy „pozostałych" na karcie i zabrania go ukryć, a odpad ma zostać
+   * zwykłym wierszem ze stanem.
+   */
+  odpad: boolean;
 }
 
 /** Stan towaru w magazynie bez roli — to, co dochodzi na kartę. */
@@ -47,6 +53,13 @@ export function rolaMagazynu(magId: number): RolaMagazynu {
   if (magId === config.magId.ZWROTY) return "ZWROTY";
   return null;
 }
+
+/**
+ * Czy to magazyn odpadu. Numer z rolą nim nie jest: wpisany przez pomyłkę
+ * numer hali kazałby tłumaczyć się z każdego odłożenia na półkę.
+ */
+export const jestOdpadem = (magId: number): boolean =>
+  config.magId.ODP > 0 && magId === config.magId.ODP && rolaMagazynu(magId) === null;
 
 /**
  * MAG, MGP i Zwroty nie dają się ukryć — i to nie jest ostrożność, tylko
@@ -86,6 +99,7 @@ function obliczListeMagazynow(): Magazyn[] {
     // rola wygrywa nad zapisem: gdyby ktoś ukrył magazyn, a potem przypisał mu
     // rolę w konfiguracji, ma być widoczny mimo starego wpisu
     ukryty: ukryte.has(m.mag_id) && daSieUkryc(m.mag_id),
+    odpad: jestOdpadem(m.mag_id),
   }));
 }
 

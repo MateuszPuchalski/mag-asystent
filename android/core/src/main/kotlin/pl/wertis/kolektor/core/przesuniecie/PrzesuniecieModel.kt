@@ -15,6 +15,7 @@ package pl.wertis.kolektor.core.przesuniecie
  *
  * @param magMag identyfikator hali; przy nim i tylko przy nim adres ma sens
  * @param dostepne stan źródła pomniejszony o przesunięcia już w kolejce
+ * @param naOdpad cel jest magazynem odpadu; wtedy i tylko wtedy pytamy o powód
  */
 fun przesuniecieBlocker(
     magFrom: Long?,
@@ -23,6 +24,8 @@ fun przesuniecieBlocker(
     dostepne: Double,
     location: String?,
     magMag: Long,
+    naOdpad: Boolean = false,
+    powod: String = "",
 ): String? = when {
     magFrom == null -> "Wybierz magazyn źródłowy"
     magTo == null -> "Wybierz magazyn docelowy"
@@ -37,8 +40,13 @@ fun przesuniecieBlocker(
        trafił tam, gdzie system myśli; przy innym celu nie ma czego zeskanować,
        a zapisany kod nadpisałby adres hali adresem, którego na hali nie ma. */
     magTo == magMag && location.isNullOrBlank() -> "Zeskanuj półkę, na którą kładziesz towar"
+    /* Po miesiącu nikt nie odtworzy, czemu towar zszedł ze sprzedaży. */
+    naOdpad && powod.isBlank() -> "Napisz, dlaczego towar idzie na odpad"
     else -> null
 }
+
+/** Tyle przyjmuje serwer (`POWOD_MAX` w `przesuniecie.ts`). */
+const val POWOD_MAX = 200
 
 /** Czy przy tym celu w ogóle pytamy o półkę. Ekran chowa wtedy całą strefę skanu. */
 fun pytamyOPolke(magTo: Long?, magMag: Long): Boolean = magTo == magMag

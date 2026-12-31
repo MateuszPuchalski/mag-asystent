@@ -19,6 +19,7 @@ export async function przesuniecieRoutes(app: FastifyInstance) {
       location?: string;
       lineId?: number;
       recznie?: boolean;
+      powod?: string;
     };
   }>("/api/przesuniecie", async (req, reply) => {
     const b = req.body ?? {};
@@ -31,6 +32,8 @@ export async function przesuniecieRoutes(app: FastifyInstance) {
         location: b.location ?? null,
         lineId: b.lineId ?? null,
         recznie: b.recznie === true,
+        // liczba albo obiekt zamiast tekstu to brak powodu, nie błąd 500
+        powod: typeof b.powod === "string" ? b.powod : null,
       },
       userOf(req)
     );
