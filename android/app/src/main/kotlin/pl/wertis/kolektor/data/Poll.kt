@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.data
 
+import pl.wertis.kolektor.core.net.zdanieBledu
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
@@ -30,7 +31,7 @@ fun <T> pollFlow(
             last = fetch()
             emit(Poll(last, error = null, loading = false))
         } catch (e: Exception) {
-            emit(Poll(last, error = e.message ?: "błąd", loading = false))
+            emit(Poll(last, error = zdanieBledu(e, "Serwer nie oddał danych"), loading = false))
         }
         if (kick != null) withTimeoutOrNull(intervalMs) { kick.first() } else delay(intervalMs)
     }

@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.product
 
+import pl.wertis.kolektor.ui.chrome.KomunikatWArkuszu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ fun LocChoiceSheet(
     var pickOne by remember(code) { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onClose, containerColor = CardWhite) {
+        KomunikatWArkuszu()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

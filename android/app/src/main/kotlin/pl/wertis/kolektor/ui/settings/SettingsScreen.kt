@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.settings
 
+import pl.wertis.kolektor.core.net.zdanieBledu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -307,7 +308,7 @@ private fun MagazynySekcja(graph: AppGraph) {
             ukryte = r.filter { it.ukryty }.map { it.magId }.toSet()
         } catch (e: Exception) {
             // ze starą listą da się pracować; bez żadnej — trzeba powiedzieć czemu
-            if (magazyny.isEmpty()) blad = e.message ?: "Nie udało się pobrać listy magazynów"
+            if (magazyny.isEmpty()) blad = zdanieBledu(e, "Nie udało się pobrać listy magazynów")
         }
     }
 
@@ -383,7 +384,8 @@ private fun MagazynySekcja(graph: AppGraph) {
                             graph.magazynyRepo.przyjmij(r.magazyny)
                             graph.effects.toast("Zapisano widoczność magazynów")
                         } catch (e: Exception) {
-                            blad = e.message ?: "Nie udało się zapisać"
+                            blad = zdanieBledu(e, "Nie udało się zapisać")
+                            graph.feedback.beep(false)
                         } finally {
                             zapisuje = false
                         }

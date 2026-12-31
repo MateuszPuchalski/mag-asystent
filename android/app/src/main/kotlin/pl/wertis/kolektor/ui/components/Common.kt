@@ -302,6 +302,31 @@ fun LoadingRow(text: String = "Wczytywanie…") {
     }
 }
 
+/**
+ * Dane się NIE wczytały — osobny stan, nie pusta lista.
+ *
+ * Pusta lista jest odpowiedzią („nie ma pracy", „regał wolny"), a brak
+ * odpowiedzi nią nie jest. Pokazane tak samo wysyłają człowieka od pełnego
+ * regału albo każą mu wrócić bez dostawy, która czeka.
+ *
+ * @param onPonow `null`, gdy ekran i tak pyta serwer sam co chwilę.
+ */
+@Composable
+fun BrakDanych(tresc: String, modifier: Modifier = Modifier, onPonow: (() -> Unit)? = null) {
+    Column(
+        modifier = modifier.fillMaxWidth().cardSurface(background = AmberBg, borderColor = AmberLine).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(WIcons.Alert, null, tint = AmberInk, modifier = Modifier.size(22.dp))
+            Text(tresc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+        }
+        if (onPonow != null) {
+            OutlineButton("SPRÓBUJ JESZCZE RAZ", tall = true, modifier = Modifier.fillMaxWidth(), onClick = onPonow)
+        }
+    }
+}
+
 /** Wiersz wyniku wyszukiwania / zawartości lokalizacji (ProductRow). */
 @Composable
 fun ProductRowCard(graph: AppGraph, row: ProductRow, onClick: () -> Unit) {

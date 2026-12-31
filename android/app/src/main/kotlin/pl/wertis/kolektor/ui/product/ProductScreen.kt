@@ -1,6 +1,8 @@
 package pl.wertis.kolektor.ui.product
 
+import pl.wertis.kolektor.ui.components.BrakDanych
 import androidx.compose.ui.text.style.TextOverflow
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.components.MinTap
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
@@ -133,6 +135,8 @@ fun ProductScreen(graph: AppGraph) {
        wszystkie adresy naraz. */
     var pendingLoc by remember(id) { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    /** Adres w drodze do serwera — powtórzony skan tej samej półki nie jest pomyłką. */
+    var zapisywany by remember { mutableStateOf<String?>(null) }
     /** Otwarte przesunięcie: skąd i ile wolno stamtąd wziąć. */
     var przesun by remember(id) { mutableStateOf<Zrodlo?>(null) }
     /** Arkusz nadania kodu kreskowego (0.37.0). */
@@ -171,14 +175,16 @@ fun ProductScreen(graph: AppGraph) {
     fun saveLoc(choice: LocChoice) {
         if (saving) return
         saving = true
+        zapisywany = choice.value
         scope.launch {
             try {
                 saveLocation(graph, id, choice, locInfo)
                 pendingLoc = null
             } catch (e: Exception) {
-                graph.effects.toast(e.message ?: "Błąd zapisu")
+                graph.zglosBlad(e, "Błąd zapisu")
             } finally {
                 saving = false
+                zapisywany = null
             }
         }
     }
@@ -192,7 +198,15 @@ fun ProductScreen(graph: AppGraph) {
                 graph.effects.toast(err)
                 graph.feedback.beep(false)
             }
-            scan.code in card.locs -> graph.effects.toast("Towar już ma lokalizację ${scan.code}")
+            saving -> if (scan.code != zapisywany) {
+                // skan pominięty bez dźwięku wyglądał jak zapisany adres
+                graph.feedback.beep(false)
+                graph.effects.toast("Poprzedni adres jeszcze się zapisuje — zeskanuj ${scan.code} za chwilę")
+            }
+            scan.code in card.locs -> {
+                graph.feedback.beep(false)
+                graph.effects.toast("Towar już ma lokalizację ${scan.code}")
+            }
             card.locs.size > 1 -> pendingLoc = scan.code
             else -> saveLoc(LocChoice(LocAction.REPLACE, scan.code))
         }
@@ -200,7 +214,7 @@ fun ProductScreen(graph: AppGraph) {
     }
 
     if (p == null) {
-        LoadingRow("Wczytywanie karty…")
+        poll.error?.let { BrakDanych("$it. Pytam dalej.", Modifier.padding(12.dp)) } ?: LoadingRow("Wczytywanie karty…")
         return
     }
 
@@ -289,7 +303,7 @@ fun ProductScreen(graph: AppGraph) {
                     val r = apiCall { graph.api.openDelivery(d.dokId) }
                     graph.nav.openDelivery(r.deliveryId, zaznaczTwId = p.id)
                 } catch (e: Exception) {
-                    graph.effects.toast(e.message ?: "Nie udało się otworzyć dostawy")
+                    graph.zglosBlad(e, "Nie udało się otworzyć dostawy")
                 }
             }
         }
@@ -416,7 +430,7 @@ fun ProductScreen(graph: AppGraph) {
                                     chipMenu = null
                                     graph.feedback.beep(true)
                                 } catch (e: Exception) {
-                                    graph.effects.toast(e.message ?: "Błąd zapisu")
+                                    graph.zglosBlad(e, "Błąd zapisu")
                                 }
                             }
                         }
@@ -435,7 +449,7 @@ fun ProductScreen(graph: AppGraph) {
                                    sekunda nie wyglądała jak martwy przycisk. */
                                 graph.feedback.beep(true)
                             } catch (e: Exception) {
-                                graph.effects.toast(e.message ?: "Błąd zapisu")
+                                graph.zglosBlad(e, "Błąd zapisu")
                             }
                         }
                     }

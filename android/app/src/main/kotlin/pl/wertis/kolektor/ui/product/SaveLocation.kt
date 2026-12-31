@@ -57,7 +57,9 @@ suspend fun saveLocation(
        wylicza serwer ze SWOJEJ kolejki, a operacja jeszcze do niego nie dotarła.
        Bez tego jednego zdania zapis w trybie samolotowym nie dawałby żadnego
        potwierdzenia. Toast, nie nakładka: leży na dole, niczego nie zasłania. */
-    if (res.offline) graph.effects.toast("Zapisano lokalnie · ${choice.value} — czeka na sieć")
-    // kod spoza wykazu to nie błąd, ale magazynier ma go zobaczyć
-    warn?.let { graph.effects.toast(it) }
+    val offline = if (res.offline) "Zapisano lokalnie · ${choice.value} — czeka na sieć" else null
+    /* Kod spoza wykazu to nie błąd, ale magazynier ma go zobaczyć. JEDEN toast
+       na oba zdania, bo drugi zasłaniałby pierwszy w tej samej chwili. */
+    val zdania = listOfNotNull(offline, warn)
+    if (zdania.isNotEmpty()) graph.effects.toast(zdania.joinToString("\n"))
 }

@@ -11,7 +11,7 @@ Kolektor ma JEDNO źródło minimalnego celu dotyku: `MinTap` w `Common.kt`.
 Ekrany, które budują własny klikalny `Box`, to źródło omijają — i trzy takie
 miejsca w repo faktycznie zjechały poniżej progu, zanim ten skrypt powstał.
 
-CO SPRAWDZA. Dwie rzeczy:
+CO SPRAWDZA. Trzy rzeczy:
 
   1. Łańcuch `Modifier` z `clickable` (albo `toggleable`, `selectable`,
      `combinedClickable`), który SAM ustawia wysokość poniżej 48 dp. Liczą się
@@ -20,6 +20,10 @@ CO SPRAWDZA. Dwie rzeczy:
 
   2. Że `MinTap` nadal istnieje, ma jedno źródło i nie zszedł poniżej 48 dp.
      Bez tego całą bramkę omija się jedną linijką w `Common.kt`.
+
+  3. Że błąd SŁYCHAĆ (punkt 7 dekalogu). Blok `catch`, który pokazuje toast
+     bez żadnego sygnału, zostawia człowieka patrzącego na półkę z myślą, że
+     zapis się udał. Drogą jest `graph.zglosBlad(e, "…")` — robi jedno i drugie.
 
 ZWOLNIENIA SĄ JAWNE. Komentarz `ergonomia: <powód>` w linii łańcucha albo tuż
 nad nim zdejmuje zgłoszenie. Powód musi mieć co najmniej trzy wyrazy, bo
@@ -58,6 +62,7 @@ WYMIAROWE = ("size", "height", "heightIn", "sizeIn", "defaultMinSize", "required
 
 DP = re.compile(r"(\d+(?:\.\d+)?)\s*\.dp")
 POWOD = re.compile(r"ergonomia:\s*(.+)")
+CATCH = re.compile(r"\bcatch\s*\(")
 MINTAP_DEF = re.compile(r"^\s*(?:internal\s+|private\s+|public\s+)?val\s+MinTap\s*=\s*(\d+(?:\.\d+)?)\.dp",
                         re.MULTILINE)
 
@@ -231,6 +236,28 @@ def sprawdz_plik(sciezka: Path) -> int:
     return bad
 
 
+def sprawdz_nieme_bledy(sciezka: Path) -> int:
+    """Blok `catch` z toastem musi też dać sygnał."""
+    src = bez_komentarzy(sciezka.read_text(encoding="utf-8"))
+    bad = 0
+    for m in CATCH.finditer(src):
+        poczatek = src.find("{", domykajacy(src, m.end() - 1))
+        if poczatek < 0:
+            continue
+        glebokosc, koniec = 0, len(src)
+        for i in range(poczatek, len(src)):
+            glebokosc += {"{": 1, "}": -1}.get(src[i], 0)
+            if glebokosc == 0:
+                koniec = i
+                break
+        cialo = src[poczatek:koniec]
+        if "effects.toast(" in cialo and "feedback." not in cialo and "zglosBlad(" not in cialo:
+            print(f"NIEMY BŁĄD      {etykieta(sciezka)}:{linia(src, m.start())} → toast bez sygnału, "
+                  f"użyj graph.zglosBlad(e, \"…\")")
+            bad += 1
+    return bad
+
+
 def sprawdz_zrodlo_progu() -> int:
     """`MinTap` ma jedno źródło i nie schodzi poniżej progu."""
     if not WSPOLNE.exists():
@@ -263,8 +290,9 @@ def main(argv: list[str]) -> int:
     bad = sprawdz_zrodlo_progu()
     for p in pliki:
         bad += sprawdz_plik(p)
+        bad += sprawdz_nieme_bledy(p)
     print(f"\nprzeskanowanych plików: {len(pliki)}")
-    print("OK — cele dotyku zgodne z docs/ergonomia-magazynu.md"
+    print("OK — cele dotyku i sygnały błędów zgodne z docs/ergonomia-magazynu.md"
           if not bad else f"\n{bad} rozbieżności")
     return 1 if bad else 0
 

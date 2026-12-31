@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.przesuniecie
 
+import pl.wertis.kolektor.ui.chrome.KomunikatWArkuszu
 import pl.wertis.kolektor.core.text.jednostka
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import pl.wertis.kolektor.AppGraph
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.product.MiniaturaTowaru
 import pl.wertis.kolektor.core.net.MagazynInfo
 import pl.wertis.kolektor.core.net.PrzesuniecieBody
@@ -197,8 +199,7 @@ fun PrzesuniecieSheet(
                 graph.effects.toast("Przesunięto ${iloscZJednostka(ile, unit)} → $kod")
                 onDone()
             } catch (e: Exception) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się przesunąć")
+                graph.zglosBlad(e, "Nie udało się przesunąć")
             } finally {
                 busy = false
             }
@@ -206,6 +207,7 @@ fun PrzesuniecieSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onCancel, containerColor = Paper) {
+        KomunikatWArkuszu()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

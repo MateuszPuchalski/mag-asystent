@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.delivery
 
+import pl.wertis.kolektor.ui.chrome.KomunikatWArkuszu
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.wertis.kolektor.AppGraph
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.product.MiniaturaTowaru
 import pl.wertis.kolektor.core.net.DeliveryLineView
 import pl.wertis.kolektor.core.net.PrzesylkaBody
@@ -157,6 +159,7 @@ fun ProblemSheet(
             pending = file
             camera.launch(uri)
         }.onFailure {
+            graph.feedback.beep(false)
             graph.effects.toast("Brak aparatu na tym urządzeniu")
         }
     }
@@ -207,6 +210,7 @@ fun ProblemSheet(
                     withContext(Dispatchers.IO) { PhotoCapture.encode(it) }
                 }
                 if (photoFile != null && base64 == null) {
+                    graph.feedback.beep(false)
                     graph.effects.toast("Nie udało się odczytać zdjęcia — zrób je jeszcze raz")
                     busy = false
                     return@launch
@@ -246,8 +250,7 @@ fun ProblemSheet(
                 graph.effects.toast("Zgłoszono: ${t.label}")
                 onDone()
             } catch (e: Exception) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się zgłosić")
+                graph.zglosBlad(e, "Nie udało się zgłosić")
             } finally {
                 busy = false
             }
@@ -261,6 +264,7 @@ fun ProblemSheet(
         },
         containerColor = Paper,
     ) {
+        KomunikatWArkuszu()
     Column(
         modifier = Modifier
             .fillMaxWidth()

@@ -1,5 +1,8 @@
 package pl.wertis.kolektor.ui.delivery
 
+import pl.wertis.kolektor.ui.components.BrakDanych
+import pl.wertis.kolektor.core.net.zdanieBledu
+import pl.wertis.kolektor.ui.chrome.KomunikatWArkuszu
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import pl.wertis.kolektor.AppGraph
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.product.EanSheet
 import pl.wertis.kolektor.ui.product.MiniaturaTowaru
 import pl.wertis.kolektor.core.delivery.StatusLinii
@@ -163,10 +167,12 @@ fun DeliveryLinesScreen(graph: AppGraph) {
     /* Posiew z cache: `reload++` po każdym odłożeniu wymusza świeży odczyt,
        ale stary widok zostaje na ekranie do jego przyjścia — między dwiema
        pozycjami z kartonu nie ma już mignięcia „Wczytywanie…". */
+    var bladWczytania by remember(id) { mutableStateOf<String?>(null) }
     val view by produceState(graph.cards.peekDelivery(id), id, reload) {
         value = try {
             apiCall { graph.api.delivery(id) }.also { graph.cards.putDelivery(id, it) }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            bladWczytania = zdanieBledu(e, "Serwer nie oddał dostawy")
             value
         }
     }
@@ -432,8 +438,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                 )
             }
         } catch (e: Exception) {
-            graph.feedback.beep(false)
-            graph.effects.toast(e.message ?: "Błąd skanu")
+            graph.zglosBlad(e, "Błąd skanu")
         }
     }
 
@@ -559,8 +564,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                 reload++
                 graph.effects.toast("${line.sym} już odłożona — zapis wszedł wcześniej")
             } else {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Błąd zapisu")
+                graph.zglosBlad(e, "Błąd zapisu")
             }
         } finally {
             busy = false
@@ -688,8 +692,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                 reload++
                 graph.queueRepo.refreshNow()
             } catch (e: Exception) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się — spróbuj jeszcze raz")
+                graph.zglosBlad(e, "Nie udało się — spróbuj jeszcze raz")
             } finally {
                 busy = false
             }
@@ -735,7 +738,12 @@ fun DeliveryLinesScreen(graph: AppGraph) {
 
     val v = view
     if (v == null) {
-        LoadingRow("Wczytywanie dostawy…")
+        bladWczytania?.let {
+            BrakDanych(it, Modifier.padding(12.dp)) {
+                bladWczytania = null
+                reload++
+            }
+        } ?: LoadingRow("Wczytywanie dostawy…")
         return
     }
 
@@ -1141,9 +1149,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                                     try {
                                         zakonczenie = apiCall { graph.api.deliveryZakonczenie(id) }
                                     } catch (e: Exception) {
-                                        graph.effects.toast(
-                                            e.message ?: "Nie udało się policzyć podsumowania"
-                                        )
+                                        graph.zglosBlad(e, "Nie udało się policzyć podsumowania")
                                     }
                                 }
                             },
@@ -1169,8 +1175,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                         graph.feedback.zapis()
                         reload++
                     } catch (e: Exception) {
-                        graph.feedback.beep(false)
-                        graph.effects.toast(e.message ?: "Nie udało się zapisać odpowiedzi")
+                        graph.zglosBlad(e, "Nie udało się zapisać odpowiedzi")
                     } finally {
                         busy = false
                     }
@@ -1209,8 +1214,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                             graph.effects.toast("Ta dostawa była już zakończona")
                             graph.nav.zakonczonaDostawa()
                         } else {
-                            graph.feedback.beep(false)
-                            graph.effects.toast(e.message ?: "Nie udało się zakończyć dostawy")
+                            graph.zglosBlad(e, "Nie udało się zakończyć dostawy")
                         }
                     } finally {
                         busy = false
@@ -1243,8 +1247,7 @@ fun DeliveryLinesScreen(graph: AppGraph) {
                         graph.effects.toast(opisKorekty(linia, qty, r))
                         reload++
                     } catch (e: Exception) {
-                        graph.feedback.beep(false)
-                        graph.effects.toast(e.message ?: "Nie udało się poprawić ilości")
+                        graph.zglosBlad(e, "Nie udało się poprawić ilości")
                     } finally {
                         busy = false
                     }
@@ -2233,6 +2236,7 @@ private fun EanConflictSheet(
     onCancel: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onCancel, containerColor = CardWhite) {
+        KomunikatWArkuszu()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2324,6 +2328,7 @@ private fun ZakonczenieSheet(
     val saNietkniete = podsumowanie.nietkniete.isNotEmpty()
     val zgloszen = liczbaZgloszen(podsumowanie, los)
     ModalBottomSheet(onDismissRequest = onCancel, containerColor = Paper) {
+        KomunikatWArkuszu()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2530,6 +2535,7 @@ private fun OdpowiedzSheet(
 ) {
     var tekst by remember(notatka.id) { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onCancel, containerColor = Paper) {
+        KomunikatWArkuszu()
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2601,6 +2607,7 @@ private fun KorektaSheet(
        pokazuje go podgląd ZAKOŃCZ. */
     var wpis by remember(line.id) { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismissRequest = onCancel, containerColor = Paper) {
+        KomunikatWArkuszu()
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2813,6 +2820,7 @@ private fun ZmianaPolkiSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onCancel, containerColor = Paper) {
+        KomunikatWArkuszu()
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

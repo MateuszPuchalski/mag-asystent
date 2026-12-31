@@ -1,5 +1,9 @@
 package pl.wertis.kolektor.ui.kosze
 
+import pl.wertis.kolektor.ui.components.BrakDanych
+import pl.wertis.kolektor.core.net.zdanieBledu
+import pl.wertis.kolektor.ui.chrome.KomunikatWArkuszu
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.components.KafelAdresu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -175,6 +179,8 @@ fun KoszScreen(graph: AppGraph) {
     fun nastepna(k: KoszView?, pomijajac: Long? = null): KoszPozycja? =
         k?.pozycje?.firstOrNull { it.status == "todo" && it.id != pomijajac }
 
+    /** Dlaczego nie ma zawartości — bez tego ekran „wczytywał się" bez końca. */
+    var bladWczytania by remember(id) { mutableStateOf<String?>(null) }
     LaunchedEffect(id, reload) {
         try {
             val k = apiCall { graph.api.kosz(id) }.kosz
@@ -185,7 +191,8 @@ fun KoszScreen(graph: AppGraph) {
                 wybierz(nastepna(k))
             }
         } catch (e: Exception) {
-            graph.effects.toast(e.message ?: "Nie udało się wczytać kosza")
+            bladWczytania = zdanieBledu(e, "Nie udało się wczytać kosza")
+            graph.zglosBlad(e, "Nie udało się wczytać kosza")
         }
     }
 
@@ -218,8 +225,7 @@ fun KoszScreen(graph: AppGraph) {
                     }
                 }
             } catch (e: Exception) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się odłożyć")
+                graph.zglosBlad(e, "Nie udało się odłożyć")
             }
         }
     }
@@ -233,8 +239,7 @@ fun KoszScreen(graph: AppGraph) {
                 graph.feedback.beep(true)
                 reload++
             } catch (e: Exception) {
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się $nazwa")
+                graph.zglosBlad(e, "Nie udało się $nazwa")
             }
         }
     }
@@ -250,8 +255,7 @@ fun KoszScreen(graph: AppGraph) {
                 reload++
             } catch (e: Exception) {
                 /* Dekalog p. 7: błąd słychać — tak samo jak przy odłożeniu wyżej. */
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie udało się pominąć pozycji")
+                graph.zglosBlad(e, "Nie udało się pominąć pozycji")
             }
         }
     }
@@ -276,15 +280,17 @@ fun KoszScreen(graph: AppGraph) {
                                widzi, gdzie stoi, tutaj nie potwierdzał niczego
                                wzrokiem. */
                             val kod = normalizeLoc(adres)
-                            graph.effects.toast("Odłożono na $kod")
+                            // zapis dopiero rusza, więc toast nie mówi jeszcze „odłożono"
+                            graph.effects.toast("Odkładam na $kod")
                             odloz(r.pozycjaId!!, kod, potwierdzenie = "towar")
                         } else {
-                            graph.feedback.beep(true)
                             /* Drugi skan TEJ SAMEJ pozycji bez adresu nie ma
                                czego potwierdzić — regułę zna `czyPotwierdzaOdlozenie`,
                                ale odmowa była dotąd niema i wyglądała jak
                                niedziałający skaner. Zdanie mówi, czego brakuje. */
-                            if (r.pozycjaId == uzbrojona && adres.isBlank()) {
+                            val bezAdresu = r.pozycjaId == uzbrojona && adres.isBlank()
+                            graph.feedback.beep(!bezAdresu)
+                            if (bezAdresu) {
                                 graph.effects.toast("Najpierw regał — bez adresu nie wiem, gdzie odłożyć")
                             }
                             wybierz(
@@ -306,8 +312,7 @@ fun KoszScreen(graph: AppGraph) {
             } catch (e: Exception) {
                 /* Brak sieci przy skanie brzmi jak nieznany kod — magazynier ma
                    usłyszeć, że skan nie przeszedł, zanim sięgnie po następny towar. */
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Błąd połączenia z serwerem")
+                graph.zglosBlad(e, "Błąd połączenia z serwerem")
             }
         }
     }
@@ -326,7 +331,12 @@ fun KoszScreen(graph: AppGraph) {
 
     val k = kosz
     if (k == null) {
-        LoadingRow("Wczytywanie zawartości…")
+        bladWczytania?.let {
+            BrakDanych(it, Modifier.padding(12.dp)) {
+                bladWczytania = null
+                reload++
+            }
+        } ?: LoadingRow("Wczytywanie zawartości…")
         return
     }
     /* Ten sam ekran rozkłada KOSZ i KARTON (0.122.0) — praca jest identyczna,
@@ -417,8 +427,7 @@ fun KoszScreen(graph: AppGraph) {
                     } catch (e: Exception) {
                         /* Odmowa zakończenia to praca, która NIE poszła — słychać ją
                            tak samo jak nieudane odłożenie (dekalog p. 7). */
-                        graph.feedback.beep(false)
-                        graph.effects.toast(e.message ?: "Nie udało się zakończyć")
+                        graph.zglosBlad(e, "Nie udało się zakończyć")
                     }
                 }
             }
@@ -503,7 +512,7 @@ fun KoszScreen(graph: AppGraph) {
                             graph.effects.toast("Kosz wrócił do rozkładania")
                             reload++
                         } catch (e: Exception) {
-                            graph.effects.toast(e.message ?: "Nie udało się cofnąć")
+                            graph.zglosBlad(e, "Nie udało się cofnąć")
                         }
                     }
                 }
@@ -941,6 +950,7 @@ private fun PominSheet(p: KoszPozycja, onCancel: () -> Unit, onPomin: (String) -
     val powod = wybrany ?: wlasny.trim()
 
     ModalBottomSheet(onDismissRequest = onCancel, containerColor = Paper) {
+        KomunikatWArkuszu()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

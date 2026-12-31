@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.zwroty
 
+import pl.wertis.kolektor.ui.components.BrakDanych
+import pl.wertis.kolektor.core.net.zdanieBledu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +40,7 @@ import pl.wertis.kolektor.core.net.OtworzPrzyjecieBody
 import pl.wertis.kolektor.core.net.PrzyjecieRow
 import pl.wertis.kolektor.net.apiCall
 import pl.wertis.kolektor.scan.ScanHandlerEffect
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.components.LoadingRow
 import pl.wertis.kolektor.ui.components.OutlineButton
 import pl.wertis.kolektor.ui.components.WertisTextField
@@ -73,11 +76,13 @@ fun PrzyjeciaScreen(graph: AppGraph) {
     var reload by remember { mutableStateOf(0) }
     var szukanie by rememberSaveable { mutableStateOf("") }
 
+    var blad by remember { mutableStateOf<String?>(null) }
     val przyjecia by produceState<List<PrzyjecieRow>?>(null, reload) {
         value = try {
-            apiCall { graph.api.przyjecia() }.przyjecia
-        } catch (_: Exception) {
-            value ?: emptyList()
+            apiCall { graph.api.przyjecia() }.przyjecia.also { blad = null }
+        } catch (e: Exception) {
+            blad = zdanieBledu(e, "Serwer nie oddał listy przyjęć")
+            value
         }
     }
 
@@ -91,9 +96,18 @@ fun PrzyjeciaScreen(graph: AppGraph) {
         }
     }
 
+    fun ponow() {
+        blad = null
+        reload++
+    }
+
+    /** Numer w trakcie otwierania — drugie stuknięcie pytałoby serwer drugi raz. */
+    var otwierany by remember { mutableStateOf(false) }
+
     fun otworz(numer: String) {
         val czysty = numer.trim()
-        if (czysty.isEmpty()) return
+        if (czysty.isEmpty() || otwierany) return
+        otwierany = true
         scope.launch {
             try {
                 val r = apiCall { graph.api.przyjecieOtworz(OtworzPrzyjecieBody(czysty)) }
@@ -102,8 +116,9 @@ fun PrzyjeciaScreen(graph: AppGraph) {
             } catch (e: Exception) {
                 /* Dekalog p. 7: błąd słychać, zanim się go przeczyta. Magazynier
                    ze skanerem w ręce patrzy na kosz, nie na ekran. */
-                graph.feedback.beep(false)
-                graph.effects.toast(e.message ?: "Nie znam takiego przyjęcia")
+                graph.zglosBlad(e, "Nie znam takiego przyjęcia")
+            } finally {
+                otwierany = false
             }
         }
     }
@@ -117,7 +132,7 @@ fun PrzyjeciaScreen(graph: AppGraph) {
 
     val lista = przyjecia
     if (lista == null) {
-        LoadingRow("Wczytywanie przyjęć…")
+        blad?.let { BrakDanych(it, Modifier.padding(12.dp)) { ponow() } } ?: LoadingRow("Wczytywanie przyjęć…")
         return
     }
 
@@ -128,6 +143,7 @@ fun PrzyjeciaScreen(graph: AppGraph) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        blad?.let { BrakDanych("$it. Lista może być nieaktualna.") { ponow() } }
         Text(
             "NUMER Z KARTKI PRZY KOSZU",
             fontSize = 13.sp,

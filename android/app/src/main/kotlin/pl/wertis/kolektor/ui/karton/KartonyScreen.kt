@@ -1,5 +1,7 @@
 package pl.wertis.kolektor.ui.karton
 
+import pl.wertis.kolektor.ui.components.BrakDanych
+import pl.wertis.kolektor.core.net.zdanieBledu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +37,7 @@ import pl.wertis.kolektor.AppGraph
 import pl.wertis.kolektor.core.karton.podpisKartonu
 import pl.wertis.kolektor.core.net.KoszRow
 import pl.wertis.kolektor.net.apiCall
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.components.LoadingRow
 import pl.wertis.kolektor.ui.components.OutlineButton
 import pl.wertis.kolektor.ui.components.PrimaryButton
@@ -63,12 +66,20 @@ fun KartonyScreen(graph: AppGraph) {
     var reload by remember { mutableStateOf(0) }
     var zakladanie by remember { mutableStateOf(false) }
 
+    var blad by remember { mutableStateOf<String?>(null) }
     val kartony by produceState<List<KoszRow>?>(null, reload) {
         value = try {
-            apiCall { graph.api.kartony() }.kartony
-        } catch (_: Exception) {
-            value ?: emptyList()
+            apiCall { graph.api.kartony() }.kartony.also { blad = null }
+        } catch (e: Exception) {
+            // „nie ma kartonów" przy braku sieci kazałoby założyć drugi karton na to samo pudło
+            blad = zdanieBledu(e, "Serwer nie oddał listy kartonów")
+            value
         }
+    }
+
+    fun ponow() {
+        blad = null
+        reload++
     }
 
     fun nowy() {
@@ -80,7 +91,7 @@ fun KartonyScreen(graph: AppGraph) {
                 graph.feedback.beep(true)
                 graph.nav.openKarton(r.kosz.id)
             } catch (e: Exception) {
-                graph.effects.toast(e.message ?: "Nie udało się założyć kartonu")
+                graph.zglosBlad(e, "Nie udało się założyć kartonu")
             } finally {
                 zakladanie = false
             }
@@ -89,7 +100,7 @@ fun KartonyScreen(graph: AppGraph) {
 
     val lista = kartony
     if (lista == null) {
-        LoadingRow("Wczytywanie kartonów…")
+        blad?.let { BrakDanych(it, Modifier.padding(12.dp)) { ponow() } } ?: LoadingRow("Wczytywanie kartonów…")
         return
     }
 
@@ -100,6 +111,7 @@ fun KartonyScreen(graph: AppGraph) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        blad?.let { BrakDanych("$it. Lista może być nieaktualna.") { ponow() } }
         PrimaryButton(
             "NOWY KARTON",
             tall = true,

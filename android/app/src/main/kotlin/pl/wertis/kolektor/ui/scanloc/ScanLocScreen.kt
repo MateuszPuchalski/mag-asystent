@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.scanloc
 
+import pl.wertis.kolektor.ui.components.BrakDanych
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import pl.wertis.kolektor.data.Poll
 import pl.wertis.kolektor.data.pollFlow
 import pl.wertis.kolektor.net.apiCall
 import pl.wertis.kolektor.scan.ScanHandlerEffect
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.components.LoadingRow
 import pl.wertis.kolektor.ui.components.PrimaryButton
 import pl.wertis.kolektor.ui.components.WertisTextField
@@ -96,6 +98,8 @@ fun ScanLocScreen(graph: AppGraph) {
     var manualOpen by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
+    /** Adres w drodze do serwera — powtórzony skan tej samej półki nie jest pomyłką. */
+    var zapisywany by remember { mutableStateOf<String?>(null) }
     /* Skan, który przyszedł ZANIM karta dojechała. `handleCode` musi znać
        obecne adresy towaru, więc bez karty nie ma jak rozstrzygnąć — ale
        połknięcie skanu bez śladu to zapisany donikąd adres w głowie człowieka,
@@ -108,14 +112,16 @@ fun ScanLocScreen(graph: AppGraph) {
     fun save(choice: LocChoice) {
         if (saving) return
         saving = true
+        zapisywany = choice.value
         scope.launch {
             try {
                 saveLocation(graph, id, choice, locInfo)
                 graph.nav.go(Screen.PRODUCT)
             } catch (e: Exception) {
-                graph.effects.toast(e.message ?: "Błąd zapisu")
+                graph.zglosBlad(e, "Błąd zapisu")
             } finally {
                 saving = false
+                zapisywany = null
             }
         }
     }
@@ -130,6 +136,13 @@ fun ScanLocScreen(graph: AppGraph) {
         if (err != null) {
             graph.effects.toast(err)
             graph.feedback.beep(false)
+            return
+        }
+        if (saving) {
+            if (code != zapisywany) {
+                graph.feedback.beep(false)
+                graph.effects.toast("Poprzedni adres jeszcze się zapisuje — zeskanuj $code za chwilę")
+            }
             return
         }
         if (code in card.locs) {
@@ -154,7 +167,7 @@ fun ScanLocScreen(graph: AppGraph) {
     }
 
     if (p == null) {
-        LoadingRow()
+        poll.error?.let { BrakDanych("$it. Pytam dalej.", Modifier.padding(12.dp)) } ?: LoadingRow()
         return
     }
 

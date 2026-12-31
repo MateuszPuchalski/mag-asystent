@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.chrome
 
+import androidx.compose.runtime.compositionLocalOf
 import pl.wertis.kolektor.core.text.odmiana
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +45,34 @@ fun BoxScope.ToastOverlay(msg: String?) {
     ) {
         Text(msg, color = CardWhite, fontSize = 14.sp, textAlign = TextAlign.Center)
     }
+}
+
+/** Bieżący toast dla arkuszy — podaje go `AppRoot`. */
+val LocalKomunikat = compositionLocalOf<String?> { null }
+
+/**
+ * Toast powtórzony WEWNĄTRZ arkusza.
+ *
+ * Arkusz jest osobnym oknem nad ekranem, więc zwykły toast rysuje się pod nim.
+ * Odmowa zapisu znikała wtedy bez śladu, a człowiek widział tylko przycisk,
+ * który nic nie zrobił. Stoi na górze arkusza: ten rośnie w górę i przyciski
+ * na dole zostają pod kciukiem.
+ */
+@Composable
+fun KomunikatWArkuszu() {
+    val tresc = LocalKomunikat.current ?: return
+    Text(
+        tresc,
+        color = CardWhite,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Ink)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    )
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package pl.wertis.kolektor.ui.kolektory
 
+import pl.wertis.kolektor.ui.components.BrakDanych
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,13 +32,13 @@ import pl.wertis.kolektor.core.net.KolektoryResponse
 import pl.wertis.kolektor.data.Poll
 import pl.wertis.kolektor.data.pollFlow
 import pl.wertis.kolektor.net.apiCall
+import pl.wertis.kolektor.ui.chrome.zglosBlad
 import pl.wertis.kolektor.ui.components.OutlineButton
 import pl.wertis.kolektor.ui.components.PrimaryButton
 import pl.wertis.kolektor.ui.components.SectionCard
 import pl.wertis.kolektor.ui.components.SectionLabel
 import pl.wertis.kolektor.ui.theme.BarlowCond
 import pl.wertis.kolektor.ui.theme.Ink
-import pl.wertis.kolektor.ui.theme.InkMute
 import pl.wertis.kolektor.ui.theme.InkSoft
 
 /* ── ZNAJDŹ KOLEKTOR ────────────────────────────────────────────────────────
@@ -65,9 +66,10 @@ fun KolektoryScreen(graph: AppGraph) {
             try {
                 if (wezwij) apiCall { graph.api.wezwijKolektor(k.deviceId) }
                 else apiCall { graph.api.zakonczSzukanie(k.deviceId) }
+                graph.feedback.beep(true)
                 kopniak.tryEmit(Unit)
             } catch (e: Exception) {
-                graph.effects.toast(e.message ?: "Nie udało się")
+                graph.zglosBlad(e, "Nie udało się")
             } finally {
                 wToku = false
             }
@@ -87,10 +89,10 @@ fun KolektoryScreen(graph: AppGraph) {
         Text(
             "ZADZWOŃ każe kolektorowi grać głośny alarm przez 5 minut, także ściszonemu. " +
                 "Kolektor pyta o to co 10 s. Kończy go ZNALAZŁEM na nim albo PRZESTAŃ tutaj.",
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             color = InkSoft,
         )
-        poll.error?.let { Text(it, fontSize = 12.sp, color = InkMute) }
+        poll.error?.let { BrakDanych("$it. Pytam dalej.") }
         if (dane != null && lista.isEmpty()) {
             Text("Żaden inny kolektor nie logował się w ostatnich 30 dniach.", fontSize = 14.sp, color = InkSoft)
         }
@@ -111,7 +113,7 @@ fun KolektoryScreen(graph: AppGraph) {
                             color = Ink,
                         )
                         Text(k.ostatniaOsoba ?: "—", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
-                        Text(opisKolektora(k), fontSize = 12.sp, color = InkSoft)
+                        Text(opisKolektora(k), fontSize = 14.sp, color = InkSoft)
                     }
                     if (k.wezwanie != null) {
                         OutlineButton("PRZESTAŃ", enabled = !wToku) { ruch(k, wezwij = false) }

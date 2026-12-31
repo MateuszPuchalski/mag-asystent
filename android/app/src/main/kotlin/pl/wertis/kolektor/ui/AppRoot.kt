@@ -1,5 +1,8 @@
 package pl.wertis.kolektor.ui
 
+import pl.wertis.kolektor.ui.chrome.LocalKomunikat
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -60,6 +63,13 @@ import pl.wertis.kolektor.ui.liczenie.LiczenieScreen
 import pl.wertis.kolektor.ui.scan.globalScan
 import pl.wertis.kolektor.ui.setup.SetupScreen
 import pl.wertis.kolektor.ui.splash.SplashScreen
+
+/** Lista i ekran jej wiersza — powrót z wiersza wraca w to samo miejsce listy. */
+private val WIERSZ_LISTY = mapOf(
+    Screen.DELIVERY_DOCS to Screen.DELIVERY_LINES,
+    Screen.PRZYJECIA to Screen.KOSZ_LINES,
+    Screen.KARTONY to Screen.KARTON,
+)
 
 @Composable
 fun AppRoot(graph: AppGraph) {
@@ -182,17 +192,28 @@ fun AppRoot(graph: AppGraph) {
         if (screen != Screen.FIELD_TASKS) {
             FieldTasksBanner(graph) { graph.nav.openFieldTasks() }
         }
+        /* Lista pamięta wpisany filtr i przewinięcie TYLKO na czas wejścia
+           w jej wiersz. Bez tego powrót z dostawy zaczynał listę od góry i od
+           nowa. Wyjście gdzie indziej czyści pamięć, bo stary filtr chowałby
+           dostawę komuś, kto wraca po godzinie. */
+        val pamiecList = rememberSaveableStateHolder()
+        LaunchedEffect(screen) {
+            WIERSZ_LISTY.forEach { (lista, wiersz) ->
+                if (screen != lista && screen != wiersz) pamiecList.removeState(lista.name)
+            }
+        }
+        CompositionLocalProvider(LocalKomunikat provides toastMsg) {
         Box(Modifier.weight(1f).fillMaxSize()) {
             when (screen) {
                 Screen.HOME -> HomeScreen(graph)
                 Screen.PRODUCT -> ProductScreen(graph)
                 Screen.SCAN_LOC -> ScanLocScreen(graph)
                 Screen.QUEUE -> QueueScreen(graph)
-                Screen.DELIVERY_DOCS -> DeliveryDocumentsScreen(graph)
+                Screen.DELIVERY_DOCS -> pamiecList.SaveableStateProvider(screen.name) { DeliveryDocumentsScreen(graph) }
                 Screen.DELIVERY_LINES -> DeliveryLinesScreen(graph)
-                Screen.PRZYJECIA -> PrzyjeciaScreen(graph)
+                Screen.PRZYJECIA -> pamiecList.SaveableStateProvider(screen.name) { PrzyjeciaScreen(graph) }
                 Screen.KOSZ_LINES -> KoszScreen(graph)
-                Screen.KARTONY -> KartonyScreen(graph)
+                Screen.KARTONY -> pamiecList.SaveableStateProvider(screen.name) { KartonyScreen(graph) }
                 Screen.KARTON -> KartonScreen(graph)
                 Screen.LOCATION -> LocationScreen(graph)
                 Screen.SETTINGS -> SettingsScreen(graph)
@@ -207,6 +228,7 @@ fun AppRoot(graph: AppGraph) {
             }
             ToastOverlay(toastMsg)
             SuccessOverlay(success)
+        }
         }
         // WSTECZ zeszło tu z lewego górnego rogu — kciuk go tam nie dosięgał
         TabBar(
