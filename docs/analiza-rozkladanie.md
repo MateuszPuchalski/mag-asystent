@@ -42,9 +42,9 @@ Kolektor przy rozkładaniu:
    Lista zostaje widoczna, bo to na niej widać, ile jeszcze zostało w kartonie.
    Pełnoekranowa karta gasiłaby listę.
 
-   Rozwinięty wiersz ma nagłówek z ✕ i **dwa kafle**: biały ze
-   stepperem ilości i stanem na hali, ciemny z adresem i podpowiedzią skanu.
-   Po lewej to, co magazynier ustawia; po prawej to, dokąd towar idzie.
+   Rozwinięty wiersz ma nagłówek z ✕ i **dwa kafle**, każdy na całą
+   szerokość. Na górze ciemny z adresem i podpowiedzią skanu, pod nim biały ze
+   stepperem ilości i stanem na hali. Najpierw dokąd towar idzie, potem ile.
 4. **Zapis** — wyłącznie zadanie `set_location` do `sfera_queue`. Żadnego MM,
    żadnego `waiting_for_doc`.
 5. **Domknięcie** (`closeIfComplete`) — dostawa zamyka się sama, gdy nie ma już

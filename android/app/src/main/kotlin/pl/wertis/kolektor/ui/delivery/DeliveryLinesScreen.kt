@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -1615,7 +1613,15 @@ private fun LineRow(
                 // Nazwa i metadane znikają przy zwijaniu; symbol zostaje, bo to
                 // po nim magazynier rozpoznaje towar przy regale.
                 if (!zwiniety) {
-                    Text(line.name, fontSize = 12.sp, color = InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    /* Rozwinięta pozycja ma dwa wiersze nazwy, bo rozmiar towaru
+                       stoi zwykle na jej końcu, a to on odróżnia kartoteki. */
+                    Text(
+                        line.name,
+                        fontSize = if (rozwiniety) 13.sp else 12.sp,
+                        color = InkSoft,
+                        maxLines = if (rozwiniety) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     /* Linia ilości znika z nagłówka po ROZWINIĘCIU: ta sama
                        liczba stoi wtedy 30 sp niżej, w kaflu. Zostaje przy
                        pozycji oczekującej i przy zgłoszonym problemie — tam
@@ -1700,8 +1706,12 @@ private fun LineRow(
     }
 }
 
+/** Bok − / + i wysokość pola liczby między nimi: jeden rząd, jedna wysokość. */
+private val KrokBok = 56.dp
+
 /**
- * Krok ilości przy odkładaniu — cel 48 dp, bo obsługiwany w rękawicy.
+ * Krok ilości przy odkładaniu — cel większy od `MinTap`, bo to najczęściej
+ * naciskany przycisk panelu i obsługuje się go w rękawicy.
  *
  * Wyszarzony przy krańcu zakresu zamiast znikać: przycisk, który raz jest,
  * a raz go nie ma, przesuwa sąsiada pod kciukiem w chwili dotknięcia.
@@ -1716,7 +1726,7 @@ private fun KrokIlosci(znak: String, aktywny: Boolean, onClick: () -> Unit) {
         textAlign = TextAlign.Center,
         color = if (aktywny) Ink else InkMute,
         modifier = Modifier
-            .size(48.dp)
+            .size(KrokBok)
             .clip(RoundedCornerShape(10.dp))
             .border(1.5.dp, if (aktywny) CardBorder else Muted, RoundedCornerShape(10.dp))
             .background(CardWhite)
@@ -1768,13 +1778,6 @@ private fun PanelOdkladania(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        /* DWA KAFLE OBOK SIEBIE (0.57.0, wg makiety). Wcześniej te same treści
-           stały jedna pod drugą w czterech osobnych wierszach: ilość z adresem,
-           „na hali", podpowiedź skanu i osobny link ręcznego wpisu. Panel rósł
-           w dół i spychał przyciski poza ekran.
-
-           Podział jest treścią, nie ozdobą: po lewej to, co magazynier USTAWIA,
-           po prawej to, dokąd IDZIE. */
         val zostalo = zostaloDoOdlozenia(line.qtyDoc, line.qtyDone)
         /* Górnej granicy nie ma od 0.64.0 — nadmiar ponad fakturę jest
            dozwolony. Bramką jest przycisk `+`, nie ścinanie liczby: przekroczenie
@@ -1800,204 +1803,66 @@ private fun PanelOdkladania(
         fun ustawIlosc(nowa: Double) {
             if (nowa > zostalo && !nadmiarOk) nadmiarDo = nowa else onCzesc(nowa)
         }
-        /* `IntrinsicSize.Min` na wierszu plus `fillMaxHeight` na obu kaflach:
-           oba dostają wysokość WYŻSZEGO z nich. Bez tego biały rósł o linijkę
-           „z 10 · reszta zostaje" albo „w przyjęciach", a ciemny zostawał
-           niższy — dwa kafle tej samej rangi wyglądały jak kafel i przypis. */
+        /* ADRES NAD ILOŚCIĄ, KAŻDE NA CAŁĄ SZEROKOŚĆ. Dwa kafle obok siebie
+           zostawiały liczbie około 39 dp między przyciskami, więc 200 czytało
+           się jako 20. Kolejność jest kolejnością pracy: najpierw dokąd idę,
+           potem ile kładę. */
+
+        /* KAFEL CIEMNY — dokąd to idzie. Biel na ciemnym i 32 sp, bo adres
+           czyta się z odległości ramienia, idąc do regału. */
         Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Ink)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            /* KAFEL BIAŁY — ile sztuk idzie TERAZ. Domyślnie cała reszta, bo
-               tak wygląda większość odłożeń; częściowe jest wyjątkiem i ma
-               kosztować dotknięcie, nie odwrotnie.
-
-               Licznik − / + JEST domyślną drogą i to się nie zmienia: rękawica
-               na klawiaturze numerycznej to trzy pomyłki na dziesięć wpisów,
-               a różnice bywają tu małe („3 z 10 leży na wierzchu"). Od 0.113.0
-               obok niego stoi jednak WPISYWANIE — dotknięcie samej liczby.
-               Zgłoszenie z hali: przy stu sztukach nadmiaru licznik znaczył sto
-               stuknięć, czyli drogę, której nikt nie przejdzie. */
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(CardWhite)
-                    .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    KrokIlosci("−", ile > 1.0) { onCzesc((ile - 1).coerceAtLeast(1.0)) }
-                    /* Liczba i jednostka OSOBNO, jak na makiecie. Jeden napis
-                       „192 szt" w 30 sp nie mieści się między dwoma celami
-                       48 dp na połowie szerokości ekranu — a celów nie
-                       zmniejszamy, bo to reguła pracy w rękawicy. */
-                    /* SAMA LICZBA JEST PRZYCISKIEM (0.113.0) — dotknięcie
-                       otwiera pole wpisywania. Ze zgłoszenia z hali: przy stu
-                       sztukach nadmiaru trzeba było stuknąć `+` sto razy.
-                       Licznik zostaje dla różnic, które są tu regułą („trzy
-                       z dziesięciu leżą na wierzchu"); wpis jest drogą dla
-                       liczb, których nikt nie wyklika. */
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { wpisIlosci = formatQty(ile) },
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Text(
-                            formatQty(ile),
-                            fontFamily = BarlowCond,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 30.sp,
-                            color = Ink,
-                            maxLines = 1,
-                        )
-                        /* „szt." przy liczbie nie niesie nic: sztuki są
-                           domyślne i widać je w każdym wierszu listy. Metry,
-                           litry i komplety ZOSTAJĄ — tam sama liczba zmienia
-                           znaczenie, a pomyłka kosztuje odcięcie złej długości. */
-                        if (line.unit.isNotBlank() && jednostka(line.unit) != "szt.") {
-                            Text(
-                                " ${jednostka(line.unit)}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = InkMute,
-                                modifier = Modifier.padding(bottom = 4.dp),
-                            )
-                        }
-                    }
-                    KrokIlosci("+", true) { ustawIlosc(ile + 1) }
-                }
-                /* Zaproszenie do wpisania — bez niego liczba wygląda na
-                   napis, a nie na przycisk. Znika, gdy pole już stoi otwarte
-                   niżej: dwa zaproszenia do tej samej rzeczy naraz. */
-                if (wpisIlosci == null) {
-                    Text(
-                        "dotknij liczby, aby wpisać",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AmberInk,
-                        modifier = Modifier.clickable { wpisIlosci = formatQty(ile) },
-                    )
-                }
-                // „z 10" pojawia się WYŁĄCZNIE przy odłożeniu częściowym —
-                // przy pełnym byłoby powtórzeniem tej samej liczby obok siebie
-                if (ile < zostalo) {
-                    Text("z ${formatQty(zostalo)} · reszta zostaje", fontSize = 11.sp, color = InkMute)
-                } else if (ile > zostalo) {
-                    // stan, którego nie widać nigdzie indziej, a zmienia skutek zapisu
-                    Text(
-                        "o ${formatQty(ile - zostalo)} ponad fakturę",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Destructive,
-                    )
-                }
-                /* Stan przy półce odpowiada na pytanie, które magazynier zadaje
-                   sobie z kartonem w ręce: „czy tego już tam coś leży".
-                   Rozbieżność widać dopiero tutaj — pusty regał przy stanie 40
-                   znaczy, że poprzednia dostawa nie została rozłożona albo
-                   poszła gdzie indziej.
-
-                   Przy dostawie krajowej towar figuruje na MAG od ZAKSIĘGOWANIA
-                   dokumentu, więc ta liczba zawiera już niesioną partię —
-                   i mówimy o tym wprost, zamiast zostawiać człowieka z zagadką
-                   arytmetyczną. */
-                /* WSKAŹNIK ROZBIEŻNOŚCI (0.63.0) — na TEJ linijce, nie obok.
-                   Osobny pasek z własnym zdaniem („ponad dokument 19 szt.")
-                   mówił to samo dwa razy: liczba stanu i ilość z dokumentu
-                   stoją tuż obok siebie, więc różnicę widać, zamiast ją
-                   czytać. Zostaje sam sygnał — strzałka i kolor.
-
-                   Regułę liczy `:core`, razem z tym, z którym magazynem wolno
-                   się porównywać. Tutaj zostaje wyłącznie rysowanie. */
-                val rozbieznosc = rozbieznoscStanu(
-                    qtyDoc = line.qtyDoc,
-                    stanMag = line.stanMag,
-                    stanMgp = line.stanMgp,
-                    stanZawieraDostawe = stanZawieraDostawe,
-                )
-                val niedobor = rozbieznosc?.kierunek == KierunekRozbieznosci.NIEDOBOR
+            Column(Modifier.weight(1f)) {
+                /* Przy pozycji odkładanej po kawałku pokazujemy adres, pod
+                   którym reszta partii już leży — a nie pustkę ze snapshotu. */
+                val adres = adresWiersza(line.locExpected, line.locActual)
                 Text(
-                    buildString {
-                        // strzałka PRZED liczbą, bo dotyczy całego zdania
-                        if (rozbieznosc != null) append(if (niedobor) "▼ " else "▲ ")
-                        append("na hali ${formatQty(line.stanMag)}")
-                        if (stanZawieraDostawe) append(" z tą dostawą")
-                        if (line.stanMgp > 0) append(" · w przyjęciach ${formatQty(line.stanMgp)}")
-                    },
-                    fontSize = 11.sp,
-                    /* Niedobór czerwony, nadwyżka bursztynowa, zgodność bez
-                       zmian. Nadwyżka informuje („leży już zapas"), niedobór
-                       ostrzega („system widzi mniej, niż mówi dokument") —
-                       jeden kolor na oba kazałby dopiero czytać, co zaszło. */
-                    fontWeight = if (rozbieznosc != null) FontWeight.SemiBold else FontWeight.Normal,
-                    color = when {
-                        rozbieznosc == null -> InkMute
-                        niedobor -> Destructive
-                        else -> AmberInk
-                    },
-                )
-            }
-
-            /* KAFEL CIEMNY — dokąd to idzie. Adres schodzi z 28 sp na 24 sp
-               i to jedyne miejsce, gdzie makieta odwraca wcześniejszą decyzję
-               („z lokalizacją idzie się do regału i czyta ją z odległości
-               ramienia"). Rekompensatą jest BIEL NA CIEMNYM zamiast bursztynu
-               na kremowym: kontrast rośnie mocniej, niż spada rozmiar. Kto
-               będzie to kiedyś „poprawiał", niech zmieni oba naraz. */
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Ink)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    /* Przy pozycji odkładanej po kawałku pokazujemy adres, pod
-                       którym reszta partii już leży — a nie pustkę ze snapshotu. */
-                    adresWiersza(line.locExpected, line.locActual) ?: "BRAK LOKALIZACJI",
+                    adres ?: "BRAK LOKALIZACJI",
                     fontFamily = BarlowCond,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 24.sp,
+                    // brak adresu to zdanie, nie kod: przy 32 sp wypchnąłby WPISZ
+                    fontSize = if (adres != null) 32.sp else 22.sp,
                     color = CardWhite,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Icon(WIcons.Pin, null, tint = Amber, modifier = Modifier.size(13.dp))
-                    /* Ręczny wpis wchodzi TUTAJ, jako druga połowa zdania —
-                       zniszczona etykieta nie może blokować pozycji. Człon
-                       „lub wpisz…" pojawia się wyłącznie, gdy serwer na to
-                       pozwala (`allowManual`); inaczej zostaje samo polecenie
-                       skanu i nikt nie szuka wyjścia, którego nie ma. */
-                    Text(
-                        if (allowManual && !manualOpen) "skanuj regał lub " else "skanuj regał",
-                        fontSize = 10.5.sp,
-                        color = CardWhite.copy(alpha = 0.75f),
-                    )
-                    if (allowManual && !manualOpen) {
-                        Text(
-                            "wpisz…",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Amber,
-                            modifier = Modifier.clickable(onClick = onManualOpen),
-                        )
-                    }
+                    Icon(WIcons.Pin, null, tint = Amber, modifier = Modifier.size(14.dp))
+                    Text("skanuj regał", fontSize = 13.sp, color = CardWhite.copy(alpha = 0.8f), maxLines = 1)
                 }
+            }
+            /* Ręczny wpis stoi przy adresie, bo zniszczona etykieta nie może
+               blokować pozycji. Przycisk pojawia się wyłącznie, gdy serwer na
+               to pozwala (`allowManual`): inaczej nikt nie szuka wyjścia,
+               którego nie ma. */
+            if (allowManual && !manualOpen) {
+                Text(
+                    "WPISZ",
+                    fontFamily = BarlowCond,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Amber,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.5.dp, Amber.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .heightIn(min = MinTap)
+                        .clickable(onClick = onManualOpen)
+                        .padding(horizontal = 14.dp)
+                        .wrapContentHeight(),
+                )
             }
         }
 
@@ -2035,9 +1900,155 @@ private fun PanelOdkladania(
             }
         }
 
-        /* POLE WPISYWANIA ILOŚCI (0.113.0). Stoi POD kaflami, tak jak ręczny
-           wpis adresu — kafel ma pół szerokości ekranu i pole z przyciskiem
-           by się w nim nie zmieściło bez zmniejszania celów dotyku.
+        /* Zniszczona etykieta nie może blokować pozycji — ta sama furtka co na
+           ekranie zmiany lokalizacji, za tym samym przełącznikiem serwera
+           (allowManual). Wpisany kod idzie DOKŁADNIE tą samą ścieżką co skan
+           (putaway), więc rozjazd z kartoteką dalej pyta człowieka.
+
+           WEJŚCIEM jest „WPISZ" w ciemnym kaflu, a pole otwiera się tuż pod
+           nim, żeby kod wpisywać przy adresie, którego dotyczy. */
+        if (allowManual && manualOpen) {
+            // fokus od razu — otwarcie pola nie wymaga drugiego tapnięcia
+            val fokus = remember { FocusRequester() }
+            LaunchedEffect(line.id) { fokus.requestFocus() }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WertisTextField(
+                        value = manual,
+                        onValueChange = { manual = it.uppercase() },
+                        placeholder = "np. E08-03-01",
+                        modifier = Modifier.weight(1f).focusRequester(fokus),
+                        onDone = { onRecznie(manual) },
+                    )
+                    PrimaryButton("OK") { onRecznie(manual) }
+                }
+                Text("Bez spacji · ręczne wpisywanie = ryzyko literówek", fontSize = 11.sp, color = InkMute)
+            }
+        }
+        /* KAFEL BIAŁY — ile sztuk idzie TERAZ. Domyślnie cała reszta, bo tak
+           wygląda większość odłożeń; częściowe jest wyjątkiem i ma kosztować
+           dotknięcie, nie odwrotnie.
+
+           Licznik − / + jest drogą dla różnic, które są tu regułą („3 z 10 leży
+           na wierzchu"). Liczby, których nikt nie wyklika, wpisuje się po
+           dotknięciu samej liczby. */
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(CardWhite)
+                .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KrokIlosci("−", ile > 1.0) { onCzesc((ile - 1).coerceAtLeast(1.0)) }
+                /* LICZBA W RAMCE JEST POLEM: dotknięcie otwiera wpisywanie.
+                   Ramka mówi to sama, więc osobne zdanie z instrukcją jest
+                   zbędne. */
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AmberBgSoft)
+                        .border(1.5.dp, AmberLine, RoundedCornerShape(10.dp))
+                        .heightIn(min = KrokBok)
+                        .clickable(onClickLabel = "Wpisz ilość") { wpisIlosci = formatQty(ile) }
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    /* `softWrap = false` i wielokropek razem. Samo `maxLines = 1`
+                       zawija liczbę po cyfrze i chowa resztę bez śladu, a ucięta
+                       ilość wygląda jak prawdziwa. */
+                    Text(
+                        formatQty(ile),
+                        fontFamily = BarlowCond,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 36.sp,
+                        color = Ink,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(
+                        " ${jednostka(line.unit)}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = InkSoft,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                KrokIlosci("+", true) { ustawIlosc(ile + 1) }
+            }
+            // „z 10" pojawia się WYŁĄCZNIE przy odłożeniu częściowym —
+            // przy pełnym byłoby powtórzeniem tej samej liczby obok siebie
+            if (ile < zostalo) {
+                Text("z ${formatQty(zostalo)} · reszta zostaje", fontSize = 13.sp, color = InkMute)
+            } else if (ile > zostalo) {
+                // stan, którego nie widać nigdzie indziej, a zmienia skutek zapisu
+                Text(
+                    "o ${formatQty(ile - zostalo)} ponad fakturę",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Destructive,
+                )
+            }
+            /* Stan przy półce odpowiada na pytanie, które magazynier zadaje
+               sobie z kartonem w ręce: „czy tego już tam coś leży".
+               Rozbieżność widać dopiero tutaj — pusty regał przy stanie 40
+               znaczy, że poprzednia dostawa nie została rozłożona albo
+               poszła gdzie indziej.
+
+               Przy dostawie krajowej towar figuruje na MAG od ZAKSIĘGOWANIA
+               dokumentu, więc ta liczba zawiera już niesioną partię —
+               i mówimy o tym wprost, zamiast zostawiać człowieka z zagadką
+               arytmetyczną. */
+            /* WSKAŹNIK ROZBIEŻNOŚCI (0.63.0) — na TEJ linijce, nie obok.
+               Osobny pasek z własnym zdaniem („ponad dokument 19 szt.")
+               mówił to samo dwa razy: liczba stanu i ilość z dokumentu
+               stoją tuż obok siebie, więc różnicę widać, zamiast ją
+               czytać. Zostaje sam sygnał — strzałka i kolor.
+
+               Regułę liczy `:core`, razem z tym, z którym magazynem wolno
+               się porównywać. Tutaj zostaje wyłącznie rysowanie. */
+            val rozbieznosc = rozbieznoscStanu(
+                qtyDoc = line.qtyDoc,
+                stanMag = line.stanMag,
+                stanMgp = line.stanMgp,
+                stanZawieraDostawe = stanZawieraDostawe,
+            )
+            val niedobor = rozbieznosc?.kierunek == KierunekRozbieznosci.NIEDOBOR
+            Text(
+                buildString {
+                    // strzałka PRZED liczbą, bo dotyczy całego zdania
+                    if (rozbieznosc != null) append(if (niedobor) "▼ " else "▲ ")
+                    append("na hali ${formatQty(line.stanMag)}")
+                    if (stanZawieraDostawe) append(" z tą dostawą")
+                    if (line.stanMgp > 0) append(" · w przyjęciach ${formatQty(line.stanMgp)}")
+                },
+                fontSize = 13.sp,
+                /* Niedobór czerwony, nadwyżka bursztynowa, zgodność bez
+                   zmian. Nadwyżka informuje („leży już zapas"), niedobór
+                   ostrzega („system widzi mniej, niż mówi dokument") —
+                   jeden kolor na oba kazałby dopiero czytać, co zaszło. */
+                fontWeight = if (rozbieznosc != null) FontWeight.SemiBold else FontWeight.Normal,
+                color = when {
+                    rozbieznosc == null -> InkMute
+                    niedobor -> Destructive
+                    else -> AmberInk
+                },
+            )
+        }
+
+        /* POLE WPISYWANIA ILOŚCI (0.113.0). Stoi tuż POD kaflem ilości, bo jej
+           dotyczy — tak samo jak ręczny wpis adresu stoi pod adresem.
 
            Wpis nie omija pytania o nadmiar: przechodzi tą samą drogą co krok
            `+`, więc „120" przy fakturze na 20 dalej wymaga zgody. Klawiatura
@@ -2135,32 +2146,6 @@ private fun PanelOdkladania(
                     .clickable(onClick = onNadajEan)
                     .wrapContentHeight(),
             )
-        }
-        /* Zniszczona etykieta nie może blokować pozycji — ta sama furtka co na
-           ekranie zmiany lokalizacji, za tym samym przełącznikiem serwera
-           (allowManual). Wpisany kod idzie DOKŁADNIE tą samą ścieżką co skan
-           (putaway), więc rozjazd z kartoteką dalej pyta człowieka.
-
-           WEJŚCIE przeniosło się do ciemnego kafla („lub wpisz…"), bo tam stoi
-           zdanie o lokalizacji. Tu zostaje samo POLE — pojawia się dopiero po
-           otwarciu i nie zajmuje wiersza, gdy nikt go nie potrzebuje. */
-        if (allowManual && manualOpen) {
-            // fokus od razu — otwarcie pola nie wymaga drugiego tapnięcia
-            val fokus = remember { FocusRequester() }
-            LaunchedEffect(line.id) { fokus.requestFocus() }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WertisTextField(
-                        value = manual,
-                        onValueChange = { manual = it.uppercase() },
-                        placeholder = "np. E08-03-01",
-                        modifier = Modifier.weight(1f).focusRequester(fokus),
-                        onDone = { onRecznie(manual) },
-                    )
-                    PrimaryButton("OK") { onRecznie(manual) }
-                }
-                Text("Bez spacji · ręczne wpisywanie = ryzyko literówek", fontSize = 11.sp, color = InkMute)
-            }
         }
         /* Sam PROBLEM, na pełną szerokość. Skrót „INNA ILOŚĆ" zniknął w 0.57.0
            razem ze swoim powodem: dawał własny przycisk najczęstszemu wyjątkowi,
